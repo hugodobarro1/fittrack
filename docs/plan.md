@@ -23,16 +23,20 @@ También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo ha
 | `perfil` | `edad, altura, peso, meta, semanas, actividad` |
 | `horario` | `despertar, dormir, Desayuno, Comida, Merienda, Cena, entreno, cocina, cocinaFinde` (`"HH:MM"`), `diasEntreno` (fuerza), `diasCinta`, `diasCocina` (0 = lunes) |
 | `gustos` | `no` (alimentos), `alergias`, `fav`, `vetadas` (platos) |
-| `nutricion` | `kcal`, `prot`, `metas: [{ id, n, min o max, ideal }]`, `semana`, `semanasSinAjuste` (la app no propone cambiar kcal con los pesajes de esas primeras semanas), `cinturaMax` (en cm: si se alcanza, no propone subirlas) |
+| `nutricion` | `kcal`, `prot`, `metas: [{ id, n, min o max, ideal }]`, `semana`, `semanasSinAjuste` (la app no propone cambiar kcal con los pesajes de esas primeras semanas), `cinturaMax` (en cm: si se alcanza, no propone subirlas), `arranque` (abajo), `antesFuerza` (texto corto junto al entreno los días de fuerza) |
 | `recetas` | `{ id: plato }`; `null` quita uno propio |
 | `menu` | `{ "2027-01-04": { Comida: "id" } }` para días sueltos |
-| `entreno` | `sesiones, fases, ejercicios, fase, notas, dias, cinta, metas` |
+| `entreno` | `sesiones, fases, ejercicios, fase, notas, dias, cinta, metas, arranque`. Cada uno sustituye entero al anterior |
 | `memoria` | Lo que cada uno del equipo de la app debe tener siempre presente: `{ todos, nutricion, entreno, taller: ["Una frase"] }`. Hasta 12 frases por grupo, de 300 letras como mucho. Sustituye a lo que ese grupo tuviera de un plan anterior; lo que él ha contado no se toca |
 | `suplementos` | `{ creatina: { on: true } }` (creatina, omega3, magnesio, vitd) |
 
 ## Comida
 
 `nutricion.semana` fija el menú semanal: `{ "0": { "Comida": "lentejas", "Cena": "pizza" } }`. Con una lista de platos en lugar de uno, se alternan por semanas. Lo que no se fija lo elige la app.
+
+`nutricion.arranque` reduce cantidades las primeras semanas: `[{ dicho: "Media ración de desayuno.", media: ["plato"], sin: { "otro": ["pan"] } }]`, una entrada por semana. Cuenta desde su primer día y se salta las pausas. La compra, el congelador y las kcal del día ya lo tienen en cuenta; al acabarse la lista, ración entera.
+
+El plan se compara con lo que ya hay: él ve y aplica solo la diferencia, así que se puede mandar entero sin miedo.
 
 Un plato: `{ n, slot, min, ing, pasos, tipo }`, con gramos en crudo por ración.
 
@@ -50,6 +54,7 @@ Los alimentos y sus valores están en `src/data/alimentos.js`; los platos de ser
 - `fases`: `{ id: { n, series, reps, pausa, min, lema, dura, ultimo } }`. `dura` es el número de sesiones hechas para pasar a la siguiente. `ultimo` cambia el último ejercicio de cada sesión.
 - En una fase, `puestos: [4, 4, 3, 3, 2]` da el número de series según el orden del ejercicio (el último valor vale para el resto). `confirma: "texto"` hace que la app pregunte antes de empezarla; mientras tanto se sigue en la anterior.
 - `metas`: `[{ n: "10 dominadas", ejercicio: "Dominadas", reps: 10 }, { n, peso: 80 }, { n, cinta: 20 }, { n, semana: 5 }]`. Con `kg` en lugar de `reps` cuenta el peso. `cinta` son minutos seguidos y `semana`, sesiones por semana.
+- `arranque`: con qué kg empezar la primera vez, `{ "Press mancuernas": 10 }`. Es el peso por mano, el total contando la barra o el de la única mancuerna, según el ejercicio. En cuanto hay una sesión hecha, mandan sus marcas.
 - `ejercicios`: nuevos, `{ "Nombre": { muscle, cues: [], bw } }`.
 - `dias`: excepciones a los días fijos, `{ "2027-01-02": true, "2027-01-01": false }`. `true` es fuerza y `false` es descanso, también de cinta.
 - `cinta`: `{ calienta, suave, andar, trotar, pasos: [{ dura, rondas, corre, anda }], extra }`. Minutos y km/h. `dura` es el número de cintas hechas para pasar al siguiente escalón. `extra` es un texto por fase de fuerza para después de la cinta.

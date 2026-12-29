@@ -10,6 +10,13 @@ import { iso } from "./fecha.js";
 const PUBLICA = "MCowBQYDK2VwAyEAKhQCFQvtdxE+oLdi58KQwi8NYw2xKYKwz1SJVBDxgQA=";
 const firmado = (b, publica) => { try { return verify(null, Buffer.from(`${b.t}.${b.plan}`), createPublicKey({ key: Buffer.from(publica, "base64"), format: "der", type: "spki" }), Buffer.from(b.firma, "base64")); } catch { return false; } };
 
+// Lo deja en Hoy, a la espera de un sí, y avisa al móvil si es una hora normal.
+export async function propon(redis, casa, R, p, ahora = Date.now(), id = String(ahora), envia) {
+  await escribeCasa(redis, casa, { ["propuesta/" + id]: { plan: p, fecha: iso(new Date(ahora)) } }, R, ahora);
+  const h = new Date(ahora).getHours();
+  return h >= 9 && h < 22 ? manda(redis, casa, { titulo: p.titulo, texto: "Míralo y dime si lo pongo", ir: "propuesta-" + id, k: "propuesta" + id }, envia) : 0;
+}
+
 export async function recibePlan(redis, b, { publica = PUBLICA, ahora = Date.now(), envia } = {}) {
   const r = (status, body) => ({ status, body });
   if (typeof b.plan !== "string" || typeof b.firma !== "string" || !Number.isSafeInteger(b.t) || !firmado(b, publica)) return r(403, { error: "firma" });
@@ -24,9 +31,8 @@ export async function recibePlan(redis, b, { publica = PUBLICA, ahora = Date.now
     if (mal.length) return r(400, { error: "plan", mal });
     const id = String(b.t), k = "propuesta/" + id;
     if (R[k]) return r(409, { error: "repetido" });
-    await escribeCasa(redis, casa, { [k]: { plan: p, fecha: iso(new Date(ahora)) } }, R, ahora);
+    avisados += await propon(redis, casa, R, p, ahora, id, envia);
     casas++;
-    if (new Date(ahora).getHours() >= 9 && new Date(ahora).getHours() < 22) avisados += await manda(redis, casa, { titulo: p.titulo, texto: "Míralo y dime si lo pongo", ir: "propuesta-" + id, k: "propuesta" + id }, envia);
   }
   return casas ? r(200, { casas, avisados }) : r(404, { error: "sin-casa" });
 }

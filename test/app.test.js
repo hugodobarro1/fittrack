@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AGENTES, elige } from "../src/lib/agentes.js";
-import { aplica, revisa } from "../src/lib/plan.js";
+import { aplica, revisa, soloNuevo } from "../src/lib/plan.js";
 import { aplicaOrden, atajo, comprueba, contexto, HERRAMIENTAS, memoria, preguntaNoche, usa } from "../src/lib/claude-casa.js";
 import { delDia, tocan } from "../src/lib/recordatorios.js";
 import { conversa, cuesta, revisaCharla } from "../src/lib/servidor-claude.js";
@@ -12,7 +12,9 @@ import { fusiona, porRestaurar, val } from "../src/lib/registros.js";
 import * as H from "../src/lib/hacer.js";
 import * as E from "../src/lib/entreno.js";
 import { ALIMENTOS } from "../src/data/alimentos.js";
-import { iso } from "../src/lib/fecha.js";
+import { RECETAS } from "../src/data/recetas.js";
+import * as M from "../src/lib/motor.js";
+import { iso, masDias } from "../src/lib/fecha.js";
 import { recibePlan } from "../src/lib/servidor-plan.js";
 import { generateKeyPairSync, sign } from "node:crypto";
 
@@ -217,5 +219,48 @@ describe("Pausa", () => {
     expect(val(pon(P, reanuda(P, H)), "cfg/pausa").hist).toEqual([]);
     expect(usa("pausa", { on: true, vuelve: L }, base, { hoy: H }).cambios["cfg/pausa"].hasta).toBe(L);
     expect(usa("pausa", { on: false }, base, { hoy: H }).error).toBe(true);
+  });
+});
+
+describe("Pesos para empezar", () => {
+  it("los propone la primera vez y luego mandan las marcas", () => {
+    const pl = { titulo: "Pesos", entreno: { arranque: { "Press mancuernas": 10 } } }, S = "Pecho, dominadas y pierna";
+    expect(revisa(pl)).toEqual([]); expect(revisa({ titulo: "x", entreno: { arranque: { Nada: 10 } } }).length).toBe(1);
+    const R = pon(pon({}, { "cfg/entreno": { metas: [] } }), aplica(pl, pon({}, { "cfg/entreno": { metas: [] } }), hoy));
+    expect(E.sugiere(R, "Press mancuernas", 0, S)).toMatchObject({ kg: 10, primera: true }); expect(E.sugiere(R, "Remo con barra", 0, S).kg).toBe(null);
+    const R2 = pon(R, { "sesion/a": { nombre: S, fecha: hoy, ejercicios: [{ n: "Press mancuernas", series: [{ t: "normal", kg: 14, reps: 8 }] }] } });
+    expect(E.sugiere(R2, "Press mancuernas", 0, S)).toMatchObject({ kg: 14 }); expect(E.sugiere(R2, "Press mancuernas", 0, S).primera).toBeUndefined();
+  });
+});
+
+describe("Arranque de las comidas", () => {
+  const lun = "2027-03-01", dia = (n) => masDias(lun, n), base = { titulo: "Suave", nutricion: { kcal: 2850, semana: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, { Desayuno: "avena", Comida: "lentejas", Merienda: "tostada" }])) } };
+  const des = Object.keys(RECETAS).find((i) => RECETAS[i].slot === "Desayuno"), mer = Object.keys(RECETAS).find((i) => RECETAS[i].slot === "Merienda"), quita = Object.keys(RECETAS[mer].ing)[0];
+  for (const d in base.nutricion.semana) Object.assign(base.nutricion.semana[d], { Desayuno: des, Merienda: mer });
+  const p = { ...base, nutricion: { ...base.nutricion, antesFuerza: "Medio plátano antes", arranque: [{ dicho: "Media ración.", media: [des, "lentejas"], sin: { [mer]: [quita] } }, { dicho: "Desayuno entero.", media: ["lentejas"], sin: { [mer]: [quita] } }] } };
+  const con = (x) => pon(pon({}, { "cfg/nutricion": {} }), aplica(x, {}, lun)), R = con(p), E0 = con(base);
+  it("vale el formato y se lee", () => { expect(revisa(p)).toEqual([]); expect(revisa({ titulo: "x", nutricion: { arranque: [{ dicho: "x", media: ["nada"] }] } }).length).toBe(1); });
+  it("reduce cantidades, kcal y compra, y acaba solo", () => {
+    const a = M.raciones(R, lun), b = M.raciones(E0, lun);
+    expect(a.Desayuno.m.kcal / b.Desayuno.m.kcal).toBeGreaterThan(0.4); expect(a.Desayuno.m.kcal / b.Desayuno.m.kcal).toBeLessThan(0.6);
+    expect(a.Comida.tanda.lentejas).toBe(b.Comida.tanda.lentejas / 2); expect(a.Merienda.todo[quita]).toBeUndefined(); expect(a.Cena).toEqual(b.Cena);
+    expect(M.metaDia(R, lun).kcal).toBeLessThan(M.metaDia(R, dia(7)).kcal); expect(M.metaDia(R, dia(14)).kcal).toBe(2850);
+    expect([0, 6, 7, 13, 14].map((n) => M.arranque(R, dia(n))?.n)).toEqual([1, 1, 2, 2, undefined]);
+    const g = (x) => Object.values(M.necesidades(x, lun)).reduce((s, y) => s + y.g, 0); expect(g(R)).toBeLessThan(g(E0));
+  });
+  it("la pausa no gasta semanas", () => {
+    const Q = pon(R, { "cfg/pausa": { on: true, desde: lun, hasta: dia(10), cero: true, hist: [] } }); expect([10, 16, 17].map((n) => M.arranque(Q, dia(n))?.n)).toEqual([1, 1, 2]);
+    const W = pon(R, { "cfg/pausa": { on: false, inicio: lun, hist: [[dia(3), dia(8)]] } }); expect([2, 11, 12].map((n) => M.arranque(W, dia(n))?.n)).toEqual([1, 1, 2]);
+  });
+  it("media ración gasta medio táper, y deshacerlo lo devuelve", () => {
+    const Q0 = aplica({ ...p }, {}, hoy); let Q = pon(pon({}, Q0), { "tanda/t": { r: "lentejas", quedan: 2, sitio: "nevera", fecha: hoy } });
+    const come = () => { Q = pon(Q, H.comer(Q, hoy, "Comida")); return [val(Q, "tanda/t").quedan, !!val(Q, "tanda/t").medio]; };
+    expect(come()).toEqual([2, true]); Q = pon(Q, H.descomer(Q, hoy, "Comida")); expect(val(Q, "tanda/t")).toMatchObject({ quedan: 2 }); expect(val(Q, "tanda/t").medio).toBeUndefined();
+    come(); Q = pon(Q, { [`comido/${hoy}/Comida`]: null }); expect(come()).toEqual([1, false]);
+  });
+  it("de un plan solo queda la diferencia, y el horario se mezcla", () => {
+    const A = pon(R, { "cfg/horario": { Desayuno: "09:15", diasCocina: [2] } }); expect(soloNuevo(p, A)).toEqual({ titulo: "Suave" });
+    const n = soloNuevo({ ...p, horario: { Desayuno: "09:15", diasCocina: [2, 4] } }, A); expect(n.horario).toEqual({ diasCocina: [2, 4] });
+    expect(val(pon(A, aplica(n, A, lun)), "cfg/horario")).toEqual({ Desayuno: "09:15", diasCocina: [2, 4] });
   });
 });

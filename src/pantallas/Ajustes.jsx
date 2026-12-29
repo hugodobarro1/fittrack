@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { deshace, hechos } from "../lib/hecho.js";
 import { Interruptor } from "../ui/Pausa.jsx";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
 import { Chips, Contador, di, Hoja, ir } from "../ui/comun.jsx";
@@ -6,11 +7,11 @@ import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, v
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
-import { porRestaurar, val } from "../lib/registros.js";
+import { lista, porRestaurar, val } from "../lib/registros.js";
 import { enlaces } from "../lib/copia-github.js";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
-import { abre, aplica, cierra, apartados, informe, revisa } from "../lib/plan.js";
+import { abre, aplica, cierra, apartados, informe, revisa, soloNuevo } from "../lib/plan.js";
 import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
@@ -97,6 +98,21 @@ export function UnirPantalla({ codigo }) {
     <p className="codigo">{ok ? codigo : "Código no válido"}</p><p>{L.casa ? "Comprueba que es el mismo número que ves en la pantalla. Podrá ver y cambiar todo lo de tu casa." : "Primero crea tu casa en Ajustes, desde este móvil."}</p></Hoja>;
 }
 
+// El conector: tu cuenta de Claude lee y apunta aquí. Se autoriza con un código que sale en la página de Claude.
+export function Cuenta({ R, codigo = "" }) {
+  const L = useLocal(), [d, ponD] = useState(undefined), [cod, ponC] = useState(codigo), [esp, ponE] = useState(false), h = hechos(R), dir = location.origin + "/api/mcp";
+  useEffect(() => { if (L.casa) api("permiso/conexion", { casa: L.casa }).then((x) => ponD(x.desde), () => {}); }, [L.casa]);
+  if (!L.casa) return <p className="flojo">Abre la app donde la usas siempre: este navegador no está unido a tu casa.</p>;
+  const acepta = async (e) => { e.preventDefault(); ponE(true); try { await api("permiso/acepta", { casa: L.casa, codigo: cod }); ponD(Date.now()); ponC(""); di("Autorizado. Vuelve a la página de Claude"); } catch (x) { fallo(x); } ponE(false); };
+  return <>
+    {d ? <p className="bien"><CircleCheck size={18} /> Conectada. Tus asesores ven y apuntan aquí</p> : <><p>Para que tu nutricionista y tu entrenador de Claude trabajen con estos mismos datos.</p>
+      <ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(dir).then(() => di("Copiada"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia esta dirección</button></li><li>En <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">los conectores de Claude</a>, añade uno personalizado, ponle de nombre Hoy y pega la dirección.</li><li>Pulsa Conectar. Saldrá un código: escríbelo aquí.</li></ol></>}
+    <form className="apunta" onSubmit={acepta}><input id="codigo-claude" inputMode="numeric" maxLength={7} value={cod} onChange={(e) => ponC(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Código de 6 cifras" aria-label="Código que sale en la página de Claude" autoComplete="off" /><button type="submit" className="pri" disabled={cod.length !== 6 || esp}>Autorizar</button></form>
+    <p className="flojo chico">Autoriza solo un código que hayas pedido tú. Podrá ver y cambiar tus datos, pero no la conexión con Google ni tu enlace de acceso.</p>
+    {h.length > 0 && <><h3>Lo último que ha cambiado</h3><ul className="hechos">{h.slice(0, 6).map((x) => { const c = deshace(R, x.id); return <li key={x.id}><span><b>{x.dicho.split("\n")[0]}</b><small>{cuando(x.fecha, iso(new Date()))}</small></span>{c && <button type="button" className="enlace" onClick={() => di("Deshecho", escribe(c))}>Deshacer</button>}</li>; })}</ul></>}
+    {d && <button type="button" className="enlace peligro" onClick={() => api("permiso/conexion", { casa: L.casa, corta: true }).then(() => { ponD(null); di("Desconectada"); }, fallo)}>Desconectar</button>}</>;
+}
+
 export function Google({ R }) {
   const L = useLocal(), cfg = val(R, "cfg/google", {}), [t, pon] = useState(""), [esp, ponE] = useState(false), clave = useRef(null);
   clave.current ||= [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -115,6 +131,8 @@ export function PlanNuevo({ codigo, id }) {
   try { p = id ? val(R, "propuesta/" + id)?.plan : abre(codigo); if (id && !p) throw 0; mal = revisa(p, Object.keys(rs)); } catch { mal = [id ? "Ya no está pendiente: o lo pusiste, o lo descartaste." : "El enlace está cortado o no es un plan."]; }
   const cerrar = () => ir("hoy");
   if (mal.length) return <Hoja titulo="Este plan no se puede abrir" cerrar={cerrar}><ul className="cues">{mal.map((m) => <li key={m}>{m}</li>)}</ul></Hoja>;
+  p = soloNuevo(p, R);
+  const ap = apartados(p).map((x) => (x[0] === "Lo que recordará tu equipo" ? [x[0], x[1].filter((t) => !lista(R, "memoria/").some((m) => m.fijo && t.endsWith(": " + m.t)))] : x)).filter((x) => x[1].length);
   const aplicar = () => { di("Plan aplicado", escribe({ ...aplica(p, R, iso(new Date())), ...(id ? { ["propuesta/" + id]: null } : {}) })); cerrar(); };
   const copiar = () => navigator.clipboard.writeText(location.href).then(() => di("Copiado"), () => di("No se ha podido copiar"));
   const antes = val(R, "cfg/nutricion", {}).semana, sem = p.nutricion?.semana, plato = (id) => p.recetas?.[id]?.n || rs[id]?.n || id, igual = (d, s) => JSON.stringify(antes?.[d]?.[s]) === JSON.stringify(sem[d][s]) && ![sem[d][s]].flat().some((id) => p.recetas?.[id] && p.recetas[id].n !== rs[id]?.n);
@@ -123,7 +141,8 @@ export function PlanNuevo({ codigo, id }) {
   return <Hoja entera titulo={p.titulo} cerrar={cerrar} pie={suelto ? <><button type="button" className="sec" onClick={aplicar}>Aplicar aquí</button><button type="button" className="pri" onClick={copiar}>Copiar el plan</button></> : <><button type="button" className="sec" onClick={cerrar}>Ahora no</button><button type="button" className="pri" onClick={aplicar}>Aplicar</button></>}>
     {suelto && <p className="recado">Este navegador no está unido a tu casa. Pulsa Copiar el plan, abre la app donde la usas siempre y pégalo en Ajustes, Pegar un plan.</p>}
     {p.de && <p className="flojo">De tu {p.de}</p>}{p.porque && <p className="grande">{p.porque}</p>}
-    {apartados(p).map(([t, l, que], i) => que && sem ? <section key={t}><h3>{t}</h3>{antes && <p className="flojo chico">En negro, lo que cambia.</p>}
+    {!ap.length && <p>Ya lo tienes todo puesto.</p>}
+    {ap.map(([t, l, que], i) => que && sem ? <section key={t}><h3>{t}</h3>{antes && <p className="flojo chico">En negro, lo que cambia.</p>}
       <ul className="propuesta">{Object.keys(sem).sort().map((d) => <li key={d}><b>{DIAS[d]}</b><span>{["Comida", "Cena"].filter((s) => sem[d][s]).map((s) => <span key={s} className={igual(d, s) ? "flojo" : ""}><small>{s}</small><span>{[sem[d][s]].flat().map(plato).join(", o ")}</span></span>)}</span></li>)}</ul>
       {["Desayuno", "Merienda"].map((s) => [...new Set(Object.values(sem).flatMap((m) => m[s] || []))]).map((ids, k) => ids.length > 0 && <p key={k} className="flojo">{k ? "Merienda" : "Desayuno"}: {ids.map(plato).join(", o ")}</p>)}</section>
       : <details key={t} open={i < 2}><summary>{t}<ChevronRight size={18} strokeWidth={1.7} aria-hidden="true" /></summary><ul className="cues">{l.map((x) => <li key={x}>{x}</li>)}</ul></details>)}
@@ -144,8 +163,9 @@ export default function Ajustes() {
       <section><h2>Avisos</h2><Avisos R={R} /></section>
       <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a><Claude /></section>
       <section><h2>Mejoras de la app</h2><Mejoras R={R} /></section>
+      {!DEMO && <section id="cuenta-claude"><h2>Tu cuenta de Claude</h2><Cuenta R={R} /></section>}
       <section><h2>Google Calendar</h2><Google R={R} /></section>
-      <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te mandarán un enlace. Lo abres aquí, ves qué cambia y decides.</p>
+      <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te saldrá en Hoy. Ves qué cambia y decides.</p>
         <div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(informe(R, iso(new Date()))).then(() => di("Informe copiado. Pégalo en su hilo"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi informe</button><button type="button" className="sec" onClick={() => ponPl("")}>Pegar un plan</button></div>
         <p className="flojo chico">El informe resume tus últimas 4 semanas: peso, comidas marcadas y entrenos.</p></section>
       <section><h2>Tu objetivo</h2>

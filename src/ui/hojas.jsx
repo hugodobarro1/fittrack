@@ -129,9 +129,10 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
         : listo && <button type="button" className="pri" onClick={() => { di(`${slot} hecha`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
       <div className="portada"><Dibujo de={cual(r)} size={132} grueso={1.4} /></div>
       <Macros m={ya?.m || x.m} />
+      {x.media && <p className="grande">Esta semana, media ración{r.tanda ? ". Congela la otra mitad aparte" : ""}.</p>}
       {r.tanda && <p className="flojo">{enStock ? `Tienes ${enStock} ${enStock > 1 ? "raciones hechas" : "ración hecha"}.` : `Salen ${r.tanda} raciones de una vez.`} {Object.keys(x.dia).length ? "En el momento solo haces lo de abajo." : "Solo hay que calentar."}</p>}
       {r.tanda && Object.keys(x.dia).length > 0 && <><h3>Ese día</h3><Ings ing={x.dia} R={R} /></>}
-      {Object.keys(x.todo).length > 0 && <><h3>{r.tanda ? "En cada ración" : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} /></>}
+      {Object.keys(x.todo).length > 0 && <><h3>{r.tanda ? (x.media ? "En tu media ración" : "En cada ración") : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} /></>}
       {!r.tanda && r.pasos?.length > 0 && <><h3>Cómo se hace</h3><ol className="pasos">{r.pasos.map((p) => <li key={p}>{p}</li>)}</ol></>}
       <div className="gusta"><button type="button" aria-pressed={g.fav.includes(x.id)} onClick={() => A.gusta(x.id, "fav")}><Heart size={18} />Me encanta</button>
         <button type="button" onClick={() => { const id = x.id; const antes = A.gusta(id, "vetadas"); di(`${r.n} no volverá a salir`, antes); }}><Minus size={18} />No la quiero más</button>

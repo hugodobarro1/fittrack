@@ -1,0 +1,94 @@
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import * as P from "../src/lib/servidor-permiso.js";
+import { haz, manejador } from "../src/lib/servidor-mcp.js";
+import { atiende, casaDe, escribeCasa, huellaDe, leeCasa } from "../src/lib/servidor-casa.js";
+import { deshace, hechos } from "../src/lib/hecho.js";
+import { pausa } from "../src/lib/pausa.js";
+import { val } from "../src/lib/registros.js";
+import { iso } from "../src/lib/fecha.js";
+
+// Un Redis de mentira con lo justo, incluido el guion que guarda los cambios.
+function almacen() {
+  const m = new Map(), h = (k) => (m.has(k) ? m : m.set(k, new Map())).get(k);
+  return { m, get: async (k) => m.get(k) ?? null, set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1,
+    sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0, smembers: async (k) => [...(m.get(k) || [])], hgetall: async (k) => (m.has(k) ? Object.fromEntries(h(k)) : null), hdel: async () => 1, hsetnx: async () => 1,
+    eval: async (_l, [kc, kr], a) => { const c = h(kc); let rev = +m.get(kr) || 0, cambia = false; for (let i = 2; i < a.length; i += 3) { const [t] = (c.get(a[i]) || "-1|").split("|"); if (+a[i + 1] > +t) { if (!cambia) { cambia = true; rev++; } c.set(a[i], `${a[i + 1]}|${rev}|${a[i + 2]}`); } } m.set(kr, String(rev)); return [rev, ...[...c].filter(([, v]) => +v.split("|")[1] > +a[0]).flat()]; } };
+}
+const O = "https://x.app", V = "https://claude.ai/api/mcp/auth_callback", ver = "v".repeat(50), reto = createHash("sha256").update(ver).digest("base64url");
+let r, casa, id;
+beforeAll(() => { r = almacen(); });
+beforeEach(async () => { if (!casa) { casa = (await atiende(r, { accion: "crear" })).body.casa; id = huellaDe(casa); } });
+
+const pide = async (x = {}) => { const p = await P.entra(r, new URLSearchParams({ client_id: "claude", redirect_uri: V, response_type: "code", code_challenge: reto, code_challenge_method: "S256", state: "e&1", resource: O + "/api/mcp", ...x }), O), t = await p.text(); return { p, codigo: t.match(/codigo:"(\d{6})"/)?.[1], secreto: t.match(/secreto:"(\w+)"/)?.[1] }; };
+const cambia = (x) => P.ficha(r, new URLSearchParams({ client_id: "claude", resource: O + "/api/mcp", ...x }), O).then(async (y) => ({ s: y.status, ...(await y.json()) }));
+const con = (t) => new Request(O + "/api/mcp", { headers: t ? { authorization: "Bearer " + t } : {} });
+
+describe("permiso para la cuenta de Claude", () => {
+  it("solo vuelve a Claude", async () => {
+    expect(P.alta({ redirect_uris: [V] }).status).toBe(201);
+    expect(P.alta({ redirect_uris: ["https://malo.com/x"] }).status).toBe(400);
+    expect((await pide({ redirect_uri: "https://malo.com/x" })).p.status).toBe(400);
+    expect((await pide({ code_challenge_method: "plain" })).p.headers.get("location")).toContain("error=invalid_request");
+  });
+  it("nada pasa sin tu sí, y el código vale una vez", async () => {
+    const { codigo, secreto } = await pide(), mira = (s = secreto) => P.mira(r, { codigo, secreto: s }, O).then((x) => x.json());
+    expect(await mira()).toEqual({});
+    expect((await P.acepta(r, { casa: "f".repeat(32), codigo })).status).toBe(404);
+    expect((await P.acepta(r, { casa, codigo })).status).toBe(200);
+    expect((await P.acepta(r, { casa, codigo })).status).toBe(404);
+    expect(await mira("0".repeat(64))).toEqual({ error: "codigo-caducado" });
+    const ir = new URL((await mira()).ir), code = ir.searchParams.get("code");
+    expect([ir.origin + ir.pathname, ir.searchParams.get("state")]).toEqual([V, "e&1"]);
+    expect((await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: "otro" })).error).toBe("invalid_grant");
+    expect((await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: ver })).error).toBe("invalid_grant"); // ya gastado
+  });
+  it("las fichas se renuevan y desconectar las mata todas", async () => {
+    const { codigo, secreto } = await pide(); await P.acepta(r, { casa, codigo });
+    const code = new URL((await (await P.mira(r, { codigo, secreto }, O)).json()).ir).searchParams.get("code"), a = await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: ver });
+    expect(await P.deQuien(r, con(a.access_token))).toBe(id);
+    for (const t of [null, a.refresh_token, "0".repeat(64)]) expect(await P.deQuien(r, con(t))).toBe(null);
+    const b = await cambia({ grant_type: "refresh_token", refresh_token: a.refresh_token });
+    expect(await P.deQuien(r, con(b.access_token))).toBe(id);
+    expect((await cambia({ grant_type: "refresh_token", refresh_token: a.access_token })).error).toBe("invalid_grant");
+    expect([...r.m.keys(), ...[...r.m.values()].filter((x) => typeof x === "string")].join()).not.toContain(b.access_token);
+    await P.conexion(r, { casa, corta: true });
+    expect(await P.deQuien(r, con(b.access_token))).toBe(null);
+    expect((await cambia({ grant_type: "refresh_token", refresh_token: b.refresh_token })).error).toBe("invalid_grant");
+  });
+});
+
+describe("conector", () => {
+  const hoy = iso(new Date()), lee = () => leeCasa(r, casaDe(id));
+  const rpc = async (method, params, h = {}) => { const x = await manejador(r, id).fetch(new Request(O + "/api/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...h }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })), t = await x.text(); return JSON.parse(t.match(/^data: (.*)$/m)?.[1] || t); };
+  it("habla el protocolo y cada herramienta dice si cambia algo", async () => {
+    const i = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "x", version: "1" } });
+    expect(i.result.serverInfo.name).toBe("hoy"); expect(i.result.instructions).toContain("situacion");
+    const { tools } = (await rpc("tools/list", {}, { "mcp-protocol-version": "2025-11-25" })).result;
+    expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["situacion", "plan", "apunta_comida", "deshaz"])); expect(tools.map((t) => t.name)).not.toContain("pasa");
+    expect(tools.every((t) => typeof t.annotations.readOnlyHint === "boolean" && typeof t.annotations.destructiveHint === "boolean")).toBe(true);
+    const c = await rpc("tools/call", { name: "peso", arguments: { kg: 74 } }, { "mcp-protocol-version": "2025-11-25" });
+    expect(c.result.isError).toBeUndefined(); expect(val(await lee(), "peso/" + hoy).kg).toBe(74);
+    expect((await rpc("tools/call", { name: "peso", arguments: { kg: 9999 } }, { "mcp-protocol-version": "2025-11-25" })).result.isError).toBe(true);
+  });
+  it("lo que apunta se puede deshacer, salvo que se haya tocado después", async () => {
+    await haz(r, id, "peso", { kg: 80 }); let R = await lee();
+    const x = hechos(R)[0]; await haz(r, id, "deshaz", { id: x.id });
+    expect(val(await lee(), "peso/" + hoy).kg).toBe(74);
+    await haz(r, id, "peso", { kg: 81 }, Date.now() + 5); const y = hechos(await lee())[0]; await escribeCasa(r, casaDe(id), { ["peso/" + hoy]: { kg: 75 } }, await lee(), Date.now() + 20);
+    R = await lee(); expect(deshace(R, y.id)).toBe(null); expect((await haz(r, id, "deshaz", { id: y.id })).error).toBe(true); expect(val(R, "peso/" + hoy).kg).toBe(75);
+  });
+  it("un plan solo se propone, y la llave de Google no sale", async () => {
+    await escribeCasa(r, casaDe(id), { "cfg/google": { url: "u", clave: "secreta" } }, await lee());
+    expect((await haz(r, id, "plan", { plan: { titulo: "x", nutricion: { kcal: 600 } } })).error).toBe(true);
+    await haz(r, id, "plan", { plan: { titulo: "Más arroz", de: "nutricionista", nutricion: { kcal: 2900 } } });
+    const R = await lee(); expect(val(R, "cfg/nutricion")).toBeUndefined(); expect(Object.keys(R).filter((k) => /^propuesta\//.test(k)).length).toBe(1);
+    for (const papel of ["dia", "nutricion", "entreno", "app"]) expect((await haz(r, id, "situacion", { papel })).texto).not.toContain("secreta");
+    expect((await haz(r, id, "formato_plan", {})).texto).toContain("nutricion");
+  });
+  it("sabe si está en pausa y lo hablado llega al equipo de la app", async () => {
+    await escribeCasa(r, casaDe(id), pausa(await lee(), hoy), await lee());
+    await haz(r, id, "hablado", { papel: "nutricion", texto: "Empieza el lunes 11." });
+    const { texto } = await haz(r, id, "situacion", { papel: "entreno" }); expect(texto).toContain("Ha parado el plan"); expect(texto).toContain("Empieza el lunes 11.");
+  });
+});
