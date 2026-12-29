@@ -67,7 +67,7 @@ function Fase({ id, cerrar }) {
 }
 
 export default function Hoy({ R, d, hoy, cocina, mide }) {
-  const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
+  const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), todosAv = avisos(R, d, g), av = todosAv.filter((a) => !a.k.startsWith("propuesta-")), nuevos = todosAv.filter((a) => a.k.startsWith("propuesta-"));
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
   const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
@@ -76,6 +76,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
     <>
       <header className="cab hoy1"><h1><b>{DIAS[dow(hoy)]}</b> {deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</h1>
         <a href="#agenda" className="icono" aria-label={`Agenda, ${eventosHoy} eventos hoy`}><CalendarDays size={23} strokeWidth={1.35} aria-hidden="true" />{eventosHoy > 0 && <i>{eventosHoy}</i>}</a><a href="#ajustes" className="icono" aria-label="Ajustes"><Settings2 size={23} strokeWidth={1.35} /></a></header>
+      {nuevos.map((a) => <section className="plannuevo" key={a.k}><b>{a.n}</b><p>Tu plan nuevo está listo. Míralo y pulsa Aplicar.</p><button type="button" className="pri" onClick={() => haz(a.accion)}>Ver el plan</button></section>)}
       {P ? <EnPausa R={R} /> : <div className="escalera"><section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b></p><p>de {Math.round(o.kcal).toLocaleString("es-ES", { useGrouping: "always" })} kcal</p><p>{Math.round(ll.p)} g de proteína</p></section>
       <Dia R={R} items={items} d={d} meta={o.kcal} extra={ex.reduce((s, e) => s + e.kcal, 0)} alTocar={abre} /></div>}
       {AR && <section><p className="flojo chico">Semana {AR.n} de tu arranque. {AR.dicho}</p></section>}

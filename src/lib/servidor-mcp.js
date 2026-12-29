@@ -7,7 +7,7 @@ import { contexto, HERRAMIENTAS, usa } from "./claude-casa.js";
 import { eventosDe, pendientesGoogle } from "./servidor-google.js";
 import { deshace, hechos } from "./hecho.js";
 import { propon } from "./servidor-plan.js";
-import { nuevoId, val } from "./registros.js";
+import { lista, nuevoId, val } from "./registros.js";
 import { recetas } from "./motor.js";
 import { revisa } from "./plan.js";
 import { iso } from "./fecha.js";
@@ -27,13 +27,14 @@ const F = (o, req = []) => ({ type: "object", properties: o, required: req, addi
 const SOLO_LEE = ["mira"], BORRA = ["agenda", "compra", "recuerda", "tapers"];
 const NOMBRES = { mira: "Mirar datos", apunta_comida: "Apuntar una comida", marca: "Marcar como hecho", cambia_plato: "Cambiar un plato", agenda: "Agenda y tareas", compra: "Lista de la compra", tapers: "Congelador y nevera", peso: "Guardar el peso", diario: "Cómo ha ido el día", entreno_hecho: "Apuntar un entreno", cinta_hecha: "Apuntar la cinta", mueve_entreno: "Mover el entreno", pausa: "Pausar o seguir", etiqueta: "Guardar una etiqueta", plan: "Proponer un plan", recuerda: "Recordar algo", peticion: "Pedir una mejora de la app" };
 
+const esperan = (R) => { const l = lista(R, "propuesta/"); return l.length ? `Planes propuestos que aún no ha aplicado: ${l.map((x) => `«${x.plan.titulo}» (${x.fecha})`).join(", ")}. Le salen arriba del todo en Hoy.\n\n` : "No hay planes por aplicar.\n\n"; };
 // Hace lo que pide una herramienta y lo guarda. → { texto, error? }
 export async function haz(redis, id, nombre, x, ahora = Date.now()) {
   const casa = casaDe(id);
   let R = await leeCasa(redis, casa);
   if (!R) return { texto: "La casa ya no existe.", error: true };
   const d = new Date(ahora), hoy = iso(d), google = await eventosDe(redis, casa, R);
-  if (nombre === "situacion") return { texto: contexto(R, d, google, { ve: VE[x.papel] || TODO, de: ["nutricion", "entreno"].includes(x.papel) ? x.papel : undefined }) };
+  if (nombre === "situacion") return { texto: esperan(R) + contexto(R, d, google, { ve: VE[x.papel] || TODO, de: ["nutricion", "entreno"].includes(x.papel) ? x.papel : undefined }) };
   if (nombre === "formato_plan") return { texto: FORMATO() };
   if (nombre === "ultimos_cambios") return { texto: hechos(R).map((h) => `[id ${h.id}] ${h.fecha}: ${h.dicho}${h.antes ? "" : " (no se puede deshacer)"}`).join("\n") || "Ninguno." };
   if (nombre === "plan") {
