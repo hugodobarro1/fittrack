@@ -9,7 +9,7 @@ import { val } from "../lib/registros.js";
 import { enlaces } from "../lib/copia-github.js";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
-import { abre, aplica, cierra, informe, resumen, revisa } from "../lib/plan.js";
+import { abre, aplica, cierra, apartados, informe, revisa } from "../lib/plan.js";
 import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
@@ -109,13 +109,23 @@ export function Google({ R }) {
 
 // Lo que propone un asesor: se lee entero antes de aceptar.
 export function PlanNuevo({ codigo }) {
-  const R = useR();
+  const R = useR(), L = useLocal(), rs = recetas(R);
   let p, mal = [];
-  try { p = abre(codigo); mal = revisa(p, Object.keys(recetas(R))); } catch { mal = ["El enlace está cortado o no es un plan."]; }
+  try { p = abre(codigo); mal = revisa(p, Object.keys(rs)); } catch { mal = ["El enlace está cortado o no es un plan."]; }
   const cerrar = () => ir("hoy");
   if (mal.length) return <Hoja titulo="Este plan no se puede abrir" cerrar={cerrar}><ul className="cues">{mal.map((m) => <li key={m}>{m}</li>)}</ul></Hoja>;
-  return <Hoja titulo={p.titulo} cerrar={cerrar} pie={<><button type="button" className="sec" onClick={cerrar}>Ahora no</button><button type="button" className="pri" onClick={() => { di("Plan aplicado", escribe(aplica(p, R, iso(new Date())))); cerrar(); }}>Aplicar</button></>}>
-    {p.de && <p className="flojo">De tu {p.de}</p>}{p.porque && <p className="grande">{p.porque}</p>}<h3>Qué cambia</h3><ul className="cues">{resumen(p).map((x) => <li key={x}>{x}</li>)}</ul></Hoja>;
+  const aplicar = () => { di("Plan aplicado", escribe(aplica(p, R, iso(new Date())))); cerrar(); };
+  const copiar = () => navigator.clipboard.writeText(location.href).then(() => di("Copiado"), () => di("No se ha podido copiar"));
+  const antes = val(R, "cfg/nutricion", {}).semana, sem = p.nutricion?.semana, plato = (id) => p.recetas?.[id]?.n || rs[id]?.n || id, igual = (d, s) => JSON.stringify(antes?.[d]?.[s]) === JSON.stringify(sem[d][s]) && ![sem[d][s]].flat().some((id) => p.recetas?.[id] && p.recetas[id].n !== rs[id]?.n);
+  // Abierto fuera de la app de siempre, aplicarlo aquí no llegaría a su casa.
+  const suelto = !L.casa && !DEMO;
+  return <Hoja entera titulo={p.titulo} cerrar={cerrar} pie={suelto ? <><button type="button" className="sec" onClick={aplicar}>Aplicar aquí</button><button type="button" className="pri" onClick={copiar}>Copiar el plan</button></> : <><button type="button" className="sec" onClick={cerrar}>Ahora no</button><button type="button" className="pri" onClick={aplicar}>Aplicar</button></>}>
+    {suelto && <p className="recado">Este navegador no está unido a tu casa. Pulsa Copiar el plan, abre la app donde la usas siempre y pégalo en Ajustes, Pegar un plan.</p>}
+    {p.de && <p className="flojo">De tu {p.de}</p>}{p.porque && <p className="grande">{p.porque}</p>}
+    {apartados(p).map(([t, l, que], i) => que && sem ? <section key={t}><h3>{t}</h3>{antes && <p className="flojo chico">En negro, lo que cambia.</p>}
+      <ul className="propuesta">{Object.keys(sem).sort().map((d) => <li key={d}><b>{DIAS[d]}</b><span>{["Comida", "Cena"].filter((s) => sem[d][s]).map((s) => <span key={s} className={igual(d, s) ? "flojo" : ""}><small>{s}</small><span>{[sem[d][s]].flat().map(plato).join(", o ")}</span></span>)}</span></li>)}</ul>
+      {["Desayuno", "Merienda"].map((s) => [...new Set(Object.values(sem).flatMap((m) => m[s] || []))]).map((ids, k) => ids.length > 0 && <p key={k} className="flojo">{k ? "Merienda" : "Desayuno"}: {ids.map(plato).join(", o ")}</p>)}</section>
+      : <details key={t} open={i < 2}><summary>{t}<ChevronRight size={18} strokeWidth={1.7} aria-hidden="true" /></summary><ul className="cues">{l.map((x) => <li key={x}>{x}</li>)}</ul></details>)}</Hoja>;
 }
 export default function Ajustes() {
   const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [copia, ponCo] = useState(null), [pl, ponPl] = useState(null);

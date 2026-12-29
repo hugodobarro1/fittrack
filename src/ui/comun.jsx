@@ -37,7 +37,7 @@ export function fluido(f, clase) {
 export const vt = (k) => ({ viewTransitionName: "v-" + String(k).replace(/[^a-zA-Z0-9]/g, "-") });
 
 // ── Hoja inferior ───────────────────────────────────────────────────────────
-export function Hoja({ titulo, cerrar, children, pie }) {
+export function Hoja({ titulo, cerrar, children, pie, entera }) {
   const ref = useRef(null);
   useEffect(() => {
     const antes = document.activeElement;
@@ -49,7 +49,7 @@ export function Hoja({ titulo, cerrar, children, pie }) {
   }, []);
   return (
     <div className="velo" onClick={cerrar}>
-      <section className="hoja" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
+      <section className={"hoja" + (entera ? " entera" : "")} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
         <header><h2>{titulo}</h2><button type="button" className="redondo" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></header>
         <div className="dentro">{children}</div>
         {pie && <footer>{pie}</footer>}
