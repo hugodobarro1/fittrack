@@ -19,6 +19,7 @@ import { SUPLEMENTOS } from "../data/suplementos.js";
 import { AGENTES } from "../lib/agentes.js";
 import { Mejoras } from "./Memoria.jsx";
 import { SLOTS } from "../data/recetas.js";
+import MusicaAjustes from "../ui/MusicaAjustes.jsx";
 import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
 
 export const FALLOS = {
@@ -175,6 +176,7 @@ export default function Ajustes() {
       <section><h2>Mejoras de la app</h2><Mejoras R={R} /></section>
       {!DEMO && <section id="cuenta-claude"><h2>Tu cuenta de Claude</h2><Cuenta R={R} /></section>}
       <section><h2>Google Calendar</h2><Google R={R} /></section>
+      <section id="spotify"><h2>Spotify</h2><MusicaAjustes /></section>
       <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te saldrá en Hoy. Ves qué cambia y decides.</p>
         <div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(informe(R, iso(new Date()))).then(() => di("Informe copiado. Pégalo en su hilo"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi informe</button><button type="button" className="sec" onClick={() => ponPl("")}>Pegar un plan</button></div>
         <p className="flojo chico">El informe resume tus últimas 4 semanas: peso, comidas marcadas y entrenos.</p></section>

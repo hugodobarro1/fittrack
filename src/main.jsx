@@ -7,6 +7,8 @@ import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./pelea.css";
 import App from "./App.jsx";
 import Red from "./ui/Red.jsx";
+import "./musica.css";
+import Musica from "./ui/Musica.jsx";
 import { DEMO, siembra } from "./lib/store.js";
 import { repasa } from "./lib/notifica.js";
 import { arranca } from "./lib/sync.js";
@@ -14,7 +16,7 @@ import { arranca } from "./lib/sync.js";
 async function inicio() {
   if (DEMO) { const { demo } = await import("./data/demo.js"); demo(siembra); }
   arranca();
-  createRoot(document.getElementById("root")).render(<Red><App /></Red>);
+  createRoot(document.getElementById("root")).render(<><Red><App /></Red><Musica /></>);
   if (!DEMO && import.meta.env.PROD && "serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").then(repasa, () => {}); navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.ir) location.hash = e.data.ir; }); }
 }
 inicio();

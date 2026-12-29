@@ -13,6 +13,7 @@ La app de cada día de una sola persona: qué toca hoy, comida, congelador, coci
 - `src/lib/agentes.js`: el equipo. Cada agente tiene modelo, instrucciones, herramientas y los datos que lee; añadir otro es añadir una entrada. La app decide a quién le toca sin gastar, y contesta sola lo más fácil (`atajo`). Al acabar una conversación, el modelo pequeño la resume y pone la memoria al día (`ordena`).
 - `api/reloj.js`: cada 15 minutos manda las notificaciones que toquen (`src/lib/recordatorios.js`).
 - `api/google.js`: Google Calendar en los dos sentidos, con un guion en la cuenta de su dueño (`src/lib/guion-google.js`).
+- `api/spotify.js`: el mando de Spotify (OAuth con PKCE; las fichas, solo en Redis). La música suena en Spotify. Sus normas no permiten usarlo con asistentes de IA, por voz ni en juegos: no lo conectes a las herramientas de Claude ni al personaje.
 - `api/copia.js`: los datos, para la copia diaria (`src/lib/copia-github.js`).
 - `src/tele/`: la página `/tv`, en JavaScript antiguo para que abra en televisiones de hace diez años.
 
