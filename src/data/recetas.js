@@ -61,4 +61,6 @@ export const RECETAS = {
   // Una base, no un plato: llena el bote de tomate del que tiran casi todos los guisos.
   tomateFrito: { n: "Tu tomate frito", base: "tomateFrito", rinde: 1000, min: 50, tipo: [], ing: { triturado: 1000, cebolla: 250, ajo: 20, aceite: 30 },
     pasos: ["Pocha la cebolla y el ajo muy picados 12 minutos.", "Añade el tomate triturado y una pizca de sal.", "Fuego suave 35 minutos, moviendo de vez en cuando.", "Tritura si no quieres notar la cebolla. Guárdalo en botes: aguanta unos días en la nevera y meses en el congelador."] },
+  cremaVerduras: { n: "Crema de verduras", base: "cremaVerduras", rinde: 1600, min: 35, tipo: [], ing: { calabacin: 800, zanahoria: 200, cebolla: 200, patata: 300, aceite: 30 },
+    pasos: ["Rehoga la cebolla 5 minutos.", "Añade el resto en trozos y agua justa para cubrir.", "Cuece 20 minutos y tritura hasta que quede fina.", "Reparte en 4 botes de 400 g y congela los que no vayas a usar en 3 días."] },
 };

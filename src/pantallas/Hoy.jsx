@@ -12,7 +12,7 @@ import { escribe, estado } from "../lib/store.js";
 import { val } from "../lib/registros.js";
 
 export const DE = { congelador: "Del congelador", nevera: "En la nevera", tanda: "De lo que cocines", cocinar: "Hay que cocinarlo", fresco: "Se hace al momento" };
-export const subDe = (i) => i.tipo === "comida" ? `${i.slot}, ${Math.round(i.rac.m.kcal)} kcal. ${i.de === "fresco" ? `${i.rac.r.min} min` : DE[i.de] || ""}` : i.tipo === "entreno" ? i.sub || "" : i.tipo === "preparar" ? "Para mañana" : i.tipo === "cocinar" ? (i.c.base ? "La base de casi todos tus guisos" : `${i.c.raciones} raciones, ${i.min} min`) : i.lugar || (i.tipo === "google" ? "Google Calendar" : "");
+export const subDe = (i) => i.tipo === "comida" ? `${i.slot}, ${Math.round(i.rac.m.kcal)} kcal. ${i.de === "fresco" ? `${i.rac.r.min} min` : DE[i.de] || ""}` : i.tipo === "entreno" ? i.sub || "" : i.tipo === "preparar" ? "Para mañana" : i.tipo === "cocinar" ? (i.c.base ? "Se guarda hecho para varios platos" : `${i.c.raciones} raciones, ${i.min} min`) : i.lugar || (i.tipo === "google" ? "Google Calendar" : "");
 const falta = (hora, d) => { const m = aMin(hora) - minDe(d); return m <= 0 ? "Ahora" : m < 60 ? `En ${m} min` : `A las ${hora}`; };
 
 // Marcar algo de la línea del día: lo mismo en el móvil que en la tele.

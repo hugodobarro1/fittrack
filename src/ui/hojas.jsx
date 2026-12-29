@@ -131,7 +131,7 @@ export function Cocinar({ rid, inicial, cerrar, mide }) {
   const ing = r.ing;
   const faltan = Object.entries(ing).filter(([i, g]) => despensa(R, i) < g * n * 0.94);
   return (
-    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? "Tomate frito listo" : `${n} raciones guardadas`, A.cocinar(rid, nev, n - nev)); cerrar(); }}>Ya está cocinado</button>}>
+    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? `Guardado: ${r.n.toLowerCase()}` : `${n} raciones guardadas`, A.cocinar(rid, nev, n - nev)); cerrar(); }}>Ya está cocinado</button>}>
       <div className="fila"><span><b>{r.base ? "Tandas" : "Raciones"}</b><small>{r.min} min{r.base ? `, salen ${cantidad(r.base, r.rinde * n)}` : ""}</small></span><Contador label="raciones" v={n} min={1} max={12} pon={(x) => { ponN(x); ponNev(Math.min(nev, x)); }} /></div>
       {loc.casa && <button type="button" className="enlace" onClick={() => { escribe({ "tele/cocina": { r: rid, paso: 0, n } }); di("Ya sale en la pantalla de la cocina"); }}><Tv size={18} />Ver la receta en la cocina</button>}
       <h3>Ingredientes</h3><Ings ing={ing} R={R} por={n} />

@@ -94,6 +94,13 @@ describe("una semana de casa", () => {
     expect(M.porCocinar(R, HOY).some((c) => c.r === "tomateFrito")).toBe(true);
     expect(M.porCocinar(fusiona(R, r({ "despensa/tomateFrito": { g: 9000 } })), HOY).some((c) => c.base)).toBe(false);
   });
+  it("una base que solo se usa en las cenas también se cocina y se compra", () => {
+    const rec = { n: "Crema y pollo", slot: "Cena", min: 20, tipo: [], pasos: ["Calienta"], ing: { cremaVerduras: 400, pollo: 170 } };
+    const R = con({ "receta/x": rec, "cfg/nutricion": { semana: { 2: { Cena: "x" } } } });
+    expect(M.porCocinar(R, HOY).filter((c) => c.r === "cremaVerduras")).toHaveLength(1);
+    expect(M.compra(R, HOY).some((x) => x.id === "calabacin")).toBe(true);
+    expect(M.compra(R, HOY).some((x) => x.id === "cremaVerduras")).toBe(false);
+  });
   it("avisa la víspera de la avena y del remojo", () => {
     const R = con({ "cfg/nutricion": { semana: { 1: { Comida: "lentejas" }, 3: { Comida: "alubias" } } } }), n = Array.from({ length: 14 }, (_, i) => M.agenda(R, masDias(HOY, i), HOY).filter((x) => x.tipo === "preparar").map((x) => x.n)).flat();
     expect(n).toContain("Deja la avena en la nevera");

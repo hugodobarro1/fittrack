@@ -26,6 +26,8 @@ export const ALIMENTOS = {
   zanahoria: a("Zanahoria", 41, 0.9, 9.6, 0.2, 2.8, "Fruta y verdura", [1000, "1 kg"], 1.1, "#ef8230"),
   tomate: a("Tomate", 18, 0.9, 3.9, 0.2, 1.2, "Fruta y verdura", [1000, "1 kg"], 2, "#e2412f"),
   tomateFrito: a("Tomate frito casero", 64, 1.6, 7.3, 3.2, 1.5, "Despensa", [400, "400 g"], 1.2, "#cf3423", { casero: true }),
+  cremaVerduras: a("Crema de verduras casera", 50, 1.2, 7.2, 2.1, 1.4, "Despensa", [400, "400 g"], 1, "#b9c46a", { casero: true }),
+  morcillo: a("Ternera para guisar", 131, 21, 0, 5, 0, "Carne y pescado", [500, "500 g"], 7, "#96382c"),
   triturado: a("Tomate triturado", 24, 1.2, 4.3, 0.2, 1, "Despensa", [800, "bote 800 g"], 1.1, "#dd4a35"),
   cherry: a("Tomate cherry", 20, 0.9, 3.9, 0.2, 1.2, "Fruta y verdura", [500, "500 g"], 2, "#ee4b34"),
   quesoBatido: a("Queso fresco batido 0%", 46, 8, 3.5, 0, 0, "Lácteos y huevos", [500, "500 g"], 1.4, "#fbf8f1", { al: ["lactosa"] }),
