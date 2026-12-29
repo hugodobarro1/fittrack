@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Camera, Mic, Square, X } from "lucide-react";
 import { reduce } from "../ui/Objeto.jsx";
 import { di } from "../ui/comun.jsx";
-import { abreNoche, abreSemana, deshazRespuesta, habla, mensajes, puedeDeshacer, reintenta, useVivo } from "../lib/charla.js";
+import { abreNoche, abreSemana, deshazRespuesta, faltaSemana, habla, mensajes, puedeDeshacer, reintenta, useVivo } from "../lib/charla.js";
 import { AGENTES, DUENOS, ELEGIBLES, NOMBRES } from "../lib/agentes.js";
-import { DEMO } from "../lib/store.js";
+import { conCuenta } from "../lib/cuenta.js";
+import { DEMO, escribe } from "../lib/store.js";
 import { cuando } from "../lib/fecha.js";
 
 const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -24,10 +25,10 @@ const Cambios = ({ l, id, m }) => l?.length > 0 && <div className={"cambios" + (
 
 export default function Charla({ R, hoy, ruta }) {
   const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), fin = useRef(null), oido = useRef(null), sigue = useRef(false), [con, ponC] = useState(null), caja = useRef(null);
-  const ocupado = v && !v.error;
+  const ocupado = v && !v.error, cuenta = !DEMO && conCuenta(R), [semana, ponS] = useState(false);
   useEffect(() => {
     if (ruta === "charla-noche") abreNoche();
-    if (ruta === "charla-semana") abreSemana();
+    if (ruta === "charla-semana") { ponS(true); abreSemana(); }
     if (ruta === "charla-voz") escucha();
     if (ruta !== "charla") history.replaceState(null, "", "#charla"); // al recargar no se repite
   }, [ruta]);
@@ -56,7 +57,7 @@ export default function Charla({ R, hoy, ruta }) {
     o.onend = () => {
       ponO(false);
       if (!sigue.current) return;
-      if (dicho.trim()) return manda(dicho, true);
+      if (dicho.trim() && !cuenta) return manda(dicho, true); // con tu cuenta, lo dicho se queda escrito: Claude solo se abre con un toque
       sigue.current = false; ponV(false);
       if (mal && mal !== "no-speech" && mal !== "aborted") di({ "not-allowed": "Dale permiso al micrófono en los ajustes del móvil", network: "Aquí no se puede dictar. Usa el micrófono del teclado", "service-not-allowed": "Aquí no se puede dictar. Usa el micrófono del teclado" }[mal] || "No he podido escucharte");
     };
@@ -76,14 +77,15 @@ export default function Charla({ R, hoy, ruta }) {
         {!l.length && !v && <div className="saluda"><p>Aquí están tu nutricionista, tu entrenador y quien cuida de la app. Escribe y contesta quien toque.</p>{IDEAS.map(([k, x]) => <button type="button" key={k} onClick={() => manda(x)}>{x}</button>)}</div>}
         {l.map((m, i) => { const nuevo = m.fecha !== dia; dia = m.fecha; return [nuevo && <time key={"d" + m.id}>{cuando(m.fecha, hoy)}</time>,
           m.de === "yo" ? <div className="yo" key={m.id}>{m.mini && <img src={m.mini} alt="Foto que has mandado" />}{m.t && <p>{m.t}</p>}</div>
-            : <div className="claude" key={m.id}>{NOMBRES[m.con] && l[i - 2]?.con !== m.con && <h2>{NOMBRES[m.con]}</h2>}{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} />{(m.solo || m.usd > 0) && <small className="coste">{m.solo ? "Sin gastar" : `${cts(m.usd)} céntimos de dólar`}{!DEMO && !v && i === l.length - 1 && AGENTES[m.con] && !AGENTES[m.con].serio && m.con !== "taller" && !m.hecho && !m.modo && <button type="button" className="enlace" onClick={() => habla("Dale otra vuelta, con más detalle.", { con: "plan" })}>Piénsalo mejor</button>}</small>}</div>]; })}
+            : <div className="claude" key={m.id}>{NOMBRES[m.con] && l[i - 2]?.con !== m.con && <h2>{NOMBRES[m.con]}</h2>}{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} />{(m.solo || m.usd > 0) && <small className="coste">{m.solo ? "Sin gastar" : `${cts(m.usd)} céntimos de dólar`}{!DEMO && !cuenta && !v && i === l.length - 1 && AGENTES[m.con] && !AGENTES[m.con].serio && m.con !== "taller" && !m.hecho && !m.modo && <button type="button" className="enlace" onClick={() => habla("Dale otra vuelta, con más detalle.", { con: "plan" })}>Piénsalo mejor</button>}</small>}</div>]; })}
         {ocupado && <div className="claude">{NOMBRES[v.con] && <h2>{NOMBRES[v.con]}</h2>}{v.t.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={v.hecho} /><svg className="piensa" viewBox="0 0 120 20" width="120" height="20" role="img" aria-label="Pensando"><path d="M2 10q7-12 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" /></svg></div>}
         {v?.error && <div className="claude"><p className="ojo">{v.error}</p><button type="button" className="enlace" onClick={reintenta}>Probar otra vez</button></div>}
+        {cuenta && semana && faltaSemana(R) && <div className="saluda"><button type="button" onClick={() => { ponS(false); habla("Vamos a repasar mi semana.", { modo: "semana" }); }}>Repasar mi semana en Claude</button></div>}
         <i ref={fin} />
       </div>
       <form className="escribe" onSubmit={(e) => { e.preventDefault(); manda(); }}>
         {fotos.length > 0 && <div className="mias">{fotos.map((f, i) => <button type="button" key={i} aria-label="Quitar foto" onClick={() => ponF(fotos.filter((_, j) => j !== i))}><img src={f.mini} alt="" /><X size={14} /></button>)}</div>}
-        {!voz && !DEMO && <p className="gasta">Aquí cada respuesta cuesta unos céntimos. <a href="https://claude.ai" target="_blank" rel="noreferrer">En tu cuenta de Claude, no</a></p>}
+        {!voz && !DEMO && <p className="gasta">{cuenta ? "Se abre Claude y usa tu plan. " : "Aquí cada respuesta cuesta unos céntimos. "}<button type="button" onClick={() => escribe({ "cfg/claude": { cuenta: !cuenta } })}>{cuenta ? "Contestar aquí, con la clave" : "Usar mi cuenta de Claude"}</button></p>}
         {!voz && <div className="quien" role="group" aria-label="Con quién hablas">{[[null, "Quien toque"], ...ELEGIBLES.map((k) => [k, DUENOS[k]])].map(([k, n]) => <button type="button" key={n} aria-pressed={con === k} onClick={() => ponC(k)}>{n}</button>)}</div>}
         {voz ? <div className="oyendo"><span className={oye ? "on" : ""} aria-hidden="true"><i /><i /><i /><i /><i /></span><p>{oye ? t || "Te escucho" : ocupado ? "Un momento" : "Contestando"}</p><button type="button" className="redondo cierra" aria-label="Terminar de hablar" onClick={calla}><Square size={16} fill="currentColor" /></button></div> : <>
           <label className="redondo" aria-label="Mandar una foto"><Camera size={21} strokeWidth={1.5} /><input type="file" accept="image/*" multiple hidden onChange={conFotos} /></label>

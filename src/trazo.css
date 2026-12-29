@@ -204,7 +204,7 @@ nav[aria-label=Secciones]{border-top-width:1px}nav[aria-label=Secciones] a{font-
 .pausar{gap:16px}.pausar span{min-width:0}
 .parado .dos>*{min-height:54px;margin:0;align-self:stretch}.pmarcha{margin-top:18px}
 .hechos{list-style:none;margin:0;padding:0}.hechos li{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--borde)}.hechos li>span{flex:1 1 0;width:auto;min-width:0}.hechos b,.hechos small{display:block;width:auto}.hechos b{font-weight:500;overflow-wrap:anywhere}
-.gasta{flex:0 0 100%;font-size:13px;color:var(--flojo)}.gasta a{color:var(--tinta);display:inline-block;padding:4px 0}
+.gasta{flex:0 0 100%;font-size:13px;color:var(--flojo)}.gasta button{color:var(--tinta);text-decoration:underline;min-height:36px;padding:4px 0}
 .movil main>.plannuevo{margin:14px 20px 4px;padding:16px;border:1.5px solid var(--tinta);border-radius:20px;background:linear-gradient(var(--marca),var(--marca)) 0 0/100% 6px no-repeat;overflow:hidden}.plannuevo b{display:block;font-size:21px;line-height:1.2;margin-top:4px}.plannuevo p{color:var(--flojo);margin:6px 0 14px}.plannuevo .pri{width:100%}
 
 /* Oscuro. El rotulador sigue siendo amarillo, con letra negra encima. */

@@ -6,6 +6,7 @@ import { AGENTES, elige, SIGUE } from "./agentes.js";
 import { atajo, preguntaNoche, usa } from "./claude-casa.js";
 import { lista, nuevoId, val } from "./registros.js";
 import { iso, lunes } from "./fecha.js";
+import { conCuenta, enlaceCuenta, mensajeCuenta } from "./cuenta.js";
 
 export const FALLOS_CLAUDE = {
   "tope-mes": "Has llegado al tope de gasto de este mes. Vuelvo el día 1, o sube el tope en Vercel.", "tope-dia": "Has llegado al tope de gasto de hoy. Mañana seguimos.",
@@ -34,11 +35,22 @@ export function abreNoche() {
   const hoy = iso(new Date());
   if (!mensajes(estado()).some((m) => m.modo === "noche" && m.fecha === hoy)) guarda({ de: "claude", con: "dia", modo: "noche", t: preguntaNoche(estado(), new Date()) });
 }
+export const faltaSemana = (R) => !mensajes(R).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())));
 export function abreSemana() {
+  if (conCuenta(estado())) return; // abrir Claude necesita un toque: lo pone la pantalla
   if (!vivo && !mensajes(estado()).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())))) habla("Vamos a repasar mi semana.", { modo: "semana" });
 }
 const modoDe = (l) => { const u = l.at(-1); return u?.modo && Date.now() - u.m < 2 * 3600e3 ? u.modo : undefined; };
 
+// Con tu cuenta: queda apuntado lo que has dicho y se abre Claude. Tiene que ir dentro del toque, o el navegador no lo deja abrir.
+const trozo = (d, i) => { const [, tipo, b] = d.match(/^data:([^;]+);base64,(.*)$/); return new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], `foto-${i + 1}.${tipo.split("/")[1].replace("jpeg", "jpg")}`, { type: tipo }); };
+function conMiCuenta(t, { fotos, modo, con, pregunta }) {
+  const texto = mensajeCuenta(t, { con, modo, pregunta }), { url, entero } = enlaceCuenta(texto), files = fotos.map(trozo);
+  navigator.clipboard?.writeText(texto).catch(() => {});
+  if (files.length && navigator.canShare?.({ files, text: texto })) { navigator.share({ files, text: texto }).catch(() => {}); return "Elige Claude para mandarle la foto. Si el mensaje no sale escrito, pégalo: va copiado."; }
+  window.open(url, "_blank", "noopener");
+  return files.length ? "Sigue en Claude y añade allí la foto." : entero ? "Sigue en Claude: tu mensaje va escrito, solo tienes que enviarlo. Si no sale, pégalo: va copiado." : "Sigue en Claude y pega el mensaje: va copiado.";
+}
 // con: a quién se lo dices tú. Si no, lo decide la app.
 export async function habla(t, { fotos = [], mini, modo, con } = {}) {
   if (vivo && !vivo.error) return null;
@@ -46,13 +58,16 @@ export async function habla(t, { fotos = [], mini, modo, con } = {}) {
   modo ||= modoDe(l);
   // Lo que la app sabe hacer sola no gasta nada. Si le habían preguntado algo, puede ser la respuesta: eso va al equipo.
   const a = !DEMO && !fotos.length && !modo && !con && !reciente?.t.trim().endsWith("?") ? atajo(t, estado(), new Date(), estadoLocal().google?.eventos || []) : null;
-  guarda({ de: "yo", t, ...(modo ? { modo } : {}), ...(mini ? { mini } : {}), ...(a ? { solo: true } : {}) });
+  const cuenta = !a && !DEMO && conCuenta(estado());
+  guarda({ de: "yo", t, ...(modo ? { modo } : {}), ...(mini ? { mini } : {}), ...(a || cuenta ? { solo: true } : {}) });
   if (a) {
     const antes = a.cambios && escribe(a.cambios), id = guarda({ de: "claude", con: "app", t: a.t, solo: true, ...(a.dicho ? { hecho: [a.dicho] } : {}) });
     if (antes) vuelta.set(id, antes);
     return a.t;
   }
-  return responde({ fotos, modo, con: con || elige(t, { modo, fotos: fotos.length, ultimo: reciente }) });
+  const quien = con || elige(t, { modo, fotos: fotos.length, ultimo: reciente });
+  if (cuenta) { guarda({ de: "claude", con: "app", solo: true, t: conMiCuenta(t, { fotos, modo, con: quien, pregunta: modo === "noche" && u?.de === "claude" ? u.t : "" }) }); return null; }
+  return responde({ fotos, modo, con: quien });
 }
 export const reintenta = () => vivo?.otra && responde(vivo.otra);
 

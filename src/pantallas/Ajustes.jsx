@@ -9,6 +9,7 @@ import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
 import { lista, porRestaurar, val } from "../lib/registros.js";
+import { conCuenta } from "../lib/cuenta.js";
 import { enlaces } from "../lib/copia-github.js";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
@@ -74,6 +75,13 @@ function Claude() {
   const por = Object.entries(g.por || {}).sort((a, b) => b[1].usd - a[1].usd);
   return <><p className="cuenta"><b>{usd(g.mes)} $</b> este mes, de un tope de {usd(g.topeMes)} $</p><div className="barra"><i style={{ width: `${Math.min(100, (g.mes / g.topeMes) * 100)}%` }} /></div>
     {por.length > 0 && <ul className="reparto">{por.map(([k, x]) => <li key={k}><span>{AGENTES[k]?.n || "Ordenar la memoria"}{k === "plan" && <small>Repaso y cambios de plan</small>}</span><small>{x.n} {x.n === 1 ? "vez" : "veces"}, {x.usd / Math.max(1, x.n) < 0.001 ? "menos de 0,1" : "a " + (x.usd / x.n * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })} cts</small><b>{usd(x.usd)} $</b></li>)}</ul>}<p className="flojo chico">Es mi cálculo. La cuenta exacta está en la consola de Claude.</p></>;
+}
+// Con qué se habla: con tu cuenta (se abre Claude y gasta tu plan) o con la clave (contesta aquí y cuesta céntimos).
+function ConCuenta({ R }) {
+  const L = useLocal(), on = conCuenta(R), [lista, ponL] = useState(null);
+  useEffect(() => { if (on && L.casa) api("permiso/conexion", { casa: L.casa }).then((d) => ponL(!!d.lista), () => {}); }, [on, L.casa]);
+  return <><div className="fila"><span><b>Hablar con mi cuenta de Claude</b><small>{on ? "Tu mensaje se abre en Claude, con tu plan. Lo que cambie llega aquí" : "Ahora contestan aquí dentro, con la clave, y cuesta céntimos"}</small></span><button type="button" role="switch" aria-checked={on} aria-label="Hablar con mi cuenta de Claude" className="inter" onClick={() => escribe({ "cfg/claude": { cuenta: !on } })} /></div>
+    {on && lista === false && <p className="ojo">Falta conectar tu cuenta con la app: está más abajo, en Tu cuenta de Claude.</p>}</>;
 }
 const ACCESO = "acceso-";
 export function Copias() {
@@ -172,7 +180,7 @@ export default function Ajustes() {
       <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles, elegida: true } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro. Y si no tocas la tele en un rato, baja la luz y pasa a negro ella sola, para cuidar la pantalla.</p></section>
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
-      <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a><Claude /></section>
+      <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a>{!DEMO && <ConCuenta R={R} />}<Claude /></section>
       <section><h2>Mejoras de la app</h2><Mejoras R={R} /></section>
       {!DEMO && <section id="cuenta-claude"><h2>Tu cuenta de Claude</h2><Cuenta R={R} /></section>}
       <section><h2>Google Calendar</h2><Google R={R} /></section>

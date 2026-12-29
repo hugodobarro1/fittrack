@@ -10,6 +10,7 @@ La app de cada día de una sola persona: qué toca hoy, comida, congelador, coci
 - El estado es un mapa plano `clave → { v, t }`; gana la escritura más reciente. Funciona sin conexión y se sincroniza (`src/lib/sync.js`, `api/casa.js`) con Redis de Upstash.
 - `src/lib/motor.js` lo calcula todo a partir de ese mapa: menú, raciones, qué cocinar, qué comprar, agenda y avisos. `hacer.js` y `entreno.js` son las acciones, sin pantalla ni red: las usan la app y el servidor.
 - `api/claude.js`: la conversación. Las herramientas (`src/lib/claude-casa.js`) devuelven cambios y es la app quien los guarda, así que siempre se pueden deshacer.
+- `src/lib/cuenta.js`: el interruptor para hablar con la cuenta de Claude de su dueño. No inicia sesión en la app (Anthropic no lo permite): abre Claude con el mensaje escrito, y Claude lee y apunta por el conector.
 - `src/lib/agentes.js`: el equipo. Cada agente tiene modelo, instrucciones, herramientas y los datos que lee; añadir otro es añadir una entrada. La app decide a quién le toca sin gastar, y contesta sola lo más fácil (`atajo`). Al acabar una conversación, el modelo pequeño la resume y pone la memoria al día (`ordena`).
 - `api/reloj.js`: cada 15 minutos manda las notificaciones que toquen (`src/lib/recordatorios.js`).
 - `api/google.js`: Google Calendar en los dos sentidos, con un guion en la cuenta de su dueño (`src/lib/guion-google.js`).
