@@ -11,6 +11,8 @@ import * as H from "../src/lib/hacer.js";
 import * as E from "../src/lib/entreno.js";
 import { ALIMENTOS } from "../src/data/alimentos.js";
 import { iso } from "../src/lib/fecha.js";
+import { recibePlan } from "../src/lib/servidor-plan.js";
+import { generateKeyPairSync, sign } from "node:crypto";
 
 let t = 1000;
 const pon = (R, c) => fusiona(R, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { v, t: ++t }])));
@@ -145,5 +147,19 @@ describe("Congelador y entreno", () => {
     R = pon(R, E.termina(R));
     const s = Object.entries(R).find(([k]) => k.startsWith("sesion/"))[1].v;
     expect(val(R, "vivo")).toBeUndefined(); expect(s.ejercicios.length).toBeGreaterThan(4);
+  });
+});
+
+describe("Planes que llegan solos", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519"), publica = publicKey.export({ format: "der", type: "spki" }).toString("base64"), ahora = 1.8e12;
+  const nada = { smembers: async () => [] }, plan = JSON.stringify({ titulo: "x", nutricion: { kcal: 2900 } }), firma = sign(null, Buffer.from(`${ahora}.${plan}`), privateKey).toString("base64");
+  it("sin la firma buena, o pasada de hora, no entra nada", async () => {
+    const f = async (b, o) => (await recibePlan(nada, { plan, t: ahora, firma, ...b }, { publica, ahora, ...o })).body.error;
+    expect(await f({ plan: plan.replace("2900", "2000") })).toBe("firma");
+    expect(await f({ t: ahora + 1 })).toBe("firma");
+    expect(await f({ firma: "" })).toBe("firma");
+    expect(await f({}, { publica: undefined })).toBe("firma");
+    expect(await f({}, { ahora: ahora + 36e5 })).toBe("firma-caducada");
+    expect(await f({})).toBe("sin-casa");
   });
 });

@@ -4,6 +4,7 @@ import "@fontsource-variable/host-grotesk";
 import "./estilos.css";
 import "./trazo.css";
 import App from "./App.jsx";
+import Red from "./ui/Red.jsx";
 import { DEMO, siembra } from "./lib/store.js";
 import { repasa } from "./lib/notifica.js";
 import { arranca } from "./lib/sync.js";
@@ -11,7 +12,7 @@ import { arranca } from "./lib/sync.js";
 async function inicio() {
   if (DEMO) { const { demo } = await import("./data/demo.js"); demo(siembra); }
   arranca();
-  createRoot(document.getElementById("root")).render(<App />);
+  createRoot(document.getElementById("root")).render(<Red><App /></Red>);
   if (!DEMO && import.meta.env.PROD && "serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").then(repasa, () => {}); navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.ir) location.hash = e.data.ir; }); }
 }
 inicio();

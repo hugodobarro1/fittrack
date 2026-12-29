@@ -8,6 +8,12 @@ node scripts/plan-enlace.mjs plan.json
 
 Se ve por apartados, con la semana en una lista y lo que cambia en negro. Si abre el enlace en un navegador que no está unido a la casa, la app ofrece copiarlo para pegarlo en la app.
 
+Lo más cómodo es que llegue solo. `plan-envia.mjs` lo firma y lo deja en Hoy, a la espera de un sí, y manda un aviso al móvil si los tiene puestos. Hace falta la llave privada, que no está en el repositorio.
+
+```
+node scripts/plan-envia.mjs plan.json llave.pem
+```
+
 También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo hace falta incluir los apartados que cambian. Al aplicarlo, los días que quedan se rehacen con lo nuevo y lo ya comido no se toca.
 
 | Apartado | Qué lleva |

@@ -36,7 +36,7 @@ export default function Charla({ R, hoy, ruta }) {
   }, []);
   const visto = useRef(false);
   useLayoutEffect(() => { fin.current?.scrollIntoView({ block: "end", behavior: visto.current ? "smooth" : "auto" }); visto.current = true; }, [l.length, v?.t, v?.hecho?.length, v?.error]);
-  useEffect(() => { const c = caja.current; c.style.height = "auto"; c.style.height = Math.min(150, c.scrollHeight) + "px"; }, [t]);
+  useEffect(() => { const c = caja.current; if (!c) return; c.style.height = "auto"; c.style.height = Math.min(150, c.scrollHeight) + "px"; }, [t, voz]); // mientras hablas no hay caja de texto
 
   async function manda(texto = t, hablado = false) {
     texto = texto.trim();
@@ -58,7 +58,7 @@ export default function Charla({ R, hoy, ruta }) {
       if (!sigue.current) return;
       if (dicho.trim()) return manda(dicho, true);
       sigue.current = false; ponV(false);
-      if (mal && mal !== "no-speech" && mal !== "aborted") di(mal === "not-allowed" ? "Dale permiso al micrófono en tu navegador" : "No he podido escucharte");
+      if (mal && mal !== "no-speech" && mal !== "aborted") di({ "not-allowed": "Dale permiso al micrófono en los ajustes del móvil", network: "Aquí no se puede dictar. Usa el micrófono del teclado", "service-not-allowed": "Aquí no se puede dictar. Usa el micrófono del teclado" }[mal] || "No he podido escucharte");
     };
     sigue.current = true; ponV(true); ponO(true);
     try { o.start(); } catch { sigue.current = false; ponV(false); ponO(false); }

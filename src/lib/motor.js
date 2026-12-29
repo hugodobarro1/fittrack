@@ -425,6 +425,7 @@ export function avisos(R, d, google = []) {
   const prev = prever(R, hoy), pc = porCocinar(R, hoy, prev), lst = compra(R, hoy).filter((x) => !x.mano);
   const pon = (p, k, icono, n, sub, accion) => out.push({ p, k, icono, n, sub, accion });
 
+  for (const x of lista(R, "propuesta/")) pon(0, "propuesta-" + x.id, /^entrenador/.test(x.plan.de || "") ? "entreno" : "chef", x.plan.titulo, "Tu plan nuevo. Míralo y dime si lo pongo", { ir: "propuesta-" + x.id });
   for (const n of lista(R, "nota/").filter((n) => !n.vista)) pon(2, "nota-" + n.id, n.de === "entrenador" ? "entreno" : "chef", n.titulo, n.texto, { nota: n.id });
   if (!val(R, "cfg/perfil")) pon(1, "perfil", "peso", "Pon tus datos", "Sin tu peso y tu altura, las raciones son genéricas", { ir: "ajustes" });
   // Al acabar el día, un minuto para contar cómo ha ido. El domingo, la semana entera.
