@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CIFRAS, deCifra, mancha, pinta, quieto, TONOS, trazos } from "../lib/brocha.js";
+import { CIFRAS, deCifra, llena, mancha, pinta, quieto, TONOS, trazos, vierte } from "../lib/brocha.js";
 
 let audio;
 // Un golpe grave por número y otro largo al final. Suena sin ficheros.
@@ -52,9 +52,9 @@ function monta(c, grito) {
       if (inv) x.filter = "brightness(0)"; x.drawImage(act.o, -W / 2, -H / 2, W, H); x.filter = "none"; x.restore();
     } else {
       const u = t - NUM * 3;
-      if (fase !== 3) { fase = 3; tem = 28; g = 0; pi = 0; act.y.clearRect(0, 0, W, H); vibra([40, 30, 110]); golpe(true); const m = H / 2 / eb, w = W / eb; banda = trazos("-", 7, [[[-14, m + 3], [w * 0.3, m - 0.5], [w * 0.7, m + 1], [w + 6, m - 4]]]); }
+      if (fase !== 3) { fase = 3; tem = 28; g = 0; pi = 0; act.y.clearRect(0, 0, W, H); vibra([40, 30, 110]); golpe(true); banda = llena(Array.from({ length: 90 }, (_, i) => { const t = i / 89; return [-alto * 0.8 + t * (W + alto * 1.6), H / 2 + (0.5 - t) * alto * 0.3]; }), alto / 2, 7); }
       const pr = aj(Math.pow(u / 230, 0.8));
-      if (pr > pi) { pinta(act.y, banda, 0, 0, eb, TONOS, pi, pr >= 1 ? 1.01 : pr); for (let k = 0; k < 5; k++) gota(W * pr, H / 2 + (R() - 0.5) * alto, 600, (R() - 0.5) * 1.2); pi = pr >= 1 ? 1.01 : pr; tem = Math.max(tem, 14); }
+      if (pr > pi) { act.y.clearRect(0, 0, W, H); act.y.save(); act.y.beginPath(); act.y.moveTo(0, 0); act.y.lineTo(pr * (W + H) + 1, 0); act.y.lineTo(pr * (W + H) + 1 - H, H); act.y.lineTo(0, H); act.y.clip(); vierte(act.y, banda, "#e8322b"); act.y.restore(); for (let k = 0; k < 5; k++) gota(W * pr, H / 2 + (R() - 0.5) * alto, 600, (R() - 0.5) * 1.2); pi = pr >= 1 ? 1.01 : pr; tem = Math.max(tem, 14); }
       const sal = u > GRITO - 230 ? ((u - GRITO + 230) / 230) ** 2 : 0;
       if (sal) { claro = true; x.fillStyle = "#0b0b0b"; x.fillRect(0, 0, W, H); x.drawImage(sucia.o, sal * W * 1.3, 0, W, H); }
       x.save(); x.translate(dx + sal * W * 1.3, dy); x.drawImage(act.o, 0, 0, W, H);
