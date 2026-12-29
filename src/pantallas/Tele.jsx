@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import qrcode from "qrcode-generator";
 import { ChevronLeft, ChevronRight, Minus, Plus, Timer } from "lucide-react";
-import Cielo from "../ui/Cielo.jsx";
-import { di, Icono, ir, Mensaje, Plato, Tic, useAhora, Demo } from "../ui/comun.jsx";
+import Dia from "../ui/Dia.jsx";
+import Dibujo, { cual } from "../ui/Dibujo.jsx";
+import Figura from "../ui/Figura.jsx";
+import { di, Icono, ir, Mensaje, Tic, useAhora } from "../ui/comun.jsx";
 import { DEMO, escribe, useLocal, useR } from "../lib/store.js";
 import { api, entraEnCasa } from "../lib/sync.js";
-import { agenda, ahora, cintas, tocaCinta, avisos, bajo, colorEj, compra, ejercicio, pauta, planEntreno, porCocinar, prever, raciones, recetas, sesiones, siguienteSesion, tandas } from "../lib/motor.js";
+import { agenda, ahora, cintas, tocaCinta, avisos, bajo, compra, ejercicio, pauta, planEntreno, porCocinar, prever, raciones, recetas, sesiones, siguienteSesion, tandas } from "../lib/motor.js";
 import { val } from "../lib/registros.js";
 import { cantidad, objetivos } from "../lib/nutricion.js";
-import { llevas } from "../lib/motor.js";
+import { extras, llevas } from "../lib/motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
-import { COLOR_MUSCULO, TIPO_SERIE } from "../data/ejercicios.js";
+import { TIPO_SERIE } from "../data/ejercicios.js";
 import { aMin, cuando, iso, largo, masDias, minDe } from "../lib/fecha.js";
 import { hazlo, subDe } from "./Hoy.jsx";
 import { Anade, compra1 } from "./Compra.jsx";
@@ -84,17 +86,17 @@ function Unir() {
 const verReceta = (r, n) => { escribe({ "tele/cocina": { r, paso: 0, n } }); ir("tele-cocina"); };
 
 function Salon({ R, d, hoy, g }) {
-  const items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g).slice(0, 3), m = minDe(d);
+  const items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g).filter((a) => !a.accion.nota).slice(0, 2), m = minDe(d);
   const luego = items.filter((i) => i !== y && !i.hecho && i.hora && i.tipo !== "suplemento" && aMin(i.hora) >= m - 60).slice(0, 4), man = agenda(R, masDias(hoy, 1), hoy, g).filter((i) => ["evento", "google", "entreno", "cocinar"].includes(i.tipo) || i.slot === "Comida").slice(0, 3);
   const o = objetivos(R), l = llevas(R, hoy), rec = (rid) => verReceta(rid, recetas(R)[rid].tanda);
-  return <>
-    <div className="cielo"><Cielo R={R} items={items} d={d} ancho={1100} alto={250} />
-      <div className="ahora">{y ? <>{y.tipo === "comida" ? <Plato ing={y.rac.todo} vaso={y.rac.r.vaso} size="9em" /> : <span className={"ico xl " + y.tipo}><Icono de={y.tipo} size="4em" /></span>}<span><em>{aMin(y.hora) > m ? `A las ${y.hora}` : "Ahora"}</em><strong>{y.n}</strong><small>{subDe(y)}</small></span>
-        {!["evento", "google"].includes(y.tipo) && <button type="button" className="pri" onClick={() => (y.tipo === "entreno" ? ir("tele-gimnasio") : hazlo(y, hoy, { cocina: rec }))}>{y.tipo === "entreno" ? "Empezar" : y.tipo === "cocinar" || y.de === "cocinar" ? "Ver receta" : "Hecho"}</button>}</> : <span><strong>Por hoy, nada más.</strong></span>}</div></div>
-    <div className="cols"><section><h2>Luego</h2><ul className="lt">{luego.map((i) => <li key={i.k}><time>{i.hora}</time>{i.tipo === "comida" ? <Plato ing={i.rac.todo} vaso={i.rac.r.vaso} size="2.6em" /> : <span className={"ico " + i.tipo}><Icono de={i.tipo} size="1.4em" /></span>}<b>{i.n}</b></li>)}{!luego.length && <li>Nada más por hoy.</li>}</ul></section>
-      <section><h2>Que no se te pase</h2><ul className="lt">{av.map((a) => <li key={a.k} className={"p" + a.p}><span className="ico"><Icono de={a.icono} size="1.4em" /></span><span><b>{a.n}</b><small>{a.sub}</small></span></li>)}{!av.length && <li>Todo bajo control.</li>}</ul></section>
-      <section><h2>Mañana</h2><ul className="lt">{man.map((i) => <li key={i.k}><time>{i.hora || "Todo el día"}</time><b>{i.n}</b></li>)}</ul><p className="hoykcal"><b>{Math.round(l.kcal).toLocaleString("es-ES")}</b> de {o.kcal.toLocaleString("es-ES")} kcal y <b>{Math.round(l.p)}</b> de {o.prot} g de proteína</p><Demo /></section></div>
-  </>;
+  const ej = y?.tipo === "entreno" && (y.n === "Cinta" ? "Trote" : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]);
+  return <div className="salon1">
+    <div className="ahora">{y ? <><span className="arte">{y.tipo === "comida" ? <Dibujo key={y.k} de={cual(y.rac.r)} size="15em" grueso={1.3} /> : ej ? <Figura n={ej} viva size="17em" /> : <Icono de={y.tipo} size="11em" strokeWidth={1} />}</span><span><mark>{aMin(y.hora) > m ? `A las ${y.hora}` : "Ahora"}</mark><strong>{y.n}</strong><small>{subDe(y)}</small>
+      {!["evento", "google"].includes(y.tipo) && <button type="button" className="pri" autoFocus onClick={() => (y.tipo === "entreno" ? ir("tele-gimnasio") : hazlo(y, hoy, { cocina: rec }))}>{y.tipo === "entreno" ? "Empezar" : y.tipo === "cocinar" || y.de === "cocinar" ? "Ver receta" : "Hecho"}</button>}</span></> : <span><strong>Por hoy, nada más.</strong></span>}</div>
+    <div className="grafo"><p><b>{Math.round(l.kcal).toLocaleString("es-ES")}</b> kcal<span><b>{Math.round(l.p)}</b> de {o.prot} g de proteína</span></p><Dia R={R} items={items} d={d} meta={o.kcal} extra={extras(R, hoy).reduce((s, e) => s + e.kcal, 0)} alTocar={() => {}} /></div>
+    <section><h2>Luego</h2><ul className="lt">{luego.map((i) => <li key={i.k}><time>{i.hora}</time><b>{i.n}</b></li>)}{!luego.length && <li>Nada más por hoy.</li>}</ul>
+      {av.length > 0 && <><h2>Que no se te pase</h2><ul className="lt">{av.map((a) => <li key={a.k} className={"p" + a.p}><Icono de={a.icono} size="1.7em" /><span><b>{a.n}</b><small>{a.sub}</small></span></li>)}</ul></>}
+      <h2>Mañana</h2><ul className="lt">{man.map((i) => <li key={i.k}><time>{i.hora || "Todo el día"}</time><b>{i.n}</b></li>)}</ul></section></div>;
 }
 
 function Receta({ R, x }) {
@@ -104,7 +106,7 @@ function Receta({ R, x }) {
   useEffect(() => { if (x.fin && q === 0) pita(); }, [q === 0]);
   const ing = r.tanda ? r.ing : { ...r.ing, ...r.dia };
   return <div className="receta">
-    <aside><Plato ing={ing} vaso={r.vaso} size="8em" /><h2>{r.n}</h2><p>{r.base ? `Salen ${cantidad(r.base, r.rinde * n)}` : n > 1 ? `${n} raciones` : "1 ración"}, {r.min} min</p><ul className="ings">{Object.entries(ing).sort((a, b) => b[1] - a[1]).map(([i, g]) => <li key={i}><i style={{ background: ALIMENTOS[i].color }} /><span>{ALIMENTOS[i].n}</span><b>{cantidad(i, g * n)}</b></li>)}</ul></aside>
+    <aside><Dibujo de={cual(r)} size="7em" grueso={1.5} /><h2>{r.n}</h2><p>{r.base ? `Salen ${cantidad(r.base, r.rinde * n)}` : n > 1 ? `${n} raciones` : "1 ración"}, {r.min} min</p><ul className="ings">{Object.entries(ing).sort((a, b) => b[1] - a[1]).map(([i, g]) => <li key={i}><span>{ALIMENTOS[i].n}</span><b>{cantidad(i, g * n)}</b></li>)}</ul></aside>
     <div className="paso"><p>Paso {paso + 1} de {r.pasos.length || 1}</p><strong>{r.pasos[paso] || "Sin pasos apuntados."}</strong>
       {x.fin ? <button type="button" className={"cron" + (q <= 0 ? " ya" : "")} onClick={() => pon({ fin: null })}><Timer size="1.2em" />{q > 0 ? reloj(q) : "¡Tiempo! Pulsa para parar"}</button> : t && <button type="button" className="cron" onClick={() => { pon({ fin: Date.now() + t[2] * 6e4 }); }}><Timer size="1.2em" />Poner {t[2]} min</button>}
       <div className="botones"><button type="button" className="sec" disabled={!paso} onClick={() => pon({ paso: paso - 1 })}><ChevronLeft size="1.3em" />Atrás</button>
@@ -119,8 +121,8 @@ function Cocina({ R, d, hoy }) {
   const cuenta = {}; hechas.forEach((t) => { cuenta[t.r] = (cuenta[t.r] || 0) + t.quedan; });
   const H = agenda(R, hoy, hoy, [], pr).filter((i) => i.tipo === "comida"), sig = H.find((i) => !i.hecho && aMin(i.hora) > m - 120);
   return <div className="cols coc">
-    <section><h2>Hoy comes</h2><ul className="lt grandes">{H.map((i) => <li key={i.k} className={(i.hecho ? "hecho " : "") + (i === sig ? "sig" : "")}><button type="button" onClick={() => verReceta(i.rid, rs[i.rid].tanda || 1)}><Plato ing={i.rac.todo} vaso={i.rac.r.vaso} size={i === sig ? "5.5em" : "3em"} /><span><small>{i.slot}, {i.hora}</small><b>{i.n}</b></span></button>{i.de !== "cocinar" && <Tic ok={i.hecho} label={"Hecho: " + i.n} onClick={() => hazlo(i, hoy)} />}</li>)}</ul></section>
-    <section><h2>Toca cocinar</h2><ul className="lt">{pc.slice(0, 3).map((c, i) => <li key={i}><button type="button" onClick={() => verReceta(c.r, c.raciones)}><Plato ing={rs[c.r].ing} size="3em" /><span><b>{rs[c.r].n}</b><small>{cuando(c.dia, hoy)}, {rs[c.r].min} min</small></span></button></li>)}{!pc.length && <li>Nada esta semana.</li>}</ul>
+    <section><h2>Hoy comes</h2><ul className="lt grandes">{H.map((i) => <li key={i.k} className={(i.hecho ? "hecho " : "") + (i === sig ? "sig" : "")}><button type="button" onClick={() => verReceta(i.rid, rs[i.rid].tanda || 1)}><Dibujo de={cual(i.rac.r)} size={i === sig ? "5.5em" : "3em"} /><span><small>{i.slot}, {i.hora}</small><b>{i.n}</b></span></button>{i.de !== "cocinar" && <Tic ok={i.hecho} label={"Hecho: " + i.n} onClick={() => hazlo(i, hoy)} />}</li>)}</ul></section>
+    <section><h2>Toca cocinar</h2><ul className="lt">{pc.slice(0, 3).map((c, i) => <li key={i}><button type="button" onClick={() => verReceta(c.r, c.raciones)}><Dibujo de={cual(rs[c.r])} size="3em" /><span><b>{rs[c.r].n}</b><small>{cuando(c.dia, hoy)}, {rs[c.r].min} min</small></span></button></li>)}{!pc.length && <li>Nada esta semana.</li>}</ul>
       <h2>Ya hecho</h2><ul className="lt">{Object.entries(cuenta).map(([i, n]) => <li key={i}><b className="n">{n}</b><span>{rs[i].n}</span></li>)}{!hechas.length && <li>No queda nada cocinado.</li>}</ul></section>
     <section className="lista"><h2>Comprar<small>{l.length}</small></h2><Anade grande /><ul className="lt">{l.map((c) => <li key={c.clave}><Tic label={"Comprado: " + c.n} onClick={() => compra1(c)} /><span><b>{c.n}</b>{c.texto && <small>{c.texto}</small>}</span></li>)}</ul></section></div>;
 }
@@ -131,14 +133,14 @@ function Gimnasio({ R, hoy }) {
   const v = val(R, "vivo"), sig = siguienteSesion(R);
   if (val(R, "corriendo")) return <CintaViva R={R} />;
   if (!v && tocaCinta(R, hoy) && !cintas(R).some((c) => c.fecha === hoy)) return <div className="cintatoca"><TocaCinta R={R} cuando="Hoy" /></div>;
-  if (!v) { const u = sesiones(R).slice(-1)[0]; return <div className="cols gin0"><section className="toca"><em>Hoy</em><strong>{sig}</strong><button type="button" className="pri" autoFocus onClick={() => A.empieza(sig)}>Empezar</button><p>{planEntreno(R).F.n}. {planEntreno(R).F.lema}</p>{u && <p>Último: {bajo(u.nombre)}, {cuando(u.fecha, hoy)}, {u.min} min</p>}</section><section><ul className="lt">{planEntreno(R).sesiones[sig].map((x) => x.n || x).map((e) => { const s = A.sugiere(R, e, 1, sig); return <li key={e}><i style={{ background: colorEj(R, e) }} /><b>{e}</b><span>{s.kg === null ? `${s.reps} repes` : kgs(s, ejercicio(R, e).bw)}</span></li>; })}</ul></section></div>; }
+  if (!v) { const u = sesiones(R).slice(-1)[0]; return <div className="cols gin0"><section className="toca"><em>Hoy</em><strong>{sig}</strong><button type="button" className="pri" autoFocus onClick={() => A.empieza(sig)}>Empezar</button><p>{planEntreno(R).F.n}. {planEntreno(R).F.lema}</p>{u && <p>Último: {bajo(u.nombre)}, {cuando(u.fecha, hoy)}, {u.min} min</p>}</section><section><ul className="lt">{planEntreno(R).sesiones[sig].map((x) => x.n || x).map((e) => { const s = A.sugiere(R, e, 1, sig); return <li key={e}><Figura n={e} size="4.2em" /><b>{e}</b><span>{s.kg === null ? `${s.reps} repes` : kgs(s, ejercicio(R, e).bw)}</span></li>; })}</ul></section></div>; }
   const ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], L = ejercicio(R, e.n), si = e.series.findIndex((s) => !s.ok), s = e.series[si], g = si >= 0 && A.sugiere(R, e.n, si);
   const kg = s ? s.kg ?? (e.series[si - 1]?.t === s.t ? e.series[si - 1].kg : null) ?? g.kg ?? 0 : 0, re = s ? s.reps ?? g.reps : 0, sigE = v.ejercicios[ej + 1], todo = v.ejercicios.every((x) => x.series.every((y) => y.ok));
-  return <div className="gim" style={{ "--c": COLOR_MUSCULO[e.m] }}>
+  return <div className="gim">
     <div className="izq"><p>{e.m}, ejercicio {ej + 1} de {v.ejercicios.length}</p><h2>{e.n}</h2>
       <ol className="ss">{e.series.map((x, i) => <li key={i} className={x.ok ? "ok" : i === si ? "va" : ""}><small>{TIPO_SERIE[x.t] === "Serie" ? `Serie ${i + 1}` : TIPO_SERIE[x.t]}</small><b>{x.ok ? kgs(x, L.bw) : i === si ? "Ahora" : ""}</b></li>)}</ol>
       {s ? <div className="mete">{!L.bw && <Sube n="kg" u="kilos" x={kg} pon={(kg) => A.serie(ej, si, { kg })} />}<Sube n={e.n === "Plancha" ? "seg" : "repes"} u="repeticiones" x={re} pon={(reps) => A.serie(ej, si, { reps })} /><button type="button" className="pri" autoFocus onClick={() => A.serie(ej, si, { ok: true, kg: L.bw ? 0 : kg, reps: re })}>Serie hecha</button></div>
         : <div className="mete">{todo ? <button type="button" className="pri" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}>Terminar entreno</button> : <button type="button" className="pri" onClick={() => A.vivo((y) => ({ ...y, ej: y.ejercicios.findIndex((z) => z.series.some((w) => !w.ok)) }))}>Ir a lo que falta</button>}</div>}
       <div className="botones"><button type="button" className="sec" disabled={!ej} onClick={() => A.vivo((y) => ({ ...y, ej: ej - 1 }))}><ChevronLeft size="1.2em" />Anterior</button><button type="button" className="sec" disabled={!sigE} onClick={() => A.vivo((y) => ({ ...y, ej: ej + 1 }))}>{sigE ? `Luego: ${sigE.n}` : "Es el último"}<ChevronRight size="1.2em" /></button></div></div>
-    <div className="der">{v.descanso > Date.now() ? <Descanso v={v} grande /> : <><h3>Técnica</h3><p className="lema">{pauta(R, v.nombre, e.n).nota} {planEntreno(R).F.lema}</p><ul className="cues">{L.cues.map((c) => <li key={c}>{c}</li>)}</ul></>}</div></div>;
+    <div className="der">{v.descanso > Date.now() ? <Descanso v={v} grande /> : <><Figura key={e.n} n={e.n} viva size="100%" /><p>{pauta(R, v.nombre, e.n).nota || L.cues[Math.max(0, si) % (L.cues.length || 1)]}</p></>}</div></div>;
 }

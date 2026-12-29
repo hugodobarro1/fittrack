@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, CirclePlay, Plus, Trophy } from "lucide-react";
-import { Chips, di, Hoja, Icono, Tic, useAhora } from "../ui/comun.jsx";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, List, Minus, Plus, X } from "lucide-react";
+import { Chips, di, fluido, Hoja, ir, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
-import CintaViva, { TocaCinta } from "../ui/Cinta.jsx";
-import { cinta, cintas, tocaCinta, biblioteca, colorEj, ejercicio, horario, pauta, metasEntreno, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
+import CintaViva, { pita } from "../ui/Cinta.jsx";
+import Figura from "../ui/Figura.jsx";
+import { cinta, cintas, tocaCinta, biblioteca, ejercicio, horario, pauta, metasEntreno, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
 import { objetivos, pesos } from "../lib/nutricion.js";
 import { cuando, deIso, lunes, masDias, MESES } from "../lib/fecha.js";
-import { COLOR_MUSCULO, COOLDOWN_STEPS, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
+import { COOLDOWN_STEPS, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
 import { escribe } from "../lib/store.js";
 import * as A from "../lib/acciones.js";
 import { Pesar } from "../ui/hojas.jsx";
 
 export const reloj = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-export const kgs = (s, bw) => (bw && !s.kg ? `${s.reps}` : `${String(s.kg).replace(".", ",")} kg × ${s.reps}`);
-const video = (n) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(n + " técnica correcta");
+const n1 = (x) => String(x).replace(".", ",");
+export const kgs = (s, bw) => (bw && !s.kg ? `${s.reps}` : `${n1(s.kg)} kg × ${s.reps}`);
 
 export function Curva({ pts, meta, alto = 130 }) {
   if (pts.length < 2) return <p className="flojo">Con dos registros dibujo la curva.</p>;
@@ -21,8 +22,8 @@ export function Curva({ pts, meta, alto = 130 }) {
   const X = (i) => 8 + (i / (pts.length - 1)) * 300, Y = (y) => 16 + (1 - (y - a) / r) * (alto - 32), u = pts[pts.length - 1];
   return <svg className="curva" viewBox={`0 0 360 ${alto}`} role="img" aria-label={`De ${pts[0].y} a ${u.y}`}>
     {meta && <><path d={`M8 ${Y(meta)}H308`} stroke="var(--flojo)" strokeDasharray="3 5" /><text x="314" y={Y(meta) + 5}>{meta}</text></>}
-    <path d={"M" + pts.map((p, i) => `${X(i)} ${Y(p.y)}`).join("L")} fill="none" stroke="var(--tomate)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-    <circle cx={X(pts.length - 1)} cy={Y(u.y)} r="5" fill="var(--tomate)" />{(!meta || Math.abs(Y(meta) - Y(u.y)) > 18) && <text className="ult" x="314" y={Y(u.y) + 5}>{String(u.y).replace(".", ",")}</text>}</svg>;
+    <path d={"M" + pts.map((p, i) => `${X(i)} ${Y(p.y)}`).join("L")} fill="none" stroke="var(--tinta)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+    <circle cx={X(pts.length - 1)} cy={Y(u.y)} r="5" fill="var(--marca)" stroke="var(--tinta)" strokeWidth="2.5" />{(!meta || Math.abs(Y(meta) - Y(u.y)) > 18) && <text className="ult" x="314" y={Y(u.y) + 5}>{String(u.y).replace(".", ",")}</text>}</svg>;
 }
 
 export function Descanso({ v, grande }) {
@@ -35,70 +36,128 @@ export function Descanso({ v, grande }) {
     <button type="button" onClick={() => A.vivo((x) => ({ ...x, descanso: (x.descanso || Date.now()) + 30000 }))}>+30 s</button><button type="button" onClick={() => A.vivo((x) => ({ ...x, descanso: null }))}>Saltar</button></div>;
 }
 
-function Guia({ que, cerrar }) {
-  const pasos = que === "calienta" ? WARMUP_STEPS : COOLDOWN_STEPS;
-  return <Hoja titulo={que === "calienta" ? "Calienta 5 minutos" : "Estira 5 minutos"} cerrar={cerrar}>{pasos.map((p) => <div className="guia" key={p.name}><b>{p.name}</b><small>{p.duration}</small><p>{p.desc}</p></div>)}</Hoja>;
+
+// ── Entrenando: una sola cosa en pantalla y un solo botón grande ────────────
+const hechas = (e) => e.series.filter((s) => s.ok).length;
+const salta = (i) => fluido(() => A.vivo((y) => ({ ...y, ej: i, descanso: null, cal: true })), "paso");
+
+function Numero({ n, v, paso, pon, id }) {
+  const [t, ponT] = useState(null);
+  return <div className="numero"><button type="button" aria-label={`Menos ${n}`} onClick={() => pon(Math.max(0, v - paso))}><Minus strokeWidth={1.7} /></button>
+    <label htmlFor={id}><input id={id} inputMode="decimal" value={t ?? n1(v)} onFocus={(e) => { ponT(n1(v)); e.target.select(); }} onChange={(e) => ponT(e.target.value)} onBlur={() => { const x = parseFloat((t || "").replace(",", ".")); if (Number.isFinite(x) && x >= 0) pon(x); ponT(null); }} />{n}</label>
+    <button type="button" aria-label={`Más ${n}`} onClick={() => pon(v + paso)}><Plus strokeWidth={1.7} /></button></div>;
+}
+
+function Tecnica({ R, n, cerrar }) {
+  return <Hoja titulo={n} cerrar={cerrar}><Figura n={n} viva size="100%" /><p className="flojo">En amarillo, lo que trabaja: {ejercicio(R, n).muscle.toLowerCase()}.</p><ul className="cues">{ejercicio(R, n).cues.map((c) => <li key={c}>{c}</li>)}</ul></Hoja>;
+}
+
+function Lista({ R, v, ej, cerrar }) {
+  const [mas, ponM] = useState(false);
+  if (mas) return <Hoja titulo="Añadir ejercicio" cerrar={cerrar}><ul className="ejs">{biblioteca(R).filter((x) => !v.ejercicios.some((y) => y.n === x.name)).map((x) => <li key={x.name}><button type="button" onClick={() => { A.vivo((y) => ({ ...y, ejercicios: [...y.ejercicios, A.nuevoEjercicio(x.name, v.nombre)] })); ponM(false); }}><Figura n={x.name} size={64} /><span><b>{x.name}</b><small>{x.muscle}</small></span></button></li>)}</ul></Hoja>;
+  return <Hoja titulo={v.nombre} cerrar={cerrar} pie={<button type="button" className="sec" onClick={() => ponM(true)}>Añadir ejercicio</button>}><ul className="ejs">{v.ejercicios.map((x, i) => <li key={i} className={hechas(x) === x.series.length ? "hecho" : ""}><button type="button" aria-current={i === ej || undefined} onClick={() => { cerrar(); salta(i); }}><Figura n={x.n} size={64} /><span><b>{i === ej ? <mark>{x.n}</mark> : x.n}</b><small>{hechas(x)} de {x.series.length} series{hechas(x) ? `: ${x.series.filter((s) => s.ok).map((s) => kgs(s, ejercicio(R, x.n).bw)).join(", ")}` : ""}</small></span></button></li>)}</ul></Hoja>;
+}
+
+function Calienta({ v }) {
+  return <><div className="cuerpo"><h1>Calienta 5 minutos</h1><div className="gesto"><Figura n="Andar" viva size="100%" /></div><ol className="pasos">{WARMUP_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small></li>)}</ol></div>
+    <footer className="abajo"><button type="button" className="pri" onClick={() => fluido(() => A.vivo((y) => ({ ...y, cal: true })), "paso")}>Ya he calentado</button><p>Empiezas con {v.ejercicios[0].n.toLowerCase()}</p></footer></>;
+}
+
+function Serie({ R, v, ej, si }) {
+  const e = v.ejercicios[ej], s = e.series[si], L = ejercicio(R, e.n), g = A.sugiere(R, e.n, si), P = pauta(R, v.nombre, e.n), prev = e.series[si - 1], [ver, ponV] = useState(false);
+  const kg = s.kg ?? (prev?.t === s.t ? prev.kg : null) ?? g.kg ?? 0, re = s.reps ?? g.reps, ult = A.ultimaVez(R, e.n), u = ult?.[Math.min(si, ult.length - 1)];
+  const tipo = TIPO_SERIE[s.t] === "Serie" ? "" : `, ${TIPO_SERIE[s.t].toLowerCase()}`;
+  return <><div className="cuerpo">
+    <button type="button" className="gesto" aria-label="Ver la técnica" onClick={() => ponV(true)}><Figura key={e.n} n={e.n} viva size="100%" /><span>{L.cues[si % (L.cues.length || 1)]}</span></button>
+    <h1>{e.n}<small>Serie {si + 1} de {e.series.length}{tipo}. {u ? `La última vez, ${kgs(u, L.bw)}${L.bw ? " repeticiones" : ""}` : `Busca entre ${P.reps[0]} y ${P.reps[1]} repeticiones`}</small></h1>
+    {g.sube && <p className="sube">Hoy sube el peso, lo mínimo que puedas.</p>}{P.nota && <p className="flojo">{P.nota}</p>}
+    <div className="numeros">{!L.bw && <Numero n="kg" id="n-kg" v={kg} paso={1} pon={(kg) => A.serie(ej, si, { kg })} />}<Numero n={e.n === "Plancha" ? "segundos" : "repes"} id="n-re" v={re} paso={e.n === "Plancha" ? 5 : 1} pon={(reps) => A.serie(ej, si, { reps })} /></div></div>
+    <footer className="abajo"><button type="button" className="pri" onClick={() => fluido(() => A.serie(ej, si, { ok: true, kg: L.bw ? 0 : kg, reps: re }), "paso")}>Serie hecha</button><Vecinos v={v} ej={ej} /></footer>
+    {ver && <Tecnica R={R} n={e.n} cerrar={() => ponV(false)} />}</>;
+}
+function Vecinos({ v, ej }) {
+  const a = v.ejercicios[ej - 1], b = v.ejercicios[ej + 1];
+  return <div className="vecinos">{a ? <button type="button" onClick={() => salta(ej - 1)}><ChevronLeft size={18} strokeWidth={1.7} /><span>{a.n}</span></button> : <i />}{b ? <button type="button" onClick={() => salta(ej + 1)}><span>{b.n}</span><ChevronRight size={18} strokeWidth={1.7} /></button> : <i />}</div>;
+}
+
+function Pausa({ R, v, ej }) {
+  useAhora(250);
+  const ms = v.descanso - Date.now(), q = Math.max(0, Math.ceil(ms / 1000)), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), g = A.sugiere(R, e.n, si), prev = e.series[si - 1], h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], sigue = () => fluido(() => A.vivo((x) => ({ ...x, descanso: null })), "paso");
+  const kg = prev?.t === e.series[si].t && prev?.kg ? prev.kg : g.kg;
+  return <><div className="cuerpo pausa">
+    <div className="aro" role="timer"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" className="v" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, ms / (v.total || 90000))) }} /></svg><b>{reloj(q)}</b><span>Descansa</span></div>
+    {h && h.t !== "aprox" && <fieldset className="rir"><legend>¿Cuántas más te salían?</legend>{[0, 1, 2, 3].map((n) => <button type="button" key={n} aria-pressed={h.rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 3 ? "3+" : n}</button>)}</fieldset>}
+    <div className="viene"><Figura n={e.n} size={76} /><span><small>Luego</small><b>{e.n}</b><small>Serie {si + 1} de {e.series.length}{kg ? `, ${n1(kg)} kg` : ""}</small></span></div></div>
+    <footer className="abajo"><div className="par"><button type="button" className="sec" onClick={() => A.vivo((x) => ({ ...x, descanso: (x.descanso || Date.now()) + 30000, total: (x.total || 90000) + 30000 }))}>+30 s</button><button type="button" className="pri" onClick={sigue}>Seguir ya</button></div>
+      {h && <button type="button" className="enlace" onClick={() => fluido(() => { const [a, b] = v.hecha; A.vivo((x) => { x.ejercicios[a].series[b].ok = false; x.ej = a; x.descanso = null; x.hecha = null; return x; }); }, "paso")}>Corregir la serie anterior</button>}</footer></>;
+}
+
+function Fin({ R, v }) {
+  const t = v.ejercicios.reduce((a, e) => a + hechas(e), 0), kg = v.ejercicios.reduce((a, e) => a + e.series.reduce((b, s) => b + (s.ok ? (s.kg || 0) * s.reps : 0), 0), 0), [est, ponE] = useState(false);
+  return <><div className="cuerpo"><h1>Terminado</h1><dl className="resumen"><div><dt>min</dt><dd>{Math.max(1, Math.round((Date.now() - v.ini) / 6e4))}</dd></div><div><dt>series</dt><dd>{t}</dd></div>{kg > 0 && <div><dt>kg movidos</dt><dd>{Math.round(kg).toLocaleString("es-ES")}</dd></div>}</dl>
+    <ul className="ejs">{v.ejercicios.filter(hechas).map((e) => <li key={e.n}><Figura n={e.n} size={56} /><span><b>{e.n}</b><small>{e.series.filter((s) => s.ok).map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></span></li>)}</ul></div>
+    <footer className="abajo"><button type="button" className="pri" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}>Guardar entreno</button><button type="button" className="enlace" onClick={() => ponE(true)}>Estirar 5 minutos</button></footer>
+    {est && <Hoja titulo="Estira 5 minutos" cerrar={() => ponE(false)}><ol className="pasos">{COOLDOWN_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small><p>{p.desc}</p></li>)}</ol></Hoja>}</>;
 }
 
 function Vivo({ R, v }) {
-  const [guia, ponG] = useState(null), [mas, ponM] = useState(false), [fin, ponF] = useState(false), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], L = ejercicio(R, e.n), P = pauta(R, v.nombre, e.n);
-  const ult = A.ultimaVez(R, e.n), hechas = v.ejercicios.flatMap((x) => x.series).filter((s) => s.ok).length, tot = v.ejercicios.flatMap((x) => x.series).length;
-  useAhora(15000);
-  const num = (k, si) => (ev) => { const n = parseFloat(ev.target.value.replace(",", ".")); A.serie(ej, si, { [k]: Number.isFinite(n) ? n : null }); };
-  return (
-    <>
-      <header className="cab plano"><h1>{v.nombre}<small>{Math.max(0, Math.round((Date.now() - v.ini) / 6e4))} min, {hechas} de {tot} series</small></h1><button type="button" className="sec" onClick={() => ponF(true)}>Terminar</button></header>
-      <div className="tira">{v.ejercicios.map((x, i) => <button type="button" key={i} aria-label={x.n} aria-pressed={i === ej} style={{ "--c": COLOR_MUSCULO[x.m] }} onClick={() => A.vivo((y) => ({ ...y, ej: i }))}><i style={{ height: `${(x.series.filter((s) => s.ok).length / x.series.length) * 100}%` }} /></button>)}</div>
-      <section className="ejer" style={{ "--c": COLOR_MUSCULO[e.m] }}>
-        <div className="fila"><button type="button" className="redondo" aria-label="Anterior" disabled={!ej} onClick={() => A.vivo((y) => ({ ...y, ej: ej - 1 }))}><ChevronLeft /></button><h2>{e.n}<small>{e.m}{ult ? `. Última vez: ${ult.map((s) => kgs(s, L.bw)).join(", ")}` : ". Primera vez"}</small></h2><button type="button" className="redondo" aria-label="Siguiente" disabled={ej === v.ejercicios.length - 1} onClick={() => A.vivo((y) => ({ ...y, ej: ej + 1 }))}><ChevronRight /></button></div>
-        <table className="series"><thead><tr><th>Serie</th>{!L.bw && <th>kg</th>}<th>{e.n === "Plancha" ? "Segundos" : "Repes"}</th><th><span className="oculto">Hecha</span></th></tr></thead><tbody>{e.series.map((s, si) => { const g = A.sugiere(R, e.n, si); return (
-          <tr key={ej + "-" + si} className={s.ok ? "hecho" : ""}><td className={s.t}>{TIPO_SERIE[s.t] === "Serie" ? si + 1 : TIPO_SERIE[s.t]}</td>{!L.bw && <td><input id={`kg-${ej}-${si}`} key={`k${s.kg}`} aria-label={`Kilos, serie ${si + 1}`} inputMode="decimal" defaultValue={s.kg ?? ""} placeholder={String((e.series[si - 1]?.t === s.t ? e.series[si - 1]?.kg : null) ?? g.kg ?? "0").replace(".", ",")} onBlur={num("kg", si)} /></td>}<td><input id={`re-${ej}-${si}`} key={`r${s.reps}`} aria-label={`Repeticiones, serie ${si + 1}`} inputMode="numeric" defaultValue={s.reps ?? ""} placeholder={g.reps} onBlur={num("reps", si)} /></td>
-            <td><Tic ok={s.ok} label={`Serie ${si + 1} hecha`} onClick={() => A.serie(ej, si, { ok: !s.ok })} /></td></tr>); })}</tbody></table>
-        <button type="button" className="enlace" onClick={() => A.vivo((y) => { y.ejercicios[ej].series.push({ t: y.ejercicios[ej].series.at(-1)?.t || "normal", kg: null, reps: null, ok: false }); return y; })}><Plus size={18} />Otra serie</button>
-        {A.sugiere(R, e.n, 0).sube && <p className="sube">La última vez llegaste al tope de repeticiones. Hoy sube el peso, lo mínimo que te permitan los discos.</p>}
-        <p className="lema">{P.nota && P.nota + " "}{planEntreno(R).F.lema}</p>
-        <h3>Técnica</h3><ul className="cues">{L.cues.map((c) => <li key={c}>{c}</li>)}</ul>
-        <a className="enlace" href={video(e.n)} target="_blank" rel="noreferrer"><CirclePlay size={18} />Ver en vídeo</a>
-      </section>
-      <Descanso v={v} />
-      <div className="dos"><button type="button" className="sec" onClick={() => ponG("calienta")}>Calentar</button><button type="button" className="sec" onClick={() => ponG("estira")}>Estirar</button></div>
-      <button type="button" className="enlace" onClick={() => ponM(true)}><Plus size={18} />Añadir ejercicio</button>
-      {guia && <Guia que={guia} cerrar={() => ponG(null)} />}
-      {mas && <Hoja titulo="Añadir ejercicio" cerrar={() => ponM(false)}><ul className="platos">{biblioteca(R).filter((x) => !v.ejercicios.some((y) => y.n === x.name)).map((x) => <li key={x.name}><button type="button" onClick={() => { A.vivo((y) => ({ ...y, ej: y.ejercicios.length, ejercicios: [...y.ejercicios, A.nuevoEjercicio(x.name, v.nombre)] })); ponM(false); }}><i className="mus" style={{ background: COLOR_MUSCULO[x.muscle] }} /><span><b>{x.name}</b><small>{x.muscle}</small></span></button></li>)}</ul></Hoja>}
-      {fin && <Hoja titulo="¿Terminas aquí?" cerrar={() => ponF(false)} pie={<><button type="button" className="sec peligro" onClick={() => { di("Entreno descartado", escribe({ vivo: null })); }}>Descartar</button><button type="button" className="pri" disabled={!hechas} onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}>Guardar entreno</button></>}><p className="grande">{hechas} de {tot} series</p><p className="flojo">Se guardan solo las series marcadas.</p></Hoja>}
-    </>
-  );
+  useAhora(500);
+  const [hoja, ponH] = useState(null), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
+  const descansa = v.descanso > Date.now() && si >= 0, antes = useRef(descansa), x0 = useRef(null);
+  useEffect(() => { if (antes.current && !descansa && v.descanso && Date.now() - v.descanso < 2000) { pita(2); navigator.vibrate?.([200, 100, 200]); } antes.current = descansa; }, [descansa]);
+  useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
+  const desliza = (ev) => { const d = ev.changedTouches[0].clientX - (x0.current ?? 0); if (hoja || x0.current === null || Math.abs(d) < 70 || todas || !(v.cal || alguna)) return; const i = ej + (d < 0 ? 1 : -1); if (v.ejercicios[i]) salta(i); };
+  return <section className="vivo" onTouchStart={(ev) => { x0.current = ev.target.closest(".numero,.hoja") ? null : ev.touches[0].clientX; }} onTouchEnd={desliza}>
+    <header><button type="button" className="redondo" aria-label="Salir del entreno" onClick={() => ponH("salir")}><X size={20} strokeWidth={1.7} /></button>
+      <div className="avance" role="img" aria-label={`Ejercicio ${ej + 1} de ${v.ejercicios.length}`}>{v.ejercicios.map((x, i) => <i key={i} className={i === ej ? "va" : ""} style={{ flex: x.series.length }}><i style={{ width: `${(hechas(x) / x.series.length) * 100}%` }} /></i>)}</div>
+      <button type="button" className="redondo" aria-label="Ver todos los ejercicios" onClick={() => ponH("lista")}><List size={20} strokeWidth={1.7} /></button></header>
+    {todas ? <Fin R={R} v={v} /> : !v.cal && !alguna ? <Calienta v={v} /> : descansa ? <Pausa R={R} v={v} ej={ej} /> : si >= 0 ? <Serie key={ej + "-" + si} R={R} v={v} ej={ej} si={si} />
+      : <><div className="cuerpo"><div className="gesto"><Figura n={e.n} size="100%" /></div><h1>{e.n}<small>Hecho: {e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></h1><button type="button" className="sec" onClick={() => A.vivo((y) => { const l = y.ejercicios[ej].series; l.push({ t: l.at(-1).t, kg: null, reps: null, ok: false }); return y; })}>Hacer otra serie</button></div><footer className="abajo"><button type="button" className="pri" onClick={() => salta(v.ejercicios.findIndex((x) => hechas(x) < x.series.length))}>Ir a lo que falta</button><Vecinos v={v} ej={ej} /></footer></>}
+    {hoja === "lista" && <Lista R={R} v={v} ej={ej} cerrar={() => ponH(null)} />}
+    {hoja === "salir" && <Hoja titulo="¿Qué hacemos?" cerrar={() => ponH(null)}><div className="menu"><button type="button" onClick={() => { ponH(null); ir("hoy"); }}><b>Seguir luego</b><small>El entreno se queda abierto donde está</small></button>{alguna && <button type="button" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}><b>Terminar aquí</b><small>Se guardan las series que has hecho</small></button>}<button type="button" className="peligro" onClick={() => di("Entreno descartado", escribe({ vivo: null }))}><b>Descartar</b><small>No se guarda nada</small></button></div></Hoja>}
+  </section>;
+}
+
+// ── Antes de entrenar ───────────────────────────────────────────────────────
+function Plan({ R, hoy }) {
+  const ci = cintas(R), h = sesiones(R), cintaHoy = tocaCinta(R, hoy) && !ci.some((c) => c.fecha === hoy), PL = planEntreno(R), sig = siguienteSesion(R), ops = [...Object.keys(PL.sesiones), ...(horario(R).diasCinta.length ? ["Cinta"] : [])];
+  const [el, ponE] = useState(null), [tec, ponT] = useState(null), n = ops.includes(el) ? el : cintaHoy ? "Cinta" : sig, C = cinta(R);
+  let prox = hoy; for (let i = 0; i < 8 && (!tocaEntreno(R, prox) || h.some((s) => s.fecha === prox)); i++) prox = masDias(prox, 1);
+  const hecho = h.some((s) => s.fecha === hoy) || ci.some((c) => c.fecha === hoy), toca = n === "Cinta" ? (cintaHoy ? "hoy" : null) : n === sig ? cuando(prox, hoy) : null;
+  return <>
+    <section className="toca"><p>{toca ? <mark>{hecho && toca !== "hoy" ? `Hoy ya está. Te toca ${toca}` : `Te toca ${toca}`}</mark> : "Fuera del plan de hoy"}</p><h2>{n}</h2><p>{n === "Cinta" ? `${C.sub}. Unos ${C.min} min en total.` : `Unos ${PL.F.min} min. ${PL.F.lema}`}</p></section>
+    {n === "Cinta" ? <div className="gesto suelto"><Figura n="Trote" viva size="100%" /></div> : <ul className="ejs grande">{PL.sesiones[n].map((x) => x.n || x).map((e) => { const P = pauta(R, n, e), s = A.sugiere(R, e, P.series[0] === "aprox" ? 1 : 0, n); return <li key={e}><button type="button" onClick={() => ponT(e)}><Figura n={e} size={84} /><span><b>{e}</b><small>{P.series.length} series de {P.reps[0] === P.reps[1] ? P.reps[0] : `${P.reps[0]} a ${P.reps[1]}`}{s.kg ? `, con ${n1(s.kg)} kg` : ""}</small></span></button></li>; })}</ul>}
+    <div className="fijo"><button type="button" className="pri" onClick={() => { pita(1); fluido(() => (n === "Cinta" ? A.empiezaCinta() : A.empieza(n)), "paso"); }}>Empezar</button></div>
+    <section className="otras"><h3>Prefiero otra cosa</h3><Chips label="Sesión" v={n} pon={(x) => fluido(() => ponE(x))} ops={ops.map((x) => [x, x])} />{prox === hoy && n === sig && <button type="button" className="enlace" onClick={() => { const { d, antes } = A.mueveEntreno(hoy); di(`Lo dejamos para ${cuando(d, hoy)}`, antes); }}>Hoy no puedo, muévelo a otro día</button>}</section>
+    {tec && <Tecnica R={R} n={tec} cerrar={() => ponT(null)} />}
+  </>;
+}
+
+function Progreso({ R, hoy }) {
+  const h = sesiones(R), ci = cintas(R), [ver, ponV] = useState("Dominadas"), [ses, ponS] = useState(null), [peso, ponP] = useState(false);
+  const rec = A.records(R), hechos = Object.keys(rec), cual = hechos.includes(ver) ? ver : hechos[0], pe = pesos(R), o = objetivos(R), l = lunes(hoy), HR = horario(R);
+  const pts = h.flatMap((s) => { const e = s.ejercicios.find((x) => x.n === cual); return e ? [{ y: Math.max(...e.series.map((x) => (ejercicio(R, cual).bw ? x.reps : x.kg))) }] : []; });
+  return <>
+    <section><h2>Esta semana</h2><ol className="semana7">{["L", "M", "X", "J", "V", "S", "D"].map((d, i) => { const f = masDias(l, i), ok = [...h, ...ci].some((s) => s.fecha === f), t = tocaEntreno(R, f) || HR.diasCinta.includes(i); return <li key={i} className={(ok ? "ok" : t ? "toca" : "") + (f === hoy ? " hoy" : "")}><i /><span>{d}</span></li>; })}</ol></section>
+    {metasEntreno(R, hoy).length > 0 && <section><h2>Tus metas</h2><ul className="hitos">{metasEntreno(R, hoy).map((m) => <li key={m.n}><div className="fila"><b>{m.n}</b><small>{m.va ? `${n1(m.va)} de ${m.fin} ${m.u}` : "Sin datos todavía"}</small></div><span><i style={{ width: `${m.parte * 100}%` }} /></span></li>)}</ul></section>}
+    <section><h2>Fuerza</h2>{hechos.length ? <><label className="oculto" htmlFor="ej-ver">Ejercicio</label><select id="ej-ver" value={cual} onChange={(e) => ponV(e.target.value)}>{hechos.map((x) => <option key={x}>{x}</option>)}</select><Curva pts={pts} /><p className="flojo">Tu mejor marca: {kgs(rec[cual], ejercicio(R, cual).bw)}{ejercicio(R, cual).bw ? " repeticiones" : ""}, {cuando(rec[cual].fecha, hoy)}</p></> : <p className="flojo">Después de tu primer entreno verás aquí cuánto subes.</p>}</section>
+    <section><div className="fila tit"><h2>Peso</h2><button type="button" className="sec" onClick={() => ponP(true)}>Pesarme</button></div>{pe.length > 0 && <Curva pts={pe.slice(-16).map((p) => ({ y: p.kg }))} meta={val(R, "cfg/perfil", {}).meta} />}<p className="flojo">{pe.length ? `Buscas ${o.ritmo > 0 ? "subir" : o.ritmo < 0 ? "bajar" : "mantenerte"}${o.ritmo ? ` ${Math.abs(o.ritmo).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg por semana` : ""}.` : "Pésate una vez por semana y ajusto las calorías."}</p></section>
+    {h.length > 0 && <section><h2>Últimos entrenos</h2><ul className="lista">{h.slice(-6).reverse().map((s) => <li key={s.id}><button type="button" onClick={() => ponS(s)}><span><b>{s.nombre}</b><small>{deIso(s.fecha).getDate()} de {MESES[deIso(s.fecha).getMonth()]}, {s.min} min{s.marcas?.length ? `. Récord en ${s.marcas.join(", ")}` : ""}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" /></button></li>)}</ul></section>}
+    {ses && <Hoja titulo={ses.nombre} cerrar={() => ponS(null)} pie={<button type="button" className="sec peligro" onClick={() => { di("Entreno borrado", escribe({ ["sesion/" + ses.id]: null })); ponS(null); }}>Borrar</button>}><ul className="ejs">{ses.ejercicios.map((e) => <li key={e.n}><Figura n={e.n} size={56} /><span><b>{e.n}</b><small>{e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></span></li>)}</ul></Hoja>}
+    {peso && <Pesar cerrar={() => ponP(false)} />}
+  </>;
+}
+
+function Fases({ R }) {
+  const PL = planEntreno(R), ids = Object.keys(PL.fases), va = ids.indexOf(PL.fase);
+  return <section><ol className="fases">{ids.map((i, k) => { const f = PL.fases[i]; return <li key={i} className={k < va ? "ok" : k === va ? "va" : ""}><b>{k === va ? <mark>{f.n}</mark> : f.n}</b><small>{f.dura ? `${f.dura} sesiones. ` : ""}{f.lema}</small>{k !== va && <button type="button" className="enlace" onClick={() => di(`Fase: ${f.n}`, escribe({ "cfg/entreno": { ...val(R, "cfg/entreno", {}), fase: i } }))}>Pasar a esta</button>}</li>; })}</ol><p className="flojo">{PL.notas || "Las fases pasan solas al completar sus sesiones."}</p></section>;
 }
 
 export default function Entreno({ R, hoy }) {
-  const v = val(R, "vivo"), h = sesiones(R), sig = siguienteSesion(R), [el, ponE] = useState(null), [ver, ponV] = useState("Dominadas"), [ses, ponS] = useState(null), [peso, ponP] = useState(false);
+  const v = val(R, "vivo"), [t, pon] = useState("Hoy");
   if (v) return <Vivo R={R} v={v} />;
   if (val(R, "corriendo")) return <CintaViva R={R} />;
-  const ci = cintas(R), hayCinta = horario(R).diasCinta.length > 0, cintaHoy = tocaCinta(R, hoy) && !ci.some((c) => c.fecha === hoy);
-  const n = planEntreno(R).sesiones[el] ? el : sig, rec = A.records(R), hechos = Object.keys(rec), cual = hechos.includes(ver) ? ver : hechos[0];
-  const pts = h.flatMap((s) => { const e = s.ejercicios.find((x) => x.n === cual); return e ? [{ y: Math.max(...e.series.map((x) => (ejercicio(R, cual).bw ? x.reps : x.kg))) }] : []; });
-  let prox = hoy; for (let i = 0; i < 8 && (!tocaEntreno(R, prox) || h.some((s) => s.fecha === prox)); i++) prox = masDias(prox, 1);
-  const l = lunes(hoy), estas = [...h, ...ci].filter((s) => s.fecha >= l).length, quiero = horario(R).diasEntreno.length + horario(R).diasCinta.length;
-  const vol = {}; h.filter((s) => s.fecha >= l).forEach((s) => s.ejercicios.forEach((e) => { vol[e.m] = (vol[e.m] || 0) + e.series.length; }));
-  const PL = planEntreno(R), F = PL.F, fi = PL.fase;
-  const pe = pesos(R), o = objetivos(R);
-  return (
-    <>
-      <header className="cab plano"><h1>Entreno<small>{estas} de {quiero} esta semana</small></h1></header>
-      {cintaHoy && <TocaCinta R={R} cuando="Hoy toca" />}
-      <section className="sesion"><em>{h.some((s) => s.fecha === hoy) ? "Hoy ya has entrenado" : `Te toca ${cuando(prox, hoy)}`}</em><strong>{n}</strong><p>{F.n}, unos {F.min} min. {F.lema}</p>
-        <ul>{PL.sesiones[n].map((x) => x.n || x).map((e) => <li key={e}><i style={{ background: colorEj(R, e) }} />{e}</li>)}</ul>
-        <button type="button" className="pri" onClick={() => A.empieza(n)}>Empezar</button>{prox === hoy && <button type="button" className="mueve" onClick={() => { const { d, antes } = A.mueveEntreno(hoy); di(`Lo dejamos para ${cuando(d, hoy)}`, antes); }}>Hoy no puedo, muévelo</button>}</section>
-      <Chips label="Sesión" v={n} pon={ponE} ops={Object.keys(PL.sesiones).map((x) => [x, x])} />
-      {hayCinta && !cintaHoy && <section><div className="fila tit"><h2>Cinta</h2><button type="button" className="sec" onClick={A.empiezaCinta}>Empezar</button></div><p className="flojo">{cinta(R).sub}. {ci.length ? `Llevas ${ci.length}.` : "Aún no has hecho ninguna."}</p></section>}
-      <section><h2>Tu plan</h2><ol className="fases">{Object.entries(PL.fases).map(([i, f]) => <li key={i}><button type="button" aria-pressed={i === fi} onClick={() => di(`Fase: ${f.n}`, escribe({ "cfg/entreno": { ...val(R, "cfg/entreno", {}), fase: i } }))}><b>{f.n}</b><small>{f.dura ? `${f.dura} sesiones. ` : ""}{f.lema}</small></button></li>)}</ol><p className="flojo">{PL.notas || "Las fases pasan solas al completar sus sesiones. Si quieres cambiar antes, toca la que quieras."}</p></section>
-      {Object.keys(vol).length > 0 && <section><h2>Series por músculo esta semana</h2><ul className="vol">{Object.entries(vol).sort((a, b) => b[1] - a[1]).map(([m, x]) => <li key={m}><span>{m}</span><span><i style={{ width: `${Math.min(100, (x / 12) * 100)}%`, background: COLOR_MUSCULO[m] }} /></span><b>{x}</b></li>)}</ul></section>}
-      {metasEntreno(R, hoy).length > 0 && <section><h2>Tus metas</h2><ul className="hitos">{metasEntreno(R, hoy).map((m) => <li key={m.n}><div className="fila"><b>{m.n}</b><small>{m.va ? `${String(m.va).replace(".", ",")} de ${m.fin} ${m.u}` : "Sin datos todavía"}</small></div><span><i style={{ width: `${m.parte * 100}%` }} /></span></li>)}</ul></section>}
-      <section><h2>Tu progreso</h2>{hechos.length ? <><label className="oculto" htmlFor="ej-ver">Ejercicio</label><select id="ej-ver" value={cual} onChange={(e) => ponV(e.target.value)}>{hechos.map((x) => <option key={x}>{x}</option>)}</select><Curva pts={pts} /><p className="flojo"><Trophy size={16} aria-hidden="true" /> Tu mejor marca: {kgs(rec[cual], ejercicio(R, cual).bw)}{ejercicio(R, cual).bw ? " repeticiones" : ""}, {cuando(rec[cual].fecha, hoy)}</p></> : <p className="flojo">Después de tu primer entreno verás aquí cuánto subes.</p>}</section>
-      <section><div className="fila tit"><h2>Peso</h2><button type="button" className="sec" onClick={() => ponP(true)}>Pesarme</button></div>{pe.length > 0 && <Curva pts={pe.slice(-16).map((p) => ({ y: p.kg }))} meta={val(R, "cfg/perfil", {}).meta} />}<p className="flojo">{pe.length ? `Buscas ${o.ritmo > 0 ? "subir" : o.ritmo < 0 ? "bajar" : "mantenerte"}${o.ritmo ? ` ${Math.abs(o.ritmo).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg por semana` : ""}.` : "Pésate una vez por semana y ajusto las calorías."}</p></section>
-      {h.length > 0 && <section><h2>Últimos entrenos</h2><ul className="platos">{h.slice(-6).reverse().map((s) => <li key={s.id}><button type="button" onClick={() => ponS(s)}><span className="ico entreno"><Icono de="entreno" /></span><span><b>{s.nombre}</b><small>{deIso(s.fecha).getDate()} de {MESES[deIso(s.fecha).getMonth()]}, {s.min} min{s.marcas?.length ? `. Récord en ${s.marcas.join(", ")}` : ""}</small></span></button></li>)}</ul></section>}
-      {ses && <Hoja titulo={ses.nombre} cerrar={() => ponS(null)} pie={<button type="button" className="sec peligro" onClick={() => { di("Entreno borrado", escribe({ ["sesion/" + ses.id]: null })); ponS(null); }}>Borrar</button>}><ul className="ings">{ses.ejercicios.map((e) => <li key={e.n}><i style={{ background: COLOR_MUSCULO[e.m] }} /><span>{e.n}</span><b>{e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</b></li>)}</ul></Hoja>}
-      {peso && <Pesar cerrar={() => ponP(false)} />}
-    </>
-  );
+  return <><header className="cab"><h1>Entreno</h1></header>
+    <div className="subs" role="group" aria-label="Ver">{["Hoy", "Progreso", "Plan"].map((x) => <button type="button" key={x} aria-pressed={t === x} onClick={() => fluido(() => pon(x))}>{x}</button>)}</div>
+    {t === "Hoy" ? <Plan R={R} hoy={hoy} /> : t === "Progreso" ? <Progreso R={R} hoy={hoy} /> : <Fases R={R} />}</>;
 }

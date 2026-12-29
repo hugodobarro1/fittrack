@@ -9,8 +9,7 @@
     "demo": "vite build --mode demo"
   },
   "dependencies": {
-    "@fontsource-variable/figtree": "^6.0.0",
-    "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource-variable/host-grotesk": "^6.0.0",
     "@upstash/redis": "^1.41.1",
     "ical.js": "^2.2.1",
     "lucide-react": "^1.96.0",

@@ -1,7 +1,9 @@
-import { useState } from "react";
-import { ChevronRight, Settings } from "lucide-react";
-import Cielo from "../ui/Cielo.jsx";
-import { Barra, Demo, di, Hoja, Icono, ir, Plato, Tic } from "../ui/comun.jsx";
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, ChevronRight, Settings2 } from "lucide-react";
+import Dia from "../ui/Dia.jsx";
+import Dibujo, { cual } from "../ui/Dibujo.jsx";
+import Figura from "../ui/Figura.jsx";
+import { Demo, di, fluido, Hoja, Icono, ir, Tic, vt } from "../ui/comun.jsx";
 import { Comida, Evento, Extra, Pesar } from "../ui/hojas.jsx";
 import { useLocal } from "../lib/store.js";
 import { agenda, ahora, avisos, extras, llevas, planEntreno, subidas } from "../lib/motor.js";
@@ -26,22 +28,20 @@ export function hazlo(i, f, x = {}) {
   if (i.tipo === "entreno") return ir("entreno");
 }
 
+const MARCA = ["comida", "tarea", "suplemento", "descongelar", "preparar"];
 export function Linea({ items, f, d, abre, cocina }) {
   const m = d && minDe(d);
   let puesta = false;
   return (
     <ol className="linea">{items.map((i) => {
-      const raya = d && !puesta && i.hora && aMin(i.hora) > m;
+      const antes = m === undefined ? false : i.hora ? aMin(i.hora) <= m : true, raya = d && !puesta && i.hora && !antes;
       if (raya) puesta = true;
-      const marca = ["comida", "tarea", "suplemento", "descongelar", "preparar"].includes(i.tipo) && !(i.tipo === "comida" && i.de === "cocinar");
-      return [raya && <li key="ahora" className="ya" aria-label="Ahora"><time>{String(d.getHours()).padStart(2, "0")}:{String(d.getMinutes()).padStart(2, "0")}</time><i /></li>,
-        <li key={i.k} className={i.hecho ? "hecho" : ""}>
+      const marca = MARCA.includes(i.tipo) && !(i.tipo === "comida" && i.de === "cocinar");
+      return [raya && <li key="ahora" className="ya" aria-label="Ahora"><time>{String(d.getHours()).padStart(2, "0")}:{String(d.getMinutes()).padStart(2, "0")}</time><i /><span>Ahora</span></li>,
+        <li key={i.k} className={(i.hecho ? "hecho " : "") + (antes ? "antes" : "")}>
           <time>{i.hora || ""}</time>
-          <button type="button" className="que" onClick={() => abre(i)}>
-            {i.tipo === "comida" ? <Plato ing={i.rac.todo} vaso={i.rac.r.vaso} size={42} /> : <span className={"ico " + i.tipo}><Icono de={i.tipo} /></span>}
-            <span><b>{i.n}</b>{(subDe(i) || i.dosis || i.atrasada) && <small className={i.atrasada || i.de === "cocinar" ? "ojo" : ""}>{i.atrasada ? "Pendiente de otro día" : i.dosis || subDe(i)}</small>}</span>
-          </button>
-          {marca ? <Tic ok={i.hecho} label={`${i.hecho ? "Desmarcar" : "Hecho"}: ${i.n}`} onClick={() => hazlo(i, f, { cocina })} /> : i.hecho ? <Tic ok label="Hecho" onClick={() => abre(i)} /> : <ChevronRight className="flecha" size={20} aria-hidden="true" />}
+          {marca ? <Tic ok={i.hecho} label={`${i.hecho ? "Desmarcar" : "Hecho"}: ${i.n}`} onClick={() => fluido(() => hazlo(i, f, { cocina }))} /> : <span className="nodo">{i.hecho ? <Tic ok label="Hecho" onClick={() => abre(i)} /> : <Icono de={i.tipo} size={17} />}</span>}
+          <button type="button" className="que" onClick={() => abre(i)}><b>{i.n}</b>{(subDe(i) || i.dosis || i.atrasada) && <small className={i.atrasada || i.de === "cocinar" ? "ojo" : ""}>{i.atrasada ? "Pendiente de otro día" : i.dosis || subDe(i)}</small>}</button>
         </li>];
     })}</ol>
   );
@@ -69,32 +69,46 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
   const g = useLocal().google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false);
   const o = objetivos(R), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
-  const haz = (a) => a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
-  const ver = todos ? av : av.slice(0, 3);
+  const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
+  const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;
   return (
     <>
-      <header className="cielo">
-        <div className="cab"><h1>{DIAS[dow(hoy)]}<small>{deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</small></h1><a href="#ajustes" className="redondo" aria-label="Ajustes"><Settings size={20} /></a></div>
-        <Cielo R={R} items={items} d={d} alTocar={abre} />
-      </header>
+      <header className="cab"><h1>{DIAS[dow(hoy)]}<small>{deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</small></h1>
+        <a href="#agenda" className="pil"><CalendarDays size={18} strokeWidth={1.7} aria-hidden="true" />Agenda{eventosHoy > 0 && <b>{eventosHoy}</b>}</a><a href="#ajustes" className="redondo" aria-label="Ajustes"><Settings2 size={20} strokeWidth={1.7} /></a></header>
+      <section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b> kcal</p><p><b><Cuenta v={ll.p} /></b> de {Math.round(o.prot)} g de proteína</p></section>
+      <Dia R={R} items={items} d={d} meta={o.kcal} extra={ex.reduce((s, e) => s + e.kcal, 0)} alTocar={abre} />
       <section className="ahora" aria-label="Lo que toca ahora">
-        {y ? <>
+        {y ? <div key={y.k}>
           <button type="button" className="que" onClick={() => abre(y)}>
-            {y.tipo === "comida" ? <Plato ing={y.rac.todo} vaso={y.rac.r.vaso} size={92} /> : <span className={"ico xl " + y.tipo}><Icono de={y.tipo} size={38} /></span>}
-            <span><em>{falta(y.hora, d)}</em><strong>{y.n}</strong><small>{subDe(y)}</small></span>
+            <span className="arte">{y.tipo === "comida" ? <Dibujo de={cual(y.rac.r)} size={92} grueso={1.6} /> : y.tipo === "entreno" ? <Figura n={y.n === "Cinta" ? "Trote" : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]} viva size={112} /> : ARTE[y.tipo] ? <Dibujo de={ARTE[y.tipo]} size={92} grueso={1.6} /> : <Icono de={y.tipo} size={64} strokeWidth={1.1} />}</span>
+            <span><mark>{falta(y.hora, d)}</mark><strong>{y.n}</strong><small>{subDe(y)}</small></span>
           </button>
-          {["evento", "google"].includes(y.tipo) ? null : <button type="button" className="pri" onClick={() => hazlo(y, hoy, { cocina })}>{{ comida: y.de === "cocinar" ? "Cocinar" : "Me lo he comido", entreno: "Empezar", cocinar: "Ver receta", descongelar: "Ya está en la nevera", tarea: "Hecho", preparar: "Hecho" }[y.tipo]}</button>}
-        </> : <p className="fin"><strong>Por hoy, nada más.</strong><small>{quedan ? `Han quedado ${quedan} cosas sin marcar.` : "Lo has hecho todo."}</small></p>}
+          {["evento", "google"].includes(y.tipo) ? null : <button type="button" className="pri" onClick={() => fluido(() => hazlo(y, hoy, { cocina }))}>{{ comida: y.de === "cocinar" ? "Cocinar" : "Me lo he comido", entreno: "Empezar", cocinar: "Ver receta", descongelar: "Ya está en la nevera", tarea: "Hecho", preparar: "Hecho" }[y.tipo]}</button>}
+        </div> : <p className="fin"><strong>Por hoy, nada más.</strong><small>{quedan ? `Han quedado ${quedan} cosas sin marcar.` : "Lo has hecho todo."}</small></p>}
+        <button type="button" className="sec otra" onClick={() => ponO("extra")}>He comido otra cosa</button>
+        {ex.map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
       </section>
       <Demo />
       {av.length > 0 && <section><h2>Que no se te pase</h2>
-        <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p}><button type="button" onClick={() => haz(a.accion)}><span className="ico"><Icono de={a.icono} /></span><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={20} className="flecha" aria-hidden="true" /></button></li>)}</ul>
-        {av.length > 3 && <button type="button" className="enlace" onClick={() => ponT(!todos)}>{todos ? "Ver menos" : `Ver ${av.length - 3} más`}</button>}</section>}
-      <section><h2>Comida de hoy</h2><div className="medidas"><Barra v={ll.kcal} max={o.kcal} texto="" unidad="kcal" /><Barra v={ll.p} max={o.prot} unidad="g de proteína" texto="" /></div>
-        {extras(R, hoy).map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
-        <button type="button" className="enlace" onClick={() => ponO("extra")}>He comido otra cosa</button></section>
+        <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p} style={vt("av" + a.k)}><button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={22} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul>
+        {av.length > 3 && <button type="button" className="enlace" onClick={() => fluido(() => ponT(!todos))}>{todos ? "Ver menos" : `Ver ${av.length - 3} más`}</button>}</section>}
       <section><h2>Tu día</h2><Linea items={items} f={hoy} d={d} abre={abre} cocina={cocina} /></section>
       {hoja}{otra?.fase && <Fase id={otra.fase} cerrar={() => ponO(null)} />}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
     </>
   );
+}
+const ARTE = { cocinar: "olla", preparar: "remojo", descongelar: "taper", tarea: "lapiz" };
+
+// El número corre hasta su valor nuevo.
+function Cuenta({ v }) {
+  const [n, pon] = useState(v), de = useRef(v);
+  useEffect(() => {
+    const a = de.current, t0 = performance.now(); let id;
+    de.current = v;
+    if (a === v) return;
+    const f = (t) => { const k = Math.min(1, (t - t0) / 650); pon(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(f); };
+    id = requestAnimationFrame(f);
+    return () => { cancelAnimationFrame(id); pon(v); };
+  }, [v]);
+  return Math.round(n).toLocaleString("es-ES");
 }

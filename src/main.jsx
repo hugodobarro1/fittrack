@@ -1,8 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/outfit";
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/host-grotesk";
 import "./estilos.css";
+import "./trazo.css";
 import App from "./App.jsx";
 import { DEMO, siembra } from "./lib/store.js";
 import { arranca } from "./lib/sync.js";

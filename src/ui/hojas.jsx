@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CalendarPlus, Heart, Mic, Minus, Ruler, RefreshCw, Trash2, Tv } from "lucide-react";
-import { Chips, Contador, di, Hoja, Icono, ir, Plato } from "./comun.jsx";
+import { Chips, Contador, di, Hoja, Icono, ir } from "./comun.jsx";
+import Dibujo, { cual } from "./Dibujo.jsx";
 import { useR, escribe, useLocal } from "../lib/store.js";
 import { interpreta } from "../lib/captura.js";
 import { nuevoId, val } from "../lib/registros.js";
@@ -85,7 +86,7 @@ export function Evento({ e, cerrar }) {
 export const Ings = ({ ing, R, por = 1 }) => (
   <ul className="ings">{Object.entries(ing).sort((a, b) => b[1] - a[1]).map(([i, g]) => {
     const falta = R && despensa(R, i) < g * por * 0.94;
-    return <li key={i}><i style={{ background: ALIMENTOS[i].color }} /><span>{ALIMENTOS[i].n}</span>{falta && <em>falta</em>}<b>{cantidad(i, g * por)}</b></li>;
+    return <li key={i}><span>{ALIMENTOS[i].n}</span>{falta && <em>falta</em>}<b>{cantidad(i, g * por)}</b></li>;
   })}</ul>
 );
 export const Macros = ({ m }) => <p className="macros"><b>{Math.round(m.kcal)}</b> kcal <b>{Math.round(m.p)}</b> g proteína <b>{Math.round(m.c)}</b> g hidratos <b>{Math.round(m.g)}</b> g grasa</p>;
@@ -101,7 +102,7 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
     <Hoja titulo={`Cambiar ${bajo(slot)}`} cerrar={() => ponC(false)}>
       <ul className="platos">{opciones(R, slot).sort((a, b) => quedan(R, b) - quedan(R, a) || g.fav.includes(b) - g.fav.includes(a)).map((id) => (
         <li key={id}><button type="button" aria-pressed={id === x.id} onClick={() => { di(`${rs[id].n}, ${cuando(f, hoy)}`, A.cambiaPlato(f, slot, id)); ponC(false); }}>
-          <Plato ing={{ ...rs[id].ing, ...rs[id].dia }} vaso={rs[id].vaso} size={48} /><span><b>{rs[id].n}</b><small>{quedan(R, id) ? `${quedan(R, id)} raciones hechas` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
+          <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>{quedan(R, id) ? `${quedan(R, id)} raciones hechas` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
     </Hoja>
   );
   const listo = f <= hoy;
@@ -111,16 +112,16 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
       {ya ? <button type="button" className="sec" onClick={() => { A.descomer(f, slot); cerrar(); }}>No me lo he comido</button>
         : de === "cocinar" ? <button type="button" className="pri" onClick={() => { cerrar(); cocina(x.id); }}>Cocinar</button>
         : listo && <button type="button" className="pri" onClick={() => { di(`${slot} hecha`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
-      <div className="portada"><Plato ing={x.todo} vaso={r.vaso} size={150} /></div>
+      <div className="portada"><Dibujo de={cual(r)} size={132} grueso={1.4} /></div>
       <Macros m={ya?.m || x.m} />
       {r.tanda && <p className="flojo">{enStock ? `Tienes ${enStock} ${enStock > 1 ? "raciones hechas" : "ración hecha"}.` : `Salen ${r.tanda} raciones de una vez.`} {Object.keys(x.dia).length ? "En el momento solo haces lo de abajo." : "Solo hay que calentar."}</p>}
       {r.tanda && Object.keys(x.dia).length > 0 && <><h3>Ese día</h3><Ings ing={x.dia} R={R} /></>}
-      <h3>{r.tanda ? "En cada ración" : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} />
+      {Object.keys(x.todo).length > 0 && <><h3>{r.tanda ? "En cada ración" : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} /></>}
       {!r.tanda && r.pasos?.length > 0 && <><h3>Cómo se hace</h3><ol className="pasos">{r.pasos.map((p) => <li key={p}>{p}</li>)}</ol></>}
       <div className="gusta"><button type="button" aria-pressed={g.fav.includes(x.id)} onClick={() => A.gusta(x.id, "fav")}><Heart size={18} />Me encanta</button>
         <button type="button" onClick={() => { const id = x.id; const antes = A.gusta(id, "vetadas"); di(`${r.n} no volverá a salir`, antes); }}><Minus size={18} />No la quiero más</button>
-        <button type="button" onClick={() => { cerrar(); mide(x.id); }}><Ruler size={18} />Poner mis medidas</button></div>
-      <p className="flojo chico">Valores medios por ingrediente en crudo. {r.propia ? "Con tus medidas." : "Las cantidades son mi estimación hasta que pongas las tuyas."}</p>
+        <button type="button" onClick={() => { cerrar(); mide(x.id); }}><Ruler size={18} />{r.m ? "Cambiar sus calorías" : "Poner mis medidas"}</button></div>
+      <p className="flojo chico">{r.m ? "Con las calorías que pusiste tú." : "Valores medios por ingrediente en crudo."} {r.m ? "" : r.propia ? "Con tus medidas." : "Las cantidades son mi estimación hasta que pongas las tuyas."}</p>
     </Hoja>
   );
 }

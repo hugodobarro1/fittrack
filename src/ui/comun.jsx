@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Apple, CalendarDays, Check, ChefHat, CookingPot, Dumbbell, Moon, Pill, Refrigerator, Scale, ShoppingBasket, Snowflake, Square, Utensils, X } from "lucide-react";
-import { ALIMENTOS } from "../data/alimentos.js";
+import { flushSync } from "react-dom";
+import { Apple, CalendarDays, ChefHat, CookingPot, Droplets, Dumbbell, Moon, Pill, Refrigerator, Scale, ShoppingBasket, Snowflake, Square, Utensils, X } from "lucide-react";
 import { deshaz, DEMO } from "../lib/store.js";
 
-export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, tarea: Square, fruta: Apple, chef: ChefHat };
-export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return <I aria-hidden="true" size={20} strokeWidth={2} {...p} />; };
+export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, remojo: Droplets, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, tarea: Square, fruta: Apple, chef: ChefHat };
+export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return <I aria-hidden="true" size={20} strokeWidth={1.7} {...p} />; };
 
 export function useAhora(ms = 20000) {
   const [d, pon] = useState(() => new Date());
@@ -12,37 +12,8 @@ export function useAhora(ms = 20000) {
   return d;
 }
 
-// ── El plato: se dibuja con los gramos reales de la receta ──────────────────
-export function Plato({ ing, vaso, size = 64, apagado }) {
-  const partes = Object.entries(ing).filter(([i]) => !["aceite", "ajo", "miel"].includes(i)).map(([i, g]) => ({ i, g: Math.sqrt(g), c: ALIMENTOS[i].color })).sort((a, b) => b.g - a.g);
-  const total = partes.reduce((a, p) => a + p.g, 0) || 1;
-  const est = { opacity: apagado ? 0.45 : 1, flex: "none" };
-  if (vaso) {
-    let y = 88;
-    return (
-      <svg viewBox="0 0 100 100" width={size} height={size} style={est} aria-hidden="true">
-        <path d="M24 10h52l-7 82a6 6 0 0 1-6 5H37a6 6 0 0 1-6-5z" fill="var(--loza)" stroke="var(--borde)" strokeWidth="2" />
-        {partes.map((p) => { const h = (p.g / total) * 66; y -= h; const a = 30.5 - ((88 - y) / 82) * 5.6, b = 30.5 - ((88 - y - h) / 82) * 5.6; return <path key={p.i} d={`M${a} ${y}H${100 - a}L${100 - b} ${y + h + 0.4}H${b}z`} fill={p.c} />; })}
-        <path d="M60 4 50 60" stroke="var(--tomate)" strokeWidth="5" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  let ang = -Math.PI / 2;
-  return (
-    <svg viewBox="0 0 100 100" width={size} height={size} style={est} aria-hidden="true">
-      <ellipse cx="50" cy="53" rx="48" ry="46" fill="#0002" />
-      <circle cx="50" cy="50" r="47" fill="var(--loza)" stroke="var(--borde)" strokeWidth="1.5" />
-      <circle cx="50" cy="50" r="36" fill="var(--loza2)" />
-      {partes.length === 1 ? <circle cx="50" cy="50" r="33" fill={partes[0].c} /> : partes.map((p) => {
-        const a = ang, b = (ang += (p.g / total) * Math.PI * 2), q = (t, r) => `${50 + r * Math.cos(t)} ${50 + r * Math.sin(t)}`;
-        return <path key={p.i} d={`M50 50L${q(a, 33)}A33 33 0 ${b - a > Math.PI ? 1 : 0} 1 ${q(b, 33)}z`} fill={p.c} stroke="var(--loza2)" strokeWidth="2.5" strokeLinejoin="round" />;
-      })}
-    </svg>
-  );
-}
-
 export const Tic = ({ ok, onClick, label, className = "" }) => (
-  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }}><Check size={18} strokeWidth={3.2} /></button>
+  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg></button>
 );
 
 export function Barra({ v, max, texto, unidad }) {
@@ -53,6 +24,17 @@ export function Barra({ v, max, texto, unidad }) {
     </div>
   );
 }
+
+// Cambia algo y deja que lo que se mueve en la pantalla se deslice hasta su sitio.
+export function fluido(f, clase) {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) return f();
+  const de = document.documentElement;
+  if (clase) de.dataset.va = clase;
+  const t = document.startViewTransition(() => flushSync(f));
+  t.finished.finally(() => { delete de.dataset.va; });
+  t.ready.catch(() => {});
+}
+export const vt = (k) => ({ viewTransitionName: "v-" + String(k).replace(/[^a-zA-Z0-9]/g, "-") });
 
 // ── Hoja inferior ───────────────────────────────────────────────────────────
 export function Hoja({ titulo, cerrar, children, pie }) {

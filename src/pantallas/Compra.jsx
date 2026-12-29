@@ -36,7 +36,7 @@ export default function Compra({ R, hoy }) {
       {l.length > 0 && <Chips label="Ordenar" v={por} pon={ponP} ops={[["pasillo", "Por pasillo"], ["prisa", "Por prisa"]]} />}
       {!l.length && <p className="vacio"><b>No te falta nada.</b>Con lo que hay en casa llegas a los próximos 7 días.</p>}
       {grupos.filter((g) => g[1].length).map(([n, xs]) => <section key={n}><h2>{n}</h2><ul className="compra">{xs.map((x) => (
-        <li key={x.clave}><Tic label={`Comprado: ${x.n}`} onClick={() => compra1(x)} /><button type="button" className="que" disabled={x.mano || !ALIMENTOS[x.id]} onClick={() => ponD(x)}><i style={{ background: x.color }} /><span><b>{x.n}</b>{(x.texto || x.para) && <small>{[x.texto, x.para && difDias(hoy, x.para) <= 1 && por === "pasillo" ? `lo usas ${cuando(x.para, hoy)}` : ""].filter(Boolean).join(", ")}</small>}</span></button>
+        <li key={x.clave}><Tic label={`Comprado: ${x.n}`} onClick={() => compra1(x)} /><button type="button" className="que" disabled={x.mano || !ALIMENTOS[x.id]} onClick={() => ponD(x)}><span><b>{x.n}</b>{(x.texto || x.para) && <small>{[x.texto, x.para && difDias(hoy, x.para) <= 1 && por === "pasillo" ? `lo usas ${cuando(x.para, hoy)}` : ""].filter(Boolean).join(", ")}</small>}</span></button>
           {x.mano && <button type="button" className="enlace" onClick={() => di("Quitado", escribe({ ["compra/" + x.id]: null }))}>Quitar</button>}</li>))}</ul></section>)}
       {l.length > 0 && <p className="flojo chico">La lista sale de tu menú de 7 días menos lo que ya hay en casa. Si algo lo tienes, tócalo y dímelo. Los precios son aproximados y puedes cambiarlos.</p>}
       {d && <Detalle R={R} x={d} cerrar={() => ponD(null)} />}

@@ -1,7 +1,7 @@
 // Datos inventados para probar la app. Solo se cargan en la versión de ejemplo.
-import { iso, lunes, masDias } from "../lib/fecha.js";
+import { dow, iso, lunes, masDias } from "../lib/fecha.js";
 import { estado, escribe, recibe, ponLocal, estadoLocal } from "../lib/store.js";
-import { menuQueFalta, raciones, necesidades } from "../lib/motor.js";
+import { menu, menuQueFalta, raciones, necesidades } from "../lib/motor.js";
 import { WORKOUT_TEMPLATES, EXERCISE_LIBRARY } from "./ejercicios.js";
 
 export function demo(siembra) {
@@ -16,7 +16,9 @@ export function demo(siembra) {
   pon("tanda/d4", { r: "carrilleras", quedan: 2, de: 4, sitio: "nevera", fecha: masDias(hoy, -1) });
   pon("cfg/perfil", { edad: 30, altura: 178, peso: 74, meta: 78, semanas: 20, actividad: 1.45, ajuste: 0 });
   pon("nota/d1", { de: "entrenador", titulo: "Tu entrenador: esta semana, sin prisa", texto: "Deja 2 o 3 repeticiones en la recámara. La semana que viene subimos.", fecha: hoy });
-  pon("cfg/horario", { diasCinta: [1, 3, 5] });
+  pon("cfg/horario", { diasCinta: [1, 3, 5], diasCocina: [dow(hoy), dow(masDias(hoy, 1)), 6] });
+  pon("receta/d1", { n: "Arroz al horno de mi madre", slot: "Comida", min: 70, tipo: [], ing: {}, pasos: [], m: { kcal: 720, p: 34, c: 82, g: 26 } });
+  for (const [d, s, id] of [[0, "Comida", "bolo"], [1, "Comida", "lentejas"], [2, "Comida", "alubias"]]) { const f = masDias(hoy, d); pon("menu/" + f, { ...menu(estado(), f), [s]: id }); }
   pon("cfg/entreno", { metas: [{ n: "12 dominadas seguidas", ejercicio: "Dominadas", reps: 12 }, { n: "Llegar a 78 kg", peso: 78 }, { n: "5 sesiones por semana", semana: 5 }] });
   pon("cinta/d1", { fecha: masDias(hoy, -3), min: 27, entera: true, plan: "6×1" });
   pon("evento/d1", { n: "Dentista", fecha: masDias(hoy, 1), hora: "17:00", rep: null });

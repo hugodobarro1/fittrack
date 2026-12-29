@@ -45,8 +45,9 @@ export const METAS = [
 export const metas = (R) => val(R, "cfg/nutricion", {}).metas || METAS;
 const FUERTES = ["Comida", "Cena"];
 
-export function generaSemana(R, lun, previas = []) {
-  const rs = recetas(R), g = gustos(R), sem = {}, usos = {}, tipos = {}, usosPrev = {}, MT = metas(R), fija = val(R, "cfg/nutricion", {}).semana || {};
+// `libre` se salta los platos fijos del plan: es lo que hace falta para proponer algo distinto.
+export function generaSemana(R, lun, previas = [], libre = false) {
+  const rs = recetas(R), g = gustos(R), sem = {}, usos = {}, tipos = {}, usosPrev = {}, MT = metas(R), fija = libre ? {} : val(R, "cfg/nutricion", {}).semana || {};
   previas.forEach((x) => { usosPrev[x] = (usosPrev[x] || 0) + 1; });
   const semilla = Math.floor(difDias("2024-01-01", lun) / 7);
   const ultimos = [...previas];
@@ -133,7 +134,8 @@ export function raciones(R, f) {
   for (const s of SLOTS) {
     const r = rs[m[s]];
     if (!r) continue;
-    if (r.tanda) { fijo += macros(r.ing).kcal; libre += macros(r.dia || {}).kcal; } else libre += macros(r.ing).kcal;
+    if (r.m) fijo += r.m.kcal; // un plato tuyo con las calorías puestas a mano
+    else if (r.tanda) { fijo += macros(r.ing).kcal; libre += macros(r.dia || {}).kcal; } else libre += macros(r.ing).kcal;
   }
   const k = libre ? Math.max(0.7, Math.min(1.4, (obj.kcal - fijo) / libre)) : 1;
   const out = {};
@@ -144,7 +146,7 @@ export function raciones(R, f) {
     const tanda = r.tanda ? r.ing : {}, dia = esc(r.tanda ? r.dia : r.ing);
     const todo = { ...tanda };
     for (const i in dia) todo[i] = (todo[i] || 0) + dia[i];
-    out[s] = { id: m[s], r, tanda, dia, todo, m: macros(todo) };
+    out[s] = { id: m[s], r, tanda, dia, todo, m: r.m ? { ...macros({}), ...r.m } : macros(todo) };
   }
   return out;
 }
@@ -418,6 +420,8 @@ export function avisos(R, d, google = []) {
     pon(1, "falta", "compra", urge.length === 1 ? `Te falta ${bajo(urge[0].n)}` : `Te faltan ${urge.length} cosas para ${urge.some((x) => x.para === hoy) ? "hoy" : "mañana"}`,
       urge.length === 1 ? `Para ${bajo(usos[0] || "tu rutina")}` : urge.slice(0, 3).map((x) => x.n).join(", ") + (urge.length > 3 ? "…" : ""), { ir: "compra" });
   }
+  for (const c of pc.filter((c) => c.dia === man && rs[c.r].remojo && !val(R, `prep/${hoy}/${c.r}`)))
+    pon(1, "remojo-" + c.r, "remojo", `Esta noche: ${bajo(rs[c.r].remojo)}`, `Mañana cocinas ${bajo(rs[c.r].n)}. Tócalo cuando estén en agua`, { remojo: c.r });
   for (const c of pc.filter((c) => difDias(hoy, c.dia) <= 2)) {
     const falta = Object.entries(rs[c.r].ing).filter(([i, g]) => despensa(R, i) < g * c.raciones * 0.94).length;
     pon(c.dia === hoy ? 1 : 2, "cocina-" + c.r, "olla", `Cocina ${bajo(rs[c.r].n)} ${cuando(c.dia, hoy)}`,

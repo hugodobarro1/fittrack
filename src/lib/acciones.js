@@ -104,7 +104,7 @@ export function serie(ei, si, dato) {
       const fin = v.ejercicios[ei].series.every((x) => x.ok);
       v.descanso = Date.now() + (s.t === "aprox" ? 60 : v.ejercicios[ei].pausa || 90) * 1000;
       v.total = v.descanso - Date.now();
-      if (fin) { const sig = v.ejercicios.findIndex((e) => e.series.some((x) => !x.ok)); if (sig >= 0) v.ej = sig; else v.descanso = null; }
+      if (fin) { const falta = (e) => e.series.some((x) => !x.ok), luego = v.ejercicios.findIndex((e, i) => i > ei && falta(e)), sig = luego >= 0 ? luego : v.ejercicios.findIndex(falta); if (sig >= 0) v.ej = sig; else v.descanso = null; }
     } else if (dato.ok === false) v.descanso = null;
     return v;
   });
