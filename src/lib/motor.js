@@ -403,7 +403,7 @@ export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10
   for (const s of SLOTS) {
     if (!rac[s] || (P && !ya[s])) continue;
     const c = ya[s], id = c ? c.r : rac[s].id;
-    out.push({ k: "comida-" + s, tipo: "comida", slot: s, hora: h[s], n: c?.n || rs[id]?.n || "Comida", rid: id, rac: rac[s], de: prev.plan[f]?.[s]?.de, hecho: !!c });
+    out.push({ k: "comida-" + s, tipo: "comida", slot: s, hora: h[s], n: c?.n || rs[id]?.n || "Comida", rid: id, rac: c && !c.r ? { ...rac[s], m: c.m } : rac[s], de: prev.plan[f]?.[s]?.de, hecho: !!c });
   }
   const hechas = sesiones(R).filter((s) => s.fecha === f);
   if (hechas.length) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: hechas[0].nombre, hecho: true });

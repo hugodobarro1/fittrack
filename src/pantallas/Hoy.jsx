@@ -6,7 +6,7 @@ import Dia from "../ui/Dia.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Figura from "../ui/Figura.jsx";
 import { Demo, di, fluido, Frase, Hoja, Icono, ir, Tic, vt } from "../ui/comun.jsx";
-import { Comida, Evento, Extra, Pesar } from "../ui/hojas.jsx";
+import { Comida, Evento, Extra, Fuera, Pesar } from "../ui/hojas.jsx";
 import { useLocal } from "../lib/store.js";
 import { agenda, ahora, arranque, avisos, extras, llevas, metaDia, planEntreno, subidas } from "../lib/motor.js";
 import { aMin, deIso, DIAS, dow, MESES, minDe } from "../lib/fecha.js";
@@ -72,6 +72,9 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
   const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;
+  // Comer fuera: primero la comida que toca. La del mediodía deja de salir la primera a las cinco.
+  const sale = items.filter((i) => i.tipo === "comida" && !i.hecho && ["Comida", "Cena"].includes(i.slot)).map((i) => i.slot);
+  if (sale.length > 1 && d.getHours() >= 17) sale.reverse();
   return (
     <>
       <header className="cab hoy1"><h1><b>{DIAS[dow(hoy)]}</b> {deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</h1>
@@ -88,7 +91,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
           </button>
           {["evento", "google"].includes(y.tipo) ? null : <button type="button" className="pri" onClick={() => fluido(() => hazlo(y, hoy, { cocina }))}>{{ comida: y.de === "cocinar" ? "Cocinar" : "Me lo he comido", entreno: "Empezar", cocinar: "Ver receta", descongelar: "Ya está en la nevera", tarea: "Hecho", preparar: "Hecho" }[y.tipo]}</button>}
         </div> : <p className="fin"><strong><Frase de="Por hoy, nada más." /></strong><small>{quedan ? `Han quedado ${quedan} cosas sin marcar.` : "Lo has hecho todo."}</small></p>}
-        {!P && <button type="button" className="enlace otra" onClick={() => ponO("extra")}>He comido otra cosa</button>}
+        {!P && <p className="otras">{sale.length > 0 && <button type="button" className="enlace otra" onClick={() => ponO("fuera")}>Hoy como fuera</button>}<button type="button" className="enlace otra" onClick={() => ponO("extra")}>He comido otra cosa</button></p>}
         {ex.map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
       </section>}
       <div className="cuenta1"><a href="#charla">Cuéntame o pregunta</a><a href="#charla-voz" className="redondo cierra" aria-label="Hablar"><Mic size={20} strokeWidth={1.7} /></a></div>
@@ -99,7 +102,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
         {av.length > 3 && <button type="button" className="enlace" onClick={() => fluido(() => ponT(!todos))}>{todos ? "Ver menos" : `Ver ${av.length - 3} más`}</button>}</section>}
       {items.length > 0 && <section><h2>Tu día</h2><Linea items={items} f={hoy} d={d} abre={abre} cocina={cocina} /></section>}
       {!P && <section><Interruptor R={R} hoy={hoy} /></section>}
-      {hoja}{otra?.fase && <Fase id={otra.fase} cerrar={() => ponO(null)} />}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
+      {hoja}{otra?.fase && <Fase id={otra.fase} cerrar={() => ponO(null)} />}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "fuera" && <Fuera f={hoy} slots={sale} cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
     </>
   );
 }

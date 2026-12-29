@@ -10,6 +10,7 @@ export const pausa = con(P.pausa);
 export const reanuda = con(P.reanuda);
 export const comer = con(H.comer);
 export const descomer = con(H.descomer);
+export const fuera = con(H.fuera);
 export const cocinar = con(H.cocinar);
 export const descongela = con(H.descongela);
 export const congela = con(H.congela);

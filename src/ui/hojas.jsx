@@ -8,6 +8,7 @@ import { nuevoId, val } from "../lib/registros.js";
 import { cantidad, pesoActual } from "../lib/nutricion.js";
 import { bajo, despensa, gustos, opciones, prever, quedan, raciones, recetas } from "../lib/motor.js";
 import * as A from "../lib/acciones.js";
+import { FUERA } from "../lib/hacer.js";
 import { aMin, cuando, difDias, iso, largo } from "../lib/fecha.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 
@@ -109,9 +110,11 @@ export const Macros = ({ m }) => <p className="macros"><b>{Math.round(m.kcal)}</
 // ── Un plato concreto de un día ─────────────────────────────────────────────
 export function Comida({ f, slot, cerrar, cocina, mide }) {
   const R = useR(), hoy = iso(new Date()), x = raciones(R, f)[slot], ya = val(R, `comido/${f}/${slot}`), rs = recetas(R), g = gustos(R);
-  const [cambia, ponC] = useState(false);
+  const [cambia, ponC] = useState(false), [sale, ponS] = useState(false);
   const de = prever(R, hoy, Math.max(10, difDias(hoy, f) + 1)).plan[f]?.[slot]?.de;
   if (!x) return <Hoja titulo={slot} cerrar={cerrar}><p>No queda ningún plato de {bajo(slot)} con lo que has descartado. Quita algún descarte en <a href="#ajustes" onClick={cerrar}>Ajustes</a>.</p></Hoja>;
+  if (sale) return <Fuera f={f} slots={[slot]} cerrar={cerrar} />;
+  if (ya && !ya.r) return <Hoja titulo={ya.n || slot} cerrar={cerrar} pie={<button type="button" className="sec" onClick={() => { di("Vuelve lo que tocaba", A.descomer(f, slot)); cerrar(); }}>Al final, no</button>}><Macros m={ya.m} />{ya.fuera && <p className="flojo">A ojo. Lo que tocaba sigue guardado.</p>}</Hoja>;
   const r = x.r, enStock = quedan(R, x.id);
   if (cambia) return (
     <Hoja titulo={`Cambiar ${bajo(slot)}`} cerrar={() => ponC(false)}>
@@ -124,6 +127,7 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
   return (
     <Hoja titulo={r.n} cerrar={cerrar} pie={<>
       {!ya && <button type="button" className="sec" onClick={() => ponC(true)}><RefreshCw size={18} />Cambiar</button>}
+      {!ya && <button type="button" className="sec" onClick={() => ponS(true)}>Como fuera</button>}
       {ya ? <button type="button" className="sec" onClick={() => { A.descomer(f, slot); cerrar(); }}>No me lo he comido</button>
         : de === "cocinar" ? <button type="button" className="pri" onClick={() => { cerrar(); cocina(x.id); }}>Cocinar</button>
         : listo && <button type="button" className="pri" onClick={() => { di(`${slot} hecha`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
@@ -171,6 +175,18 @@ export function Pesar({ cerrar }) {
       <label className="peso"><input id="peso" inputMode="decimal" value={kg} onChange={(e) => pon(e.target.value)} aria-label="Peso en kilos" onFocus={(e) => e.target.select()} />kg</label>
       <label>Cintura en cm, una vez al mes (opcional)<input id="cintura" inputMode="decimal" value={ci} onChange={(e) => ponC(e.target.value)} placeholder="A la altura del ombligo" /></label>
       <p className="flojo">Mejor en ayunas y siempre el mismo día de la semana. Con cuatro pesajes ajusto las calorías a cómo responde tu cuerpo.</p>
+    </Hoja>
+  );
+}
+
+// Un toque y listo: ligero, normal o grande.
+export function Fuera({ f, slots, cerrar }) {
+  const [slot, pon] = useState(slots[0]);
+  return (
+    <Hoja titulo={`${slot} fuera`} cerrar={cerrar}>
+      {slots.length > 1 && <Chips label="Cuál" v={slot} pon={pon} ops={slots.map((s) => [s, s])} />}
+      <ul className="fuera">{Object.entries(FUERA).map(([k, x]) => <li key={k}><button type="button" onClick={() => { di(`${slot} fuera, ${x.n.toLowerCase()}`, A.fuera(f, slot, k)); cerrar(); }}><b>{x.n}</b><small>{x.dicho}</small><em>{x.m.kcal.toLocaleString("es-ES", { useGrouping: "always" })} kcal</em></button></li>)}</ul>
+      <p className="flojo chico">Ocupa el sitio de lo que tocaba. Lo que tengas hecho se queda guardado.</p>
     </Hoja>
   );
 }
