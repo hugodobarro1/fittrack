@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Red from "./ui/Red.jsx";
 import { Dumbbell, Plus, ShoppingBasket, Sun, Utensils } from "lucide-react";
 import { estado, seGuarda, siembra, useR } from "./lib/store.js";
 import { compra, menuQueFalta } from "./lib/motor.js";
@@ -44,7 +45,7 @@ export default function App() {
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main>
-        {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
+        <Red ruta={ruta}>{ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}</Red>
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
       {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {
@@ -52,12 +53,15 @@ export default function App() {
         return [i === 2 && <button type="button" key="mas" className="mas" aria-label="Apuntar algo" onClick={() => ponA("")}><Plus size={24} strokeWidth={1.8} /></button>,
           <a key={id} href={"#" + id} aria-current={on ? "page" : undefined}><span><I size={22} strokeWidth={1.7} aria-hidden="true" />{id === "compra" && faltan > 0 && <i>{faltan}</i>}{id === "entreno" && (val(R, "vivo") || val(R, "corriendo")) && <i className="punto" />}</span>{n}</a>];
       })}</nav>}
+      <Red ruta={ruta}>
       {apunta !== null && <Apuntar texto={typeof apunta === "string" ? apunta : ""} fecha={apunta.fecha} cerrar={() => ponA(null)} />}
       {cocina && <Cocinar rid={cocina.rid} inicial={cocina.n} cerrar={() => ponC(null)} mide={(x) => { ponC(null); ponM(x); }} />}
       {mide !== null && <MiPlato id={mide} cerrar={() => ponM(null)} />}
       {ruta.startsWith("unir-") && <UnirPantalla codigo={ruta.slice(5)} />}
       {ruta.startsWith("acceso-") && <Acceso llave={ruta.slice(7)} />}
       {ruta.startsWith("plan-") && <PlanNuevo codigo={ruta.slice(5)} />}
+      {ruta.startsWith("propuesta-") && <PlanNuevo id={ruta.slice(10)} />}
+      </Red>
       <Mensaje />
     </div>
   );
