@@ -54,8 +54,10 @@ function Busca({ x, sale }) {
 }
 const IC = { Smartphone, TV: Tv, Speaker, Computer: MonitorSpeaker };
 function Entera({ x, M, busca, sale }) {
-  const [d, ponD] = useState(null), lee = () => pide("todo").then(ponD, falla);
+  const [d, ponD] = useState(null), [ti, ponTi] = useState(null), lee = () => pide("todo").then(ponD, falla);
   useEffect(() => { lee(); }, [x.uri]);
+  useEffect(() => { pide("parati").then(ponTi, () => {}); }, []);
+  const permiso = () => pide("entra").then((r) => location.assign(r.ir), falla);
   const suena = d?.listas.find((l) => l.uri === x.ctx), cual = d?.auto || suena || d?.listas[0];
   const auto = (l) => pide("auto", l ? { uri: l.uri, n: l.n } : {}).then((r) => ponD((a) => ({ ...a, auto: r.auto })), falla);
   return <><header><h2>Música</h2><B l="Hacer pequeño" on={sale}><ChevronUp size={24} strokeWidth={1.7} /></B></header>
@@ -63,6 +65,10 @@ function Entera({ x, M, busca, sale }) {
       <Tapa u={x.img} c="gran" /><div className="titm"><div><h2>{x.n}</h2><p className="gm">{x.a}</p></div><Gusta x={x} /></div>
       <Avance M={M} tiempos /><div className="mandos"><Mandos x={x} /></div>
       {x.ir && <a className="irm" href={enSpotify(x.ir)}><Logo />Abrir en Spotify</a>}
+      {ti && (ti.falta || ti.mas.length > 0 || ti.ultimo.length > 0) && <><h3>Para ti</h3>{ti.falta ? <button type="button" className="fm" onClick={permiso}><CirclePlus size={22} strokeWidth={1.7} /><span><b>Ver lo que más escuchas</b><small>Spotify te pide permiso una vez</small></span></button> : <>
+        {ti.mas.length > 0 && <button type="button" className="fm" onClick={() => pone(ti.mas, 0)}><Tapa u={ti.mas[0].mini} /><span><b>Lo que más escuchas</b><small>{ti.mas.length} canciones del último mes</small></span><Play size={20} fill="currentColor" /></button>}
+        {ti.grupos.slice(0, 3).map((g) => <button type="button" className="fm" key={g.uri} onClick={() => ordena("lista", { uri: g.uri })}><Tapa u={g.img} /><span><b>{g.uri === x.ctx ? <mark>{g.n}</mark> : g.n}</b><small>De lo que más escuchas</small></span><Play size={20} fill="currentColor" /></button>)}
+        {ti.ultimo.length > 0 && <h3>Lo último que has puesto</h3>}{ti.ultimo.slice(0, 4).map((y, i) => <Fila key={y.uri} y={y} x={x} alPoner={() => pone(ti.ultimo, i)} />)}</>}</>}
       {d && <><h3>Suena en</h3>{d.aparatos.map((a) => { const I = IC[a.tipo] || Speaker, si = a.id === x.ap?.id; return <button type="button" className="fm" key={a.id} aria-pressed={si} onClick={() => !si && manda("aparato", { id: a.id, play: x.play }, { ap: { ...a, si: true } }).then(lee, falla)}><I size={22} strokeWidth={1.7} /><span><b>{si ? <mark>{a.n}</mark> : a.n}</b></span></button>; })}
         <p className="gm chicom">Para que salga otro aparato, abre Spotify en él.</p>
         {d.listas.length > 0 && <><h3>Tus listas</h3>{d.listas.map((l) => <button type="button" className="fm" key={l.uri} onClick={() => ordena("lista", { uri: l.uri }).then(lee)}><Tapa u={l.img} /><span><b>{l === suena ? <mark>{l.n}</mark> : l.n}</b>{l.son !== null && <small>{l.son} canciones</small>}</span><Play size={20} fill="currentColor" /></button>)}

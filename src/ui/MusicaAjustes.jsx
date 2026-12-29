@@ -21,7 +21,7 @@ export default function MusicaAjustes() {
   if (!d) return <p className="flojo">Mirando si está conectado…</p>;
   const entra = async (cliente) => { ponE(true); try { location.assign((await pide("entra", cliente ? { cliente } : {})).ir); } catch (e) { falla(e); } ponE(false); }, dias = d.hasta ? Math.max(0, Math.ceil((d.hasta - Date.now()) / 86400e3)) : 0;
   return <>
-    {d.si ? <><p className="bien"><CircleCheck size={18} /> Conectado. Está en la pestaña de arriba</p><p className={dias < 15 ? "ojo" : "flojo"}>Spotify te pedirá entrar otra vez en {dias} días.</p></>
+    {d.si ? <><p className="bien"><CircleCheck size={18} /> Conectado. Está en la pestaña de arriba</p><p className={dias < 15 ? "ojo" : "flojo"}>Spotify te pedirá entrar otra vez en {dias} días.</p>{!d.ti && <p className="ojo">Falta un permiso nuevo para ver lo que más escuchas y lo último que has puesto. Pulsa Entrar otra vez y acepta.</p>}</>
       : d.cliente ? <p className="ojo">Falta entrar con tu cuenta de Spotify. Lo pide cada seis meses.</p>
         : <><p>Para poner música, buscar canciones y cambiar de lista sin salir de aquí. Hace falta Spotify Premium.</p>
           <ol className="pasos"><li>Entra en <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">la página de Spotify para apps</a> con tu cuenta de siempre y pulsa Create app.</li>
@@ -30,6 +30,6 @@ export default function MusicaAjustes() {
             <li>Si pregunta qué API vas a usar, marca Web API. Acepta las condiciones y pulsa Save.</li>
             <li>Copia el Client ID que sale y pégalo aquí. El Client secret no hace falta.</li></ol>
           <form className="apunta" onSubmit={(e) => { e.preventDefault(); entra(id.trim().toLowerCase()); }}><input id="spotify-id" value={id} onChange={(e) => ponId(e.target.value)} placeholder="Client ID" aria-label="Client ID de Spotify" autoComplete="off" autoCapitalize="off" spellCheck="false" /><button type="submit" className="pri" disabled={esp || !/^[a-f0-9]{32}$/i.test(id.trim())}>Conectar</button></form></>}
-    {d.cliente && <div className="dos"><button type="button" className={d.si ? "sec" : "pri"} disabled={esp} onClick={() => entra()}>{d.si ? "Entrar otra vez" : "Entrar en Spotify"}</button><button type="button" className="sec" onClick={() => ponQ(true)}>Quitar</button></div>}
+    {d.cliente && <div className="dos"><button type="button" className={d.si && d.ti ? "sec" : "pri"} disabled={esp} onClick={() => entra()}>{d.si ? "Entrar otra vez" : "Entrar en Spotify"}</button><button type="button" className="sec" onClick={() => ponQ(true)}>Quitar</button></div>}
     {quita && <Hoja titulo="¿Quitar Spotify?" cerrar={() => ponQ(false)} pie={<><button type="button" className="sec" onClick={() => ponQ(false)}>Cancelar</button><button type="button" className="pri" onClick={() => pide("quita").then(() => { escribe({ "cfg/spotify": null }); ponD({}); ponQ(false); di("Quitado"); }, falla)}>Quitar</button></>}><p>La pestaña de música desaparece de tus pantallas. Tu cuenta de Spotify no cambia.</p></Hoja>}</>;
 }

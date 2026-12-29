@@ -13,6 +13,7 @@ const suena = () => { const v = S.van + (S.play ? Date.now() - S.t : 0); if (v >
 export async function demo(b) {
   const x = suena();
   if (b.que === "todo") return { listas: L, aparatos: AP.map((a) => ({ ...a, si: a.id === S.ap })), cola: S.cola.slice(0, 8).map((i) => T[i]), auto: S.auto };
+  if (b.que === "parati") return { mas: [4, 1, 0, 6, 2].map((i) => T[i]), grupos: [["Los Martillos", 2], ["Nave Norte", 1], ["Barrio Sur", 4]].map(([n, i]) => ({ uri: "demo:g" + i, n, img: T[i].img })), ultimo: [6, 3, 5, 7].map((i) => T[i]) };
   if (b.que === "busca") return { canciones: T.filter((y) => sin(y.n + " " + y.a).includes(sin(b.q))) };
   if (b.que === "auto") return { auto: (S.auto = b.uri ? { uri: b.uri, n: b.n } : null) };
   if (b.que === "sigue") Object.assign(S, { play: true, t: Date.now() });
@@ -24,6 +25,7 @@ export async function demo(b) {
   if (b.que === "aparato") S.ap = b.id;
   if (b.que === "gusta") S.gusta[b.si ? "add" : "delete"](num(b.uri));
   const l = b.que === "lista" ? L.find((y) => y.uri === b.uri) : b.que === "entreno" && S.auto && S.auto.uri !== S.ctx ? L.find((y) => y.uri === S.auto.uri) : null;
+  if (String(b.uri).startsWith("demo:g") && b.que === "lista") pon(+b.uri.slice(6));
   if (l) { S.ctx = l.uri; S.cola = l.l.slice(1); pon(l.l[0]); }
   return suena();
 }
