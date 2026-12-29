@@ -36,7 +36,10 @@ describe("permiso para la cuenta de Claude", () => {
     const { codigo, secreto } = await pide(), mira = (s = secreto) => P.mira(r, { codigo, secreto: s }, O).then((x) => x.json());
     expect(await mira()).toEqual({});
     expect((await P.acepta(r, { casa: "f".repeat(32), codigo })).status).toBe(404);
+    expect(await pide()).toMatchObject({ codigo, secreto }); // recargar la página no cambia el código
     expect((await P.acepta(r, { casa, codigo })).status).toBe(200);
+    expect(await (await P.conexion(r, { casa })).json()).toMatchObject({ lista: false });
+    expect((await pide()).codigo).toBe(codigo); // ni después de aceptarlo
     expect((await P.acepta(r, { casa, codigo })).status).toBe(404);
     expect(await mira("0".repeat(64))).toEqual({ error: "codigo-caducado" });
     const ir = new URL((await mira()).ir), code = ir.searchParams.get("code");
@@ -47,7 +50,7 @@ describe("permiso para la cuenta de Claude", () => {
   it("las fichas se renuevan y desconectar las mata todas", async () => {
     const { codigo, secreto } = await pide(); await P.acepta(r, { casa, codigo });
     const code = new URL((await (await P.mira(r, { codigo, secreto }, O)).json()).ir).searchParams.get("code"), a = await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: ver });
-    expect(await P.deQuien(r, con(a.access_token))).toBe(id);
+    expect(await P.deQuien(r, con(a.access_token))).toBe(id); expect(await (await P.conexion(r, { casa })).json()).toMatchObject({ lista: true });
     for (const t of [null, a.refresh_token, "0".repeat(64)]) expect(await P.deQuien(r, con(t))).toBe(null);
     const b = await cambia({ grant_type: "refresh_token", refresh_token: a.refresh_token });
     expect(await P.deQuien(r, con(b.access_token))).toBe(id);
