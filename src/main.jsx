@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/host-grotesk";
 import "./estilos.css";
 import "./trazo.css";
+import "@fontsource/barlow-condensed/latin-900-italic.css";
+import "./pelea.css";
 import App from "./App.jsx";
 import Red from "./ui/Red.jsx";
 import { DEMO, siembra } from "./lib/store.js";

@@ -11,6 +11,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/host-grotesk": "^6.0.0",
+    "@fontsource/barlow-condensed": "^6.0.1",
     "@modelcontextprotocol/server": "^2.6.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/schedules": "^0.1.0",

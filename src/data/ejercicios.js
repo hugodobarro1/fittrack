@@ -47,7 +47,7 @@ export const WARMUP_STEPS = [
   { name: "Cardio suave", duration: "2 minutos",
     desc: "Trota en el sitio o haz saltos suaves. El objetivo es subir la temperatura muscular y la frecuencia cardíaca de forma gradual.",
     ytQuery: "cardio suave calentamiento en casa",
-    cues: ["Ritmo cómodo — deberías poder hablar", "Mueve también los brazos al trotar", "Respira por la nariz si puedes"] },
+    cues: ["Ritmo cómodo, tienes que poder hablar", "Mueve también los brazos al trotar", "Respira por la nariz si puedes"] },
   { name: "Rotaciones de hombro", duration: "10 reps × 2 sentidos",
     desc: "De pie, brazos extendidos. Dibuja círculos amplios primero hacia delante y luego hacia atrás.",
     ytQuery: "rotaciones de hombro calentamiento",

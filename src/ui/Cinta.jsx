@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import Cuenta from "./Cuenta.jsx";
 import { val } from "../lib/registros.js";
 import { cinta, tramoDe } from "../lib/motor.js";
 import { di, useAhora } from "./comun.jsx";
@@ -15,11 +16,12 @@ export default function CintaViva({ R }) {
   const v = val(R, "corriendo"), x = tramoDe(v, Date.now()), T = v.tramos[x.i], sig = v.tramos[x.i + 1], antes = useRef(x.i);
   useEffect(() => { if (x.i !== antes.current) { antes.current = x.i; if (!v.parado) { pita(x.fin ? 3 : 2); navigator.vibrate?.([250, 120, 250]); } } }, [x.i, x.fin]);
   useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
+  const [cuenta, ponC] = useState(() => Date.now() - v.ini < 3000);
   const guarda = () => { const antes = A.acabaCinta(); di(v.extra ? "Guardado. Te quedan " + v.extra : "Cinta guardada", antes); };
-  return <section className={"cinta " + (x.fin ? "fin" : T.t)}>
+  return <section className={"cinta " + (x.fin ? "fin" : T.t)}>{cuenta && <Cuenta titulo="Cinta" grito="¡En marcha!" fin={() => ponC(false)} />}
     <p>{x.fin ? "Has terminado" : v.parado ? "En pausa" : T.t === "corre" ? `Trote ${T.vuelta} de ${v.rondas}` : T.t === "anda" ? "Recupera" : T.t === "calienta" ? "Calienta" : "Baja el ritmo"}</p>
     {!x.fin && <div className="gesto"><Figura n="Trote" size="100%" /></div>}
-    <h1>{x.fin ? "Bien hecho" : T.t === "corre" ? "Trota" : "Anda"}</h1>
+    <h1>{x.fin ? "Victoria" : T.t === "corre" ? "Trota" : "Anda"}</h1>
     <b role="timer">{x.fin ? `${Math.round(x.total / 60)} min` : reloj(x.quedan)}</b>
     <p>{x.fin ? v.extra ? "Ahora, " + v.extra : "" : `Pon la cinta a ${String(T.kmh).replace(".", ",")} km/h.${T.t === "corre" ? " Tienes que poder hablar." : ""}`}</p>
     <div className="tramos" aria-hidden="true">{v.tramos.map((t, i) => <i key={i} className={t.t} style={{ flex: t.s }}><i style={{ width: `${x.fin || i < x.i ? 100 : i > x.i ? 0 : (1 - x.quedan / t.s) * 100}%` }} /></i>)}</div>

@@ -3,6 +3,7 @@ import { enPausa } from "../lib/pausa.js";
 import { ChevronLeft, ChevronRight, List, Minus, Plus, X } from "lucide-react";
 import { Chips, di, fluido, Hoja, ir, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
+import Cuenta from "../ui/Cuenta.jsx";
 import CintaViva, { pita } from "../ui/Cinta.jsx";
 import Figura from "../ui/Figura.jsx";
 import { MATIZ } from "../lib/figuras.js";
@@ -60,9 +61,17 @@ function Lista({ R, v, ej, cerrar }) {
   return <Hoja titulo={v.nombre} cerrar={cerrar} pie={<button type="button" className="sec" onClick={() => ponM(true)}>Añadir ejercicio</button>}><ul className="ejs">{v.ejercicios.map((x, i) => <li key={i} className={hechas(x) === x.series.length ? "hecho" : ""}><button type="button" aria-current={i === ej || undefined} onClick={() => { cerrar(); salta(i); }}><Figura n={x.n} size={64} /><span><b>{i === ej ? <mark>{x.n}</mark> : x.n}</b><small>{hechas(x)} de {x.series.length} series{hechas(x) ? `: ${x.series.filter((s) => s.ok).map((s) => kgs(s, ejercicio(R, x.n).bw)).join(", ")}` : ""}</small></span></button></li>)}</ul></Hoja>;
 }
 
-function Calienta({ v }) {
-  return <><div className="cuerpo"><h1>Calienta 5 minutos</h1><ol className="pasos">{WARMUP_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small></li>)}</ol></div>
-    <footer className="abajo"><button type="button" className="pri" onClick={() => fluido(() => A.vivo((y) => ({ ...y, cal: true })), "paso")}>Ya he calentado</button><p>Empiezas con {v.ejercicios[0].n.toLowerCase()}</p></footer></>;
+// El calentamiento, por asaltos: uno en pantalla, con su reloj, y pasa solo al siguiente.
+const ASALTO = WARMUP_STEPS.map((_, i) => (i ? 45 : 120));
+function Calienta({ v, espera, listo }) {
+  useAhora(250);
+  const c = v.asalto, i = c?.i ?? 0, p = WARMUP_STEPS[i], sig = WARMUP_STEPS[i + 1], ms = c ? c.fin - Date.now() : ASALTO[0] * 1000, q = Math.min(ASALTO[i], Math.max(0, Math.ceil(ms / 1000)));
+  const pasa = () => (sig ? fluido(() => A.vivo((y) => ({ ...y, asalto: { i: i + 1, fin: Date.now() + ASALTO[i + 1] * 1000 } })), "paso") : listo());
+  useEffect(() => { if (!c && !espera) A.vivo((y) => ({ ...y, asalto: { i: 0, fin: Date.now() + ASALTO[0] * 1000 } })); }, [c, espera]);
+  useEffect(() => { if (!c || espera) return; if (q === 0) { pita(2); navigator.vibrate?.([200, 100, 200]); pasa(); } else if (q <= 3) pita(1); }, [q, i]);
+  return <><div className="cuerpo asalto"><p className="ronda">Calentamiento {i + 1} de {WARMUP_STEPS.length}</p><h1 key={i}>{p.name}</h1><b className={"crono" + (q <= 3 ? " ya" : "")} role="timer"><span key={q <= 3 ? q : "n"}>{reloj(q)}</span></b>
+    <p className="cuanto">{p.duration}</p><p className="flojo">{p.cues[0]}</p></div>
+    <footer className="abajo"><button type="button" className="pri" onClick={pasa}>{sig ? "Siguiente" : "A pelear"}</button><button type="button" className="enlace" onClick={listo}>Ya he calentado</button><p>{sig ? `Luego, ${sig.name.toLowerCase()}` : `Empiezas con ${v.ejercicios[0].n.toLowerCase()}`}</p></footer></>;
 }
 
 function Serie({ R, v, ej, si }) {
@@ -86,8 +95,9 @@ function Pausa({ R, v, ej }) {
   useAhora(250);
   const ms = v.descanso - Date.now(), q = Math.max(0, Math.ceil(ms / 1000)), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), g = A.sugiere(R, e.n, si), prev = e.series[si - 1], h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], sigue = () => fluido(() => A.vivo((x) => ({ ...x, descanso: null })), "paso");
   const kg = prev?.t === e.series[si].t && prev?.kg ? prev.kg : g.kg;
+  useEffect(() => { if (q > 0 && q <= 3) pita(1); }, [q]);
   return <><div className="cuerpo pausa">
-    <div className="aro" role="timer"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" className="v" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, ms / (v.total || 90000))) }} /></svg><b>{reloj(q)}</b><span>Descansa</span></div>
+    <div className={"aro" + (q <= 3 ? " ya" : "")} role="timer"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" className="v" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, ms / (v.total || 90000))) }} /></svg><b key={q <= 3 ? q : "n"}>{q <= 3 ? q : reloj(q)}</b><span>{q <= 3 ? "Prepárate" : "Descansa"}</span></div>
     {h && h.t !== "aprox" && <fieldset className="rir"><legend>¿Cuántas más te salían?</legend>{[0, 1, 2, 3].map((n) => <button type="button" key={n} aria-pressed={h.rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 3 ? "3+" : n}</button>)}</fieldset>}
     <div className="viene"><Figura n={e.n} size={76} /><span><small>Luego</small><b>{e.n}</b><small>Serie {si + 1} de {e.series.length}{kg ? `, ${n1(kg)} kg` : ""}</small></span></div></div>
     <footer className="abajo"><div className="par"><button type="button" className="sec" onClick={() => A.vivo((x) => ({ ...x, descanso: (x.descanso || Date.now()) + 30000, total: (x.total || 90000) + 30000 }))}>+30 s</button><button type="button" className="pri" onClick={sigue}>Seguir ya</button></div>
@@ -96,7 +106,7 @@ function Pausa({ R, v, ej }) {
 
 function Fin({ R, v }) {
   const t = v.ejercicios.reduce((a, e) => a + hechas(e), 0), kg = v.ejercicios.reduce((a, e) => a + e.series.reduce((b, s) => b + (s.ok ? (s.kg || 0) * s.reps : 0), 0), 0), [est, ponE] = useState(false);
-  return <><div className="cuerpo"><h1>Terminado</h1><dl className="resumen"><div><dt>min</dt><dd>{Math.max(1, Math.round((Date.now() - v.ini) / 6e4))}</dd></div><div><dt>series</dt><dd>{t}</dd></div>{kg > 0 && <div><dt>kg movidos</dt><dd>{Math.round(kg).toLocaleString("es-ES")}</dd></div>}</dl>
+  return <><div className="cuerpo"><h1 className="gana">Victoria</h1><dl className="resumen"><div><dt>min</dt><dd>{Math.max(1, Math.round((Date.now() - v.ini) / 6e4))}</dd></div><div><dt>series</dt><dd>{t}</dd></div>{kg > 0 && <div><dt>kg movidos</dt><dd>{Math.round(kg).toLocaleString("es-ES")}</dd></div>}</dl>
     <ul className="ejs">{v.ejercicios.filter(hechas).map((e) => <li key={e.n}><Figura n={e.n} size={56} /><span><b>{e.n}</b><small>{e.series.filter((s) => s.ok).map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></span></li>)}</ul></div>
     <footer className="abajo"><button type="button" className="pri" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}>Guardar entreno</button><button type="button" className="enlace" onClick={() => ponE(true)}>Estirar 5 minutos</button></footer>
     {est && <Hoja titulo="Estira 5 minutos" cerrar={() => ponE(false)}><ol className="pasos">{COOLDOWN_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small><p>{p.desc}</p></li>)}</ol></Hoja>}</>;
@@ -104,7 +114,7 @@ function Fin({ R, v }) {
 
 function Vivo({ R, v }) {
   useAhora(500);
-  const [hoja, ponH] = useState(null), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
+  const [hoja, ponH] = useState(null), [cuenta, ponC] = useState(() => (!v.cal && !v.asalto && Date.now() - v.ini < 3000 ? "¡Calienta!" : null)), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
   const descansa = v.descanso > Date.now() && si >= 0, antes = useRef(descansa), x0 = useRef(null);
   useEffect(() => { if (antes.current && !descansa && v.descanso && Date.now() - v.descanso < 2000) { pita(2); navigator.vibrate?.([200, 100, 200]); } antes.current = descansa; }, [descansa]);
   useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
@@ -113,8 +123,9 @@ function Vivo({ R, v }) {
     <header><button type="button" className="redondo" aria-label="Salir del entreno" onClick={() => ponH("salir")}><X size={20} strokeWidth={1.7} /></button>
       <div className="avance" role="img" aria-label={`Ejercicio ${ej + 1} de ${v.ejercicios.length}`}>{v.ejercicios.map((x, i) => <i key={i} className={i === ej ? "va" : ""} style={{ flex: x.series.length }}><i style={{ width: `${(hechas(x) / x.series.length) * 100}%` }} /></i>)}</div>
       <button type="button" className="redondo" aria-label="Ver todos los ejercicios" onClick={() => ponH("lista")}><List size={20} strokeWidth={1.7} /></button></header>
-    {todas ? <Fin R={R} v={v} /> : !v.cal && !alguna ? <Calienta v={v} /> : descansa ? <Pausa R={R} v={v} ej={ej} /> : si >= 0 ? <Serie key={ej + "-" + si} R={R} v={v} ej={ej} si={si} />
+    {todas ? <Fin R={R} v={v} /> : !v.cal && !alguna ? <Calienta v={v} espera={!!cuenta || !!hoja} listo={() => { ponC("¡Dale!"); A.vivo((y) => ({ ...y, cal: true })); }} /> : descansa ? <Pausa R={R} v={v} ej={ej} /> : si >= 0 ? <Serie key={ej + "-" + si} R={R} v={v} ej={ej} si={si} />
       : <><div className="cuerpo"><div className="gesto"><Figura n={e.n} size="100%" /></div><h1>{e.n}<small>Hecho: {e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></h1><button type="button" className="sec" onClick={() => A.vivo((y) => { const l = y.ejercicios[ej].series; l.push({ t: l.at(-1).t, kg: null, reps: null, ok: false }); return y; })}>Hacer otra serie</button></div><footer className="abajo"><button type="button" className="pri" onClick={() => salta(v.ejercicios.findIndex((x) => hechas(x) < x.series.length))}>Ir a lo que falta</button><Vecinos v={v} ej={ej} /></footer></>}
+    {cuenta && <Cuenta titulo={cuenta === "¡Dale!" ? v.ejercicios[ej].n : v.nombre} grito={cuenta} fin={() => ponC(null)} />}
     {hoja === "lista" && <Lista R={R} v={v} ej={ej} cerrar={() => ponH(null)} />}
     {hoja === "salir" && <Hoja titulo="¿Qué hacemos?" cerrar={() => ponH(null)}><div className="menu"><button type="button" onClick={() => { ponH(null); ir("hoy"); }}><b>Seguir luego</b><small>El entreno se queda abierto donde está</small></button>{alguna && <button type="button" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}><b>Terminar aquí</b><small>Se guardan las series que has hecho</small></button>}<button type="button" className="peligro" onClick={() => di("Entreno descartado", escribe({ vivo: null }))}><b>Descartar</b><small>No se guarda nada</small></button></div></Hoja>}
   </section>;
@@ -129,7 +140,7 @@ function Plan({ R, hoy }) {
   return <>
     <section className="toca"><p>{toca ? <mark>{hecho && toca !== "hoy" ? `Hoy ya está. Te toca ${toca}` : `Te toca ${toca}`}</mark> : enPausa(R, hoy) ? "En pausa. Si te apetece, puedes hacerlo igual" : "Fuera del plan de hoy"}</p><h2>{n}</h2><p>{n === "Cinta" ? `${C.sub}. Unos ${C.min} min en total.` : `Unos ${PL.F.min} min. ${PL.F.lema}`}</p></section>
     {n === "Cinta" ? <div className="gesto suelto"><Figura n="Trote" size={190} /></div> : <ul className="ejs grande">{PL.sesiones[n].map((x) => x.n || x).map((e) => { const P = pauta(R, n, e), s = A.sugiere(R, e, P.series[0] === "aprox" ? 1 : 0, n); return <li key={e}><button type="button" onClick={() => ponT(e)}><Figura n={e} size={84} /><span><b>{e}</b><small>{P.series.length} series de {P.reps[0] === P.reps[1] ? P.reps[0] : `${P.reps[0]} a ${P.reps[1]}`}{s.kg ? `, con ${n1(s.kg)} kg ${comoSePesa(e)}`.trimEnd() : ""}</small></span></button></li>; })}</ul>}
-    <div className="fijo"><button type="button" className="pri" onClick={() => { pita(1); fluido(() => (n === "Cinta" ? A.empiezaCinta() : A.empieza(n)), "paso"); }}>Empezar</button></div>
+    <div className="fijo"><button type="button" className="pri" onClick={() => { fluido(() => (n === "Cinta" ? A.empiezaCinta() : A.empieza(n)), "paso"); }}>Empezar</button></div>
     <button type="button" className="enlace otras" onClick={() => ponO(true)}>Hoy prefiero otra cosa</button>
     {otra && <Hoja titulo="Cambiar lo de hoy" cerrar={() => ponO(false)}><div className="menu">{ops.filter((x) => x !== n).map((x) => <button type="button" key={x} onClick={() => { ponO(false); fluido(() => ponE(x)); }}><b>{x}</b><small>{x === "Cinta" ? `Unos ${C.min} min` : x === sig || cintaHoy ? "Es lo que tocaba" : "Es la siguiente. Después sigues en orden"}</small></button>)}{prox === hoy && n === sig && <button type="button" onClick={() => { ponO(false); const { d, antes } = A.mueveEntreno(hoy); di(`Lo dejamos para ${cuando(d, hoy)}`, antes); }}><b>Hoy no puedo</b><small>Pasa al primer día libre</small></button>}</div></Hoja>}
     {tec && <Tecnica R={R} n={tec} cerrar={() => ponT(null)} />}
