@@ -123,6 +123,9 @@ export function acabaCinta() {
   const v = val(estado(), "corriendo"), x = tramoDe(v, Date.now());
   return escribe({ corriendo: null, ["cinta/" + nuevoId()]: { fecha: iso(new Date(v.ini)), min: Math.round(x.van / 60), entera: x.fin, plan: `${v.rondas}×${v.tramos.find((t) => t.t === "corre").s / 60}` } });
 }
+const plan = (x) => escribe({ "cfg/entreno": { ...val(estado(), "cfg/entreno", {}), ...x } });
+export const subeFase = (id) => { const R = estado(); return plan({ oks: { ...val(R, "cfg/entreno", {}).oks, [id]: planEntreno(R).total } }); };
+export const fasePronto = () => plan({ luego: planEntreno(estado()).total + 3 }); // vuelve a preguntar en 3 sesiones
 // Hoy no puedo: pasa al primer día libre, sin tocar los días fijos.
 export function mueveEntreno(f) {
   const R = estado();

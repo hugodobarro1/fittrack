@@ -4,7 +4,7 @@ import Cielo from "../ui/Cielo.jsx";
 import { Barra, Demo, di, Hoja, Icono, ir, Plato, Tic } from "../ui/comun.jsx";
 import { Comida, Evento, Extra, Pesar } from "../ui/hojas.jsx";
 import { useLocal } from "../lib/store.js";
-import { agenda, ahora, avisos, extras, llevas } from "../lib/motor.js";
+import { agenda, ahora, avisos, extras, llevas, planEntreno, subidas } from "../lib/motor.js";
 import { objetivos } from "../lib/nutricion.js";
 import { aMin, deIso, DIAS, dow, MESES, minDe } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
@@ -58,11 +58,18 @@ function Nota({ id, cerrar }) {
   return <Hoja titulo={n.titulo} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { escribe({ ["nota/" + id]: { ...n, vista: true } }); cerrar(); }}>Entendido</button>}><p>{n.texto}</p></Hoja>;
 }
 
+function Fase({ id, cerrar }) {
+  const R = estado(), F = planEntreno(R).fases[id], s = subidas(R);
+  const listo = (t, antes) => { cerrar(); di(t, antes); };
+  return <Hoja titulo={`¿Pasamos a "${F.n}"?`} cerrar={cerrar} pie={<><button type="button" className="sec" onClick={() => listo("Sigues igual. Te pregunto en 3 sesiones", A.fasePronto())}>Aún no</button><button type="button" className="pri" onClick={() => listo(`Empiezas "${F.n}"`, A.subeFase(id))}>Sí, subimos</button></>}>
+    <p>{F.confirma}</p>{s.de > 0 && <p className="grande">Has mejorado en {s.suben} de {s.de} ejercicios.</p>}<p className="flojo">{s.suben * 2 >= s.de ? "Tus marcas acompañan. Si te molesta un codo, un hombro o la espalda, espera." : "Tus marcas aún no suben lo suficiente. Mejor quédate un poco más donde estás."}</p></Hoja>;
+}
+
 export default function Hoy({ R, d, hoy, cocina, mide }) {
   const g = useLocal().google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false);
   const o = objetivos(R), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
-  const haz = (a) => a.nota ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
+  const haz = (a) => a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3);
   return (
     <>
@@ -87,7 +94,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
         {extras(R, hoy).map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
         <button type="button" className="enlace" onClick={() => ponO("extra")}>He comido otra cosa</button></section>
       <section><h2>Tu día</h2><Linea items={items} f={hoy} d={d} abre={abre} cocina={cocina} /></section>
-      {hoja}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
+      {hoja}{otra?.fase && <Fase id={otra.fase} cerrar={() => ponO(null)} />}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
     </>
   );
 }

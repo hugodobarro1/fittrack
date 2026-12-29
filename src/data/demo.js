@@ -17,6 +17,7 @@ export function demo(siembra) {
   pon("cfg/perfil", { edad: 30, altura: 178, peso: 74, meta: 78, semanas: 20, actividad: 1.45, ajuste: 0 });
   pon("nota/d1", { de: "entrenador", titulo: "Tu entrenador: esta semana, sin prisa", texto: "Deja 2 o 3 repeticiones en la recámara. La semana que viene subimos.", fecha: hoy });
   pon("cfg/horario", { diasCinta: [1, 3, 5] });
+  pon("cfg/entreno", { metas: [{ n: "12 dominadas seguidas", ejercicio: "Dominadas", reps: 12 }, { n: "Llegar a 78 kg", peso: 78 }, { n: "5 sesiones por semana", semana: 5 }] });
   pon("cinta/d1", { fecha: masDias(hoy, -3), min: 27, entera: true, plan: "6×1" });
   pon("evento/d1", { n: "Dentista", fecha: masDias(hoy, 1), hora: "17:00", rep: null });
   pon("evento/d2", { n: "Fisio", fecha: masDias(hoy, 3), hora: "19:00", rep: "semana" });
@@ -24,7 +25,6 @@ export function demo(siembra) {
   pon("tarea/d2", { n: "Sacar la basura", fecha: lunes(hoy), rep: "dia", hora: "22:30" });
   pon("compra/d1", { n: "Papel higiénico" }); pon("compra/d2", { n: "Café" });
   pon("cfg/suplementos", { creatina: { on: true, stock: 6 } });
-  pon("cfg/entreno", { fase: "vuelta" });
   const base = { Dominadas: [0, 8], "Press banca": [30, 9], "Remo con barra": [30, 9], "Sentadilla copa": [16, 12], "Press inclinado mancuernas": [16, 9], "Pullover mancuerna": [12, 12], "Dominadas fáciles": [0, 3], "Remo mancuerna": [20, 10], "Press mancuernas": [18, 9], "Sentadilla mancuernas": [18, 10], "Peso muerto rumano": [24, 10], "Elevaciones laterales": [7, 11], "Press francés": [12, 10], "Aperturas mancuerna": [10, 11], "Sentadilla búlgara": [12, 9], Zancadas: [12, 10], "Press militar": [14, 9], "Curl mancuernas": [10, 10], "Hip Thrust": [30, 11], Plancha: [0, 45] };
   const N = Object.keys(WORKOUT_TEMPLATES);
   [18, 15, 13, 11, 8, 6, 4, 1].forEach((d, i) => pon("sesion/d" + String(i).padStart(2, "0"), { nombre: N[i % 2], fecha: masDias(hoy, -d), min: 31 + ((i * 7) % 9), marcas: i % 4 === 3 ? ["Remo con barra"] : [], ejercicios: WORKOUT_TEMPLATES[N[i % 2]].map(({ n }) => { const [k, r] = base[n]; return { n, m: EXERCISE_LIBRARY.find((e) => e.name === n).muscle, series: [0, 1].map((s) => ({ t: "normal", kg: k ? k + Math.floor(i / 3) * 1 : 0, reps: n === "Dominadas fáciles" ? 3 : r + (k ? 0 : Math.floor(i / 3)) - s })) }; }) }));

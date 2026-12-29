@@ -60,8 +60,9 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
       if (x?.reps) mal(reps(x.reps), `${s}, ${n}: repeticiones no válidas.`);
     }
   }
-  for (const f of Object.values(T.fases || {})) mal(obj(f) && txt(f.n) && serie(f.series) && reps(f.reps) && entre(f.pausa, 10, 600) && entre(f.min, 5, 180) && txt(f.lema) && (!f.ultimo?.series || serie(f.ultimo.series)), "Hay una fase incompleta.");
+  for (const f of Object.values(T.fases || {})) mal(obj(f) && txt(f.n) && serie(f.series) && reps(f.reps) && entre(f.pausa, 10, 600) && entre(f.min, 5, 180) && txt(f.lema) && (!f.puestos || (Array.isArray(f.puestos) && f.puestos.length > 0 && f.puestos.every((x) => Number.isInteger(x) && entre(x, 1, 10)))) && (!f.ultimo?.series || serie(f.ultimo.series)), "Hay una fase incompleta.");
   for (const [f, y] of Object.entries(T.dias || {})) mal(/^\d{4}-\d\d-\d\d$/.test(f) && typeof y === "boolean", `Día de entreno "${f}" no válido.`);
+  if (T.metas) mal(Array.isArray(T.metas) && T.metas.every((m) => txt(m?.n) && [m.peso, m.cinta, m.semana, m.ejercicio && (m.reps || m.kg)].filter((x) => entre(x, 1, 500)).length === 1), "Las metas de entreno no valen.");
   if (T.cinta) mal(obj(T.cinta) && (!T.cinta.pasos || (Array.isArray(T.cinta.pasos) && T.cinta.pasos.length > 0 && T.cinta.pasos.every((x) => entre(x.rondas, 1, 30) && entre(x.corre, 0.25, 180) && entre(x.anda, 0, 30)))) && ["trotar", "andar"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 1, 20)) && ["calienta", "suave"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 0, 30)), "El plan de cinta no vale.");
   if (T.fases) mal(Object.keys(T.fases).length > 0, "No hay ninguna fase.");
   return e;
@@ -83,6 +84,7 @@ export function resumen(p) {
   for (const f of Object.values(T?.fases || {})) o.push(`Fase ${f.n}${f.dura ? `, ${f.dura} sesiones` : ""}: ${f.lema}`);
   for (const [f, y] of Object.entries(T?.dias || {})) o.push(`${y ? "Entrenas" : "No entrenas"} el ${largo(f).toLowerCase()}`);
   if (T?.cinta?.pasos) o.push("Cinta: " + T.cinta.pasos.map((x) => `${x.rondas} × ${x.corre} min de trote${x.anda ? ` y ${x.anda} andando` : ""}`).join(", luego "));
+  if (T?.metas) o.push("Metas: " + T.metas.map((m) => m.n).join(", "));
   if (T?.fase) o.push("Te cambia de fase");
   for (const [id, s] of Object.entries(p.suplementos || {})) o.push(`${s.on ? "Tomar" : "Dejar"} ${id}`);
   return o;
@@ -97,7 +99,7 @@ export function aRegistros(p, R, hoy) {
   if (p.suplementos) for (const [id, s] of Object.entries(p.suplementos)) mezcla("cfg/suplementos", { ...c["cfg/suplementos"], [id]: { stock: null, ...val(R, "cfg/suplementos", {})[id], ...s } });
   if (p.entreno) {
     const { dias, ...T } = p.entreno;
-    if (Object.keys(T).length) mezcla("cfg/entreno", { ...(T.fases ? { desde: hoy, fase: undefined } : {}), ...T });
+    if (Object.keys(T).length) mezcla("cfg/entreno", { ...(T.fases ? { desde: hoy, fase: undefined, oks: undefined, luego: undefined } : {}), ...T });
     if (T.cinta?.pasos) c["cfg/entreno"].cinta = { ...T.cinta, desde: hoy };
     for (const f in dias) c["toca/" + f] = { on: dias[f] };
   }

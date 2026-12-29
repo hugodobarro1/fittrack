@@ -247,13 +247,21 @@ export function suplementosActivos(R) {
 export const sesiones = (R) => lista(R, "sesion/").sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id));
 // El plan de entreno: el de serie o el que haya mandado el entrenador (cfg/entreno).
 //   sesiones: { "Día A": ["Dominadas", { n, series: ["aprox","tope"], reps: [6, 10], pausa, nota, fallo, en: { fase: {...} } }] }
-//   fases:    { id: { n, series, reps, pausa, min, lema, dura? } }  (dura = nº de sesiones; ultimo = cambios para el último ejercicio)
+//   fases:    { id: { n, series, reps, pausa, min, lema, dura? } }  (dura = nº de sesiones; ultimo = cambios para el último ejercicio;
+//             puestos = series según el orden del ejercicio; confirma = pregunta antes de empezar)
 export function planEntreno(R) {
   const c = val(R, "cfg/entreno", {}), fases = c.fases || FASES, ids = Object.keys(fases);
-  let quedan = sesiones(R).filter((s) => !c.desde || s.fecha >= c.desde).length, fase = ids.at(-1);
-  for (const i of ids) { if (!fases[i].dura || quedan < fases[i].dura) { fase = i; break; } quedan -= fases[i].dura; }
-  if (c.fase && fases[c.fase]) fase = c.fase;
-  return { sesiones: c.sesiones || WORKOUT_TEMPLATES, fases, fase, F: fases[fase], notas: c.notas };
+  const total = sesiones(R).filter((s) => !c.desde || s.fecha >= c.desde).length;
+  let quedan = total, fase = ids.at(-1), pide = null, antes = null;
+  for (const i of ids) {
+    // Una fase con `confirma` espera tu sí; hasta entonces sigues en la anterior y esas sesiones no cuentan para ella.
+    if (fases[i].confirma && antes) { const ok = c.oks?.[i]; if (ok === undefined) { pide = total >= (c.luego || 0) ? i : null; fase = antes; break; } quedan = total - ok; }
+    antes = i;
+    if (!fases[i].dura || quedan < fases[i].dura) { fase = i; break; }
+    quedan -= fases[i].dura;
+  }
+  if (c.fase && fases[c.fase]) { fase = c.fase; pide = null; }
+  return { sesiones: c.sesiones || WORKOUT_TEMPLATES, fases, fase, F: fases[fase], notas: c.notas, pide, total };
 }
 export const ejercicio = (R, n) => { const x = val(R, "cfg/entreno", {}).ejercicios?.[n] || EXERCISE_LIBRARY.find((e) => e.name === n); return { muscle: "Core", cues: [], ...x, name: n }; };
 export const biblioteca = (R) => [...new Set([...EXERCISE_LIBRARY.map((e) => e.name), ...Object.keys(val(R, "cfg/entreno", {}).ejercicios || {})])].map((n) => ejercicio(R, n));
@@ -261,8 +269,32 @@ export const colorEj = (R, n) => COLOR_MUSCULO[ejercicio(R, n).muscle] || "#777"
 // Lo que toca hacer en un ejercicio: lo propio de la sesión y, si no dice nada, lo de la fase.
 export function pauta(R, sesion, n) {
   const { sesiones: S, F, fase } = planEntreno(R), l = S[sesion] || [], i = l.findIndex((x) => (x.n || x) === n), e = typeof l[i] === "object" ? l[i] : {};
-  const p = { series: F.series, reps: F.reps, pausa: F.pausa, ...(i >= 0 && i === l.length - 1 ? F.ultimo : {}), ...e, ...e.en?.[fase], n };
+  const cuantas = F.puestos && F.puestos[Math.min(Math.max(i, 0), F.puestos.length - 1)];
+  const p = { series: cuantas ? Array(cuantas).fill(F.series[0]) : F.series, reps: F.reps, pausa: F.pausa, ...(i >= 0 && i === l.length - 1 ? F.ultimo : {}), ...e, ...e.en?.[fase], n };
   return p.fallo ? { ...p, series: p.series.map((t) => (t === "dura" ? "tope" : t)) } : p;
+}
+// En cuántos ejercicios has mejorado entre la primera y la última vez de las últimas n sesiones.
+export function subidas(R, n = 9) {
+  const v = {};
+  for (const s of sesiones(R).slice(-n)) for (const e of s.ejercicios) if (e.n !== "Dominadas fáciles") {
+    const b = e.series.filter((x) => x.t !== "aprox").sort((a, c) => c.kg - a.kg || c.reps - a.reps)[0];
+    if (b) (v[e.n] ||= []).push(b);
+  }
+  const l = Object.values(v).filter((x) => x.length > 1);
+  return { de: l.length, suben: l.filter((x) => { const a = x[0], b = x.at(-1); return b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps); }).length };
+}
+// Metas a largo plazo que trae el plan (cfg/entreno.metas), con lo que llevas de cada una.
+export function metasEntreno(R, hoy) {
+  const l = lunes(hoy), cs = cintas(R), ses = sesiones(R);
+  return (val(R, "cfg/entreno", {}).metas || []).map((m) => {
+    let va = 0, de = 0, u = "";
+    if (m.ejercicio) { va = Math.max(0, ...ses.flatMap((s) => s.ejercicios.filter((e) => e.n === m.ejercicio).flatMap((e) => e.series.map((x) => (m.kg ? x.kg : x.reps))))); u = m.kg ? "kg" : "repes"; }
+    if (m.peso) { const p = pesos(R); va = p.length ? p.at(-1).kg : val(R, "cfg/perfil", {}).peso || 0; de = val(R, "cfg/perfil", {}).peso || 0; u = "kg"; }
+    if (m.cinta) { va = Math.max(0, ...cs.filter((c) => c.entera).map((c) => +c.plan.split("×")[1])); u = "min"; }
+    if (m.semana) { va = [...ses, ...cs].filter((s) => s.fecha >= l).length; u = "esta semana"; }
+    const fin = m.kg || m.reps || m.peso || m.cinta || m.semana;
+    return { n: m.n, va, fin, u, parte: Math.max(0, Math.min(1, fin === de ? 1 : (va - de) / (fin - de))) };
+  });
 }
 export function siguienteSesion(R) {
   const O = Object.keys(planEntreno(R).sesiones), h = sesiones(R).filter((s) => O.includes(s.nombre));
@@ -351,7 +383,7 @@ export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10
   }
   eventos(R, f, google).forEach((e) => out.push({ k: e.tipo + e.id, ...e, hecho: false }));
   tareas(R, f, hoy).forEach((t) => out.push({ k: "tarea" + t.id, tipo: "tarea", ...t }));
-  if (f >= hoy) suplementosActivos(R).forEach((s) => out.push({ k: "supl" + s.id, tipo: "suplemento", hora: h.Comida, n: s.n, sid: s.id, dosis: s.dosis, hecho: !!val(R, `supl/${f}/${s.id}`) }));
+  if (f >= hoy) suplementosActivos(R).forEach((s) => out.push({ k: "supl" + s.id, tipo: "suplemento", hora: h[s.con || "Comida"], n: s.n, sid: s.id, dosis: s.dosis, hecho: !!val(R, `supl/${f}/${s.id}`) }));
   return out.sort((a, b) => (a.hora ? aMin(a.hora) : -1) - (b.hora ? aMin(b.hora) : -1) || ORDEN_TIPO[a.tipo] - ORDEN_TIPO[b.tipo]);
 }
 const ORDEN_TIPO = { google: 0, evento: 0, tarea: 1, cocinar: 2, comida: 3, suplemento: 4, entreno: 5, descongelar: 6, preparar: 7 };
@@ -400,6 +432,8 @@ export function avisos(R, d, google = []) {
   for (const s of suplementosActivos(R)) if (s.stock !== null && s.stock <= 7) pon(3, "sup-" + s.id, "supl", s.stock ? `Te quedan ${s.stock} días de ${bajo(s.n)}` : `Se ha acabado: ${bajo(s.n)}`, "Ya está en la lista de la compra", { ir: "compra" });
   const ses = sesiones(R);
   if (ses.length && difDias(ses[ses.length - 1].fecha, hoy) >= 5) pon(2, "entreno", "entreno", `${difDias(ses[ses.length - 1].fecha, hoy)} días sin entrenar`, `Te toca ${bajo(siguienteSesion(R))}`, { ir: "entreno" });
+  const PL = planEntreno(R);
+  if (PL.pide) pon(2, "fase-" + PL.pide, "entreno", `¿Pasamos a "${PL.fases[PL.pide].n}"?`, "Has completado la fase. Mira si te conviene subir", { fase: PL.pide });
   const pe = pesos(R);
   if (val(R, "cfg/perfil") && (!pe.length || difDias(pe[pe.length - 1].fecha, hoy) >= 7)) pon(3, "peso", "peso", "Toca pesarse", pe.length ? "Con un dato a la semana ajusto tus calorías" : "Con tu peso real cuadro las raciones", { pesar: true });
   const t = tendencia(R, hoy);

@@ -106,9 +106,9 @@ describe("una semana de casa", () => {
     expect(n).toContain("Deja la avena en la nevera");
     expect(n).toContain("Pon las alubias en remojo");
   });
-  it("empieza suave y pasa a heavy duty tras 26 sesiones", () => {
+  it("empieza suave y pasa a construir cuando toca", () => {
     expect(M.planEntreno({}).fase).toBe("vuelta");
-    expect(M.planEntreno(r(Object.fromEntries(Array.from({ length: 26 }, (_, i) => ["sesion/" + i, { nombre: "Día A", fecha: masDias("2026-11-01", i * 2), ejercicios: [] }])))).fase).toBe("heavy");
+    expect(M.planEntreno(r(Object.fromEntries(Array.from({ length: 26 }, (_, i) => ["sesion/" + i, { nombre: "Día A", fecha: masDias("2026-11-01", i * 2), ejercicios: [] }])))).fase).toBe("construir");
   });
 });
 
@@ -183,5 +183,28 @@ describe("cinta", () => {
     expect(M.tocaCinta(R, "2026-12-30")).toBe(false);
     expect(M.tocaCinta(fusiona(R, r({ "toca/2026-12-31": { on: false } })), "2026-12-31")).toBe(false);
     expect(M.siguienteSesion(con3(5))).toBe("Día A");
+  });
+});
+
+describe("fase que pide confirmación", () => {
+  const n = (k, cfg) => r({ ...Object.fromEntries(Array.from({ length: k }, (_, i) => ["sesion/" + String(i).padStart(2, "0"), { nombre: "Día A", fecha: masDias("2026-11-01", i), ejercicios: [{ n: "Dominadas", series: [{ t: "normal", kg: 0, reps: 5 + i }] }] }])), ...(cfg ? { "cfg/entreno": cfg } : {}) });
+  it("espera el sí y luego cuenta desde ahí", () => {
+    expect(M.planEntreno(n(16))).toMatchObject({ fase: "construir", pide: null });
+    expect(M.planEntreno(n(17))).toMatchObject({ fase: "construir", pide: "construir2" });
+    expect(M.planEntreno(n(40))).toMatchObject({ fase: "construir", pide: "construir2" });
+    expect(M.planEntreno(n(18, { luego: 20 }))).toMatchObject({ fase: "construir", pide: null });
+    expect(M.planEntreno(n(20, { oks: { construir2: 20 } }))).toMatchObject({ fase: "construir2", pide: null });
+    expect(M.planEntreno(n(28, { oks: { construir2: 20 } })).fase).toBe("construir2");
+    expect(M.planEntreno(n(29, { oks: { construir2: 20 } })).fase).toBe("heavy");
+    expect(M.subidas(n(17))).toEqual({ de: 1, suben: 1 });
+  });
+  it("reparte las series por orden", () => {
+    const c = r({ "cfg/entreno": { fase: "construir2" } });
+    expect(M.planEntreno(c).sesiones["Día B"].map((e) => M.pauta(c, "Día B", e.n).series.length)).toEqual([4, 4, 3, 3, 2, 2, 2]);
+  });
+  it("mide las metas", () => {
+    const m = M.metasEntreno(n(3, { metas: [{ n: "10", ejercicio: "Dominadas", reps: 10 }, { n: "p", peso: 80 }] }), HOY);
+    expect(m[0]).toMatchObject({ va: 7, fin: 10, parte: 0.7 });
+    expect(m[1].parte).toBe(0);
   });
 });

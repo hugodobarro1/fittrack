@@ -1,6 +1,6 @@
 // `nivel`: si = merece la pena para ti · quiza = solo en tu caso concreto.
 export const SUPLEMENTOS = {
-  creatina: { n: "Creatina monohidrato", dosis: "5 g", nivel: "si", defecto: false, env: 60,
+  creatina: { n: "Creatina monohidrato", dosis: "5 g", con: "Desayuno", nivel: "si", defecto: false, env: 60,
     por: "Es el suplemento con mejor evidencia para ganar fuerza y masa muscular. No es imprescindible: es la única que te propondría. Todos los días, a cualquier hora.",
     fuente: "https://jissn.biomedcentral.com/articles/10.1186/s12970-017-0173-z", fn: "ISSN, 2017" },
   omega3: { n: "Omega-3 (EPA y DHA)", dosis: "1 g", nivel: "quiza", defecto: false, env: 60,

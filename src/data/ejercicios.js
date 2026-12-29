@@ -92,15 +92,18 @@ export const COOLDOWN_STEPS = [
 // Dos sesiones de cuerpo entero que se alternan. `fallo`: ejercicios que se pueden llevar al límite a solas sin peligro.
 export const WORKOUT_TEMPLATES = {
   "Día A": [{ n: "Press mancuernas", reps: [8, 12], fallo: true }, { n: "Dominadas", reps: [3, 8], fallo: true }, { n: "Sentadilla búlgara", reps: [8, 12], nota: "Las repeticiones son por pierna." }, { n: "Peso muerto rumano", reps: [8, 15] }, { n: "Elevaciones laterales", reps: [12, 20], fallo: true }],
-  "Día B": [{ n: "Remo con barra", reps: [8, 12] }, { n: "Press inclinado mancuernas", reps: [8, 15], fallo: true }, { n: "Sentadilla copa", reps: [10, 20] }, { n: "Press militar", reps: [8, 12], fallo: true }, { n: "Dominadas fáciles", series: ["normal", "normal"], reps: [3, 3], fijo: true, nota: "Sin esfuerzo: son práctica, no trabajo." }, { n: "Pullover mancuerna", reps: [10, 15], en: { construir: { series: ["normal", "normal"] } }, nota: "Este nunca al fallo." }, { n: "Curl mancuernas", reps: [10, 15], fallo: true }],
+  "Día B": [{ n: "Remo con barra", reps: [8, 12] }, { n: "Press inclinado mancuernas", reps: [8, 15], fallo: true }, { n: "Sentadilla copa", reps: [10, 20] }, { n: "Press militar", reps: [8, 12], fallo: true }, { n: "Dominadas fáciles", series: ["normal", "normal"], reps: [3, 3], fijo: true, nota: "Sin esfuerzo: son práctica, no trabajo." }, { n: "Pullover mancuerna", reps: [10, 15], nota: "Este nunca al fallo." }, { n: "Curl mancuernas", reps: [10, 15], fallo: true }],
 };
 
 // La vuelta va antes que el fallo: los tendones necesitan unas semanas. `ultimo` cambia el último ejercicio de la sesión.
 export const FASES = {
   vuelta: { n: "Volver", series: ["normal", "normal"], reps: [8, 12], pausa: 120, min: 35, ultimo: { pausa: 90 }, dura: 8,
     lema: "2 series por ejercicio. Para cuando aún te saldrían 3 repeticiones más." },
-  construir: { n: "Construir", series: ["normal", "normal", "normal"], reps: [8, 12], pausa: 120, min: 40, ultimo: { series: ["normal", "normal"], pausa: 90 }, dura: 18,
-    lema: "3 series por ejercicio. Para cuando te salgan 1 o 2 más." },
+  construir: { n: "Construir", series: ["normal"], puestos: [3, 3, 3, 3, 2], reps: [8, 12], pausa: 120, min: 40, ultimo: { pausa: 90 }, dura: 9,
+    lema: "3 series en los ejercicios grandes. Para cuando te salgan 1 o 2 más." },
+  construir2: { n: "Construir más", series: ["normal"], puestos: [4, 4, 3, 3, 2], reps: [8, 12], pausa: 120, min: 50, ultimo: { pausa: 90 }, dura: 9,
+    confirma: "Añade una serie a los dos primeros ejercicios. Solo compensa si tus marcas suben y no te molesta nada.",
+    lema: "4 series en los dos primeros ejercicios. Para cuando te salga solo 1 más." },
   heavy: { n: "Heavy duty", series: ["aprox", "dura", "dura"], reps: [8, 12], pausa: 120, min: 40, ultimo: { pausa: 90 },
     lema: "Una serie de aproximación y dos duras. En las que ponga al fallo, hasta que no salga otra. En el resto, guárdate una." },
 };
@@ -110,7 +113,7 @@ export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura
 export const CINTA = {
   calienta: 5, suave: 4, andar: 5.2, trotar: 7,
   pasos: [{ dura: 4, rondas: 6, corre: 1, anda: 2 }, { dura: 6, rondas: 6, corre: 2, anda: 2 }, { dura: 6, rondas: 5, corre: 3, anda: 2 }, { dura: 6, rondas: 4, corre: 5, anda: 2 }, { dura: 6, rondas: 2, corre: 10, anda: 2 }, { rondas: 1, corre: 20, anda: 0 }],
-  extra: { construir: "2 series de 3 dominadas fáciles", heavy: "2 series de 3 dominadas fáciles" }, // según la fase de fuerza
+  extra: { construir: "2 series de 3 dominadas fáciles", construir2: "2 series de 3 dominadas fáciles", heavy: "2 series de 3 dominadas fáciles" }, // según la fase de fuerza
 };
 
 export const COLOR_MUSCULO = {

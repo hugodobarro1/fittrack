@@ -18,7 +18,7 @@ También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo ha
 | `nutricion` | `kcal`, `prot`, `metas: [{ id, n, min o max, ideal }]`, `semana` |
 | `recetas` | `{ id: plato }`; `null` quita uno propio |
 | `menu` | `{ "2027-01-04": { Comida: "id" } }` para días sueltos |
-| `entreno` | `sesiones, fases, ejercicios, fase, notas, dias, cinta` |
+| `entreno` | `sesiones, fases, ejercicios, fase, notas, dias, cinta, metas` |
 | `suplementos` | `{ creatina: { on: true } }` (creatina, omega3, magnesio, vitd) |
 
 ## Comida
@@ -39,6 +39,8 @@ Los alimentos y sus valores están en `src/data/alimentos.js`; los platos de ser
 
 - `sesiones`: `{ "Día A": ["Dominadas", { n, series, reps: [8, 12], pausa, nota, fallo, sube, en }] }`. `series` es una lista de `normal`, `aprox`, `dura` o `tope` (al fallo). `en` cambia algo solo en una fase: `{ construir: { series: [...] } }`. `fallo: true` convierte las series duras en series al fallo.
 - `fases`: `{ id: { n, series, reps, pausa, min, lema, dura, ultimo } }`. `dura` es el número de sesiones hechas para pasar a la siguiente. `ultimo` cambia el último ejercicio de cada sesión.
+- En una fase, `puestos: [4, 4, 3, 3, 2]` da el número de series según el orden del ejercicio (el último valor vale para el resto). `confirma: "texto"` hace que la app pregunte antes de empezarla; mientras tanto se sigue en la anterior.
+- `metas`: `[{ n: "10 dominadas", ejercicio: "Dominadas", reps: 10 }, { n, peso: 80 }, { n, cinta: 20 }, { n, semana: 5 }]`. Con `kg` en lugar de `reps` cuenta el peso. `cinta` son minutos seguidos y `semana`, sesiones por semana.
 - `ejercicios`: nuevos, `{ "Nombre": { muscle, cues: [], bw } }`.
 - `dias`: excepciones a los días fijos, `{ "2027-01-02": true, "2027-01-01": false }`. `true` es fuerza y `false` es descanso, también de cinta.
 - `cinta`: `{ calienta, suave, andar, trotar, pasos: [{ dura, rondas, corre, anda }], extra }`. Minutos y km/h. `dura` es el número de cintas hechas para pasar al siguiente escalón. `extra` es un texto por fase de fuerza para después de la cinta.
