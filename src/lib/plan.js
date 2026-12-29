@@ -1,5 +1,6 @@
 // Cambios que mandan la nutricionista y el entrenador. Viajan en el propio enlace
 // (#plan-...), que el navegador nunca envía al servidor. Formato en docs/plan.md.
+import { enPausa, inicio, vuelta } from "./pausa.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { DUENOS } from "./agentes.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
@@ -141,9 +142,12 @@ export function informe(R, hoy) {
   const d0 = masDias(hoy, -27), P = perfil(R), o = objetivos(R), g = gustos(R), h = horario(R), rs = recetas(R), n = (x) => Math.round(x * 10) / 10, L = [];
   L.push(`Informe del ${d0} al ${hoy}`, `Datos: ${P.edad} años, ${P.altura} cm, de ${P.peso} a ${P.meta} kg en ${P.semanas} semanas. Objetivo: ${o.kcal} kcal y ${o.prot} g de proteína (ajuste ${P.ajuste}).`);
   L.push("Peso: " + (pesos(R).filter((x) => x.fecha >= d0).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura} cm)` : ""}`).join("; ") || "sin datos"));
+  const paus = Array.from({ length: 28 }, (_, i) => masDias(d0, i)).filter((f) => enPausa(R, f)).length;
   const dias = Array.from({ length: 28 }, (_, i) => masDias(d0, i)).map((f) => ({ f, c: comidos(R, f), e: extras(R, f) })).filter((x) => Object.keys(x.c).length || x.e.length);
   L.push(`Días con comidas marcadas: ${dias.length} de 28.`);
   if (dias.length) { const t = suma(dias.map((x) => suma([...Object.values(x.c).map((c) => c.m), ...x.e]))); L.push(`Media de lo marcado: ${Math.round(t.kcal / dias.length)} kcal y ${Math.round(t.p / dias.length)} g de proteína.`); }
+  if (paus) L.push(`En pausa ${paus} de esos 28 días${enPausa(R, hoy) ? `, y sigue en pausa${vuelta(R) ? ` hasta el ${vuelta(R)}` : ", sin fecha"}` : ""}: no cuentan como fallados.`);
+  if (inicio(R)) L.push(`El plan cuenta desde el ${inicio(R)}.`);
   SLOTS.forEach((s) => L.push(`${s}: marcado ${dias.filter((x) => x.c[s]).length} días.`));
   const pl = {}; dias.forEach((x) => Object.values(x.c).forEach((c) => { const k = c.n || rs[c.r]?.n || c.r; pl[k] = (pl[k] || 0) + 1; }));
   if (dias.length) L.push("Platos: " + Object.entries(pl).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(", "));

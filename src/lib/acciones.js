@@ -3,8 +3,11 @@ import { escribe, estado } from "./store.js";
 import { val } from "./registros.js";
 import * as H from "./hacer.js";
 import * as E from "./entreno.js";
+import * as P from "./pausa.js";
 
 const con = (f) => (...a) => { const c = f(estado(), ...a); return c && escribe(c); };
+export const pausa = con(P.pausa);
+export const reanuda = con(P.reanuda);
 export const comer = con(H.comer);
 export const descomer = con(H.descomer);
 export const cocinar = con(H.cocinar);

@@ -1,5 +1,6 @@
 // Lo que Claude sabe de la casa y lo que puede hacer en ella. Sin red y sin escribir nada:
 // cada herramienta devuelve los cambios y es la app quien los guarda, así siempre se pueden deshacer.
+import { enPausa, pausa, reanuda, vuelta } from "./pausa.js";
 import * as H from "./hacer.js";
 import { agenda, avisos, biblioteca, cinta, comidos, compra, congelador, cajones, ejercicio, extras, gustos, horario, llevas, menu, opciones, pauta, planEntreno, quedan, raciones, recetas, sesiones, siguienteSesion, tandas, tocaEntreno } from "./motor.js";
 import { macros, objetivos, perfil, pesos } from "./nutricion.js";
@@ -28,6 +29,7 @@ export const HERRAMIENTAS = [
   h("entreno_hecho", "Apunta un entreno de fuerza ya hecho que no registró en la app. Nombres de ejercicio exactos de su plan. kg 0 si es con su peso.", { fecha: FECHA, sesion: T("Nombre de la sesión"), min: N(1, 300), ejercicios: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["n", "series"], properties: { n: T("Ejercicio"), series: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["kg", "reps"], properties: { kg: N(0, 500), reps: N(1, 300), fallo: { type: "boolean" } } } } } } } }, ["fecha", "sesion", "min", "ejercicios"]),
   h("cinta_hecha", "Apunta una sesión de cinta ya hecha.", { fecha: FECHA, min: N(1, 300), entera: { type: "boolean", description: "Si hizo lo previsto" } }, ["fecha", "min", "entera"]),
   h("mueve_entreno", "Hoy u otro día no puede hacer fuerza: pasa la sesión al primer día sin fuerza.", { fecha: FECHA }, ["fecha"]),
+  h("pausa", "Para todo el plan (comidas, entrenos, compra y avisos) o lo pone en marcha hoy. La agenda sigue. vuelve: primer día activo, si lo dice.", { on: { type: "boolean", description: "true para parar" }, vuelve: FECHA }, ["on"]),
   h("etiqueta", "Guarda los valores de un producto leídos de su etiqueta, por 100 g o 100 ml. Si es un alimento de la tabla, usa su id para corregirlo; si es nuevo, no pongas id. Solo valores que se lean de verdad.", { id: T("Id de la tabla"), n: T("Nombre con marca"), kcal: N(0, 950), p: N(0, 100), c: N(0, 100), g: N(0, 100), fib: N(0, 100), envase_g: N(1, 20000, "Contenido del envase en g o ml"), pasillo: { type: "string", enum: PASILLOS } }, ["n", "kcal", "p", "c", "g"]),
   h("plan", "Cambia el plan de fondo: calorías, menú fijo, platos nuevos o modificados, gustos, horario, objetivo o entreno. Mismo formato que un plan (abajo, en las instrucciones). Incluye solo lo que cambia. Se comprueba antes de guardarlo; si hay errores, corrígelos y repite.", { plan: { type: "object", description: "El plan, con titulo" } }, ["plan"]),
   h("recuerda", "Guarda algo duradero sobre él que servirá en otras conversaciones, o borra algo que ya no vale. Para corregir un recuerdo, manda el texto nuevo y el id del viejo en olvida. No guardes lo que ya está en sus datos.", { texto: T("Una frase corta"), olvida: T("Id de lo que ya no vale"), para: T("Quién lo necesita. Por defecto, todos", { enum: Object.keys(DUENOS) }) }),
@@ -157,6 +159,11 @@ const HAZ = {
     const c = cinta(R);
     return { cambios: { ["cinta/" + nuevoId()]: { fecha: x.fecha, min: x.min, entera: x.entera, plan: `${c.rondas}×${c.tramos.find((t) => t.t === "corre").s / 60}` } }, dicho: `Cinta apuntada: ${x.min} min` };
   },
+  pausa(R, x, { hoy }) {
+    if (!x.on) { const c = reanuda(R, hoy); return c && enPausa(R, hoy) ? { cambios: c, dicho: "El plan, en marcha desde hoy" } : no("No está en pausa."); }
+    if (x.vuelve && x.vuelve <= hoy) return no("La fecha de vuelta tiene que ser posterior a hoy.");
+    return { cambios: pausa(R, hoy, x.vuelve || null), dicho: x.vuelve ? `En pausa. Vuelves ${cuando(x.vuelve, hoy)}` : "Todo en pausa, sin fecha" };
+  },
   mueve_entreno(R, x, { hoy }) {
     if (!tocaEntreno(R, x.fecha)) return no("Ese día no tocaba fuerza.");
     const { d, c } = H.mueveEntreno(R, x.fecha);
@@ -244,6 +251,7 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
   };
   pon("Ahora", `${largo(hoy)} de ${hoy.slice(0, 4)} (${hoy}), ${aHora(minDe(d))}`);
   pon("Su horario", `Se levanta ${hr.despertar}, ${SLOTS.map((s) => `${s.toLowerCase()} ${hr[s]}`).join(", ")}, entrena ${hr.entreno}, se acuesta ${hr.dormir}. Fuerza los días ${hr.diasEntreno.join(",")}, cinta ${hr.diasCinta.join(",") || "ninguno"}, cocina ${hr.diasCocina.join(",")} (0 = lunes).`);
+  if (enPausa(R, hoy)) pon("En pausa", `Ha parado el plan a propósito${vuelta(R) ? ` hasta el ${vuelta(R)}` : ", sin fecha de vuelta"}: hoy no hay comidas, entrenos ni compra que cumplir, y no ha fallado nada. No le preguntes por ellos; sí puedes afinar el plan con él.`);
   ve.forEach((k) => partes[k]());
   return L.join("\n\n");
 }
@@ -251,6 +259,7 @@ export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ració
 
 // Lo que ha pasado hoy, para que la pregunta de la noche no sea la misma para todos los días.
 export function preguntaNoche(R, d) {
+  if (enPausa(R, iso(d))) return "¿Cómo te has encontrado hoy y qué tal has dormido?";
   const hoy = iso(d), it = agenda(R, hoy, hoy), sin = it.filter((i) => i.tipo === "comida" && !i.hecho).map((i) => i.slot.toLowerCase()), en = it.filter((i) => i.tipo === "entreno"), ll = llevas(R, hoy), o = objetivos(R);
   const comida = sin.length === 0 ? `Has marcado todas las comidas: ${r0(ll.kcal).toLocaleString("es-ES")} kcal de ${r0(o.kcal).toLocaleString("es-ES")}.` : sin.length === SLOTS.length ? "Hoy no has marcado ninguna comida." : `Me falta saber qué tal ${sin.length === 1 ? `la ${sin[0]}` : sin.slice(0, -1).join(", ") + " y " + sin.at(-1)}.`.replace("la desayuno", "el desayuno");
   const entreno = en.some((e) => e.hecho) ? `El entreno está hecho.` : en.length ? "Tocaba entrenar y no lo veo apuntado." : "";

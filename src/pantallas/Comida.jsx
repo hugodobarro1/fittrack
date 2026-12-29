@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { enPausa } from "../lib/pausa.js";
 import { CalendarDays, ChevronRight, CookingPot, Plus, RefreshCw } from "lucide-react";
 import { Contador, di, fluido, Hoja, vt } from "../ui/comun.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
@@ -47,7 +48,7 @@ export default function Comida({ R, hoy, cocina, mide }) {
   const pc1 = pc.filter((c) => difDias(hoy, c.dia) <= 7).slice(0, 4);
   return (
     <>
-      <header className="cab plano"><h1>Comida</h1></header>
+      <header className="cab plano"><h1>Comida{enPausa(R, hoy) && <small>En pausa</small>}</h1></header>
       <div className="subs">{[[0, "Esta semana"], [1, "La que viene"]].map(([i, n]) => <button type="button" key={i} aria-pressed={sem === i} onClick={() => fluido(() => { ponS(i); ponF(i ? masDias(lunes(hoy), 7) : hoy); })}>{n}</button>)}</div>
       <div className="semana">{Array.from({ length: 7 }, (_, i) => masDias(l, i)).map((x) => <button type="button" key={x} aria-pressed={x === f} aria-label={`${DIAS[dow(x)]} ${deIso(x).getDate()}`} className={(x < hoy ? "pasado " : "") + (x === hoy ? "hoy" : "")} onClick={() => fluido(() => ponF(x), "paso")}><span>{DIAS[dow(x)][0]}</span><b>{deIso(x).getDate()}</b></button>)}</div>
       <section className="junto dia1"><p className="total"><b>{Math.round(t.kcal).toLocaleString("es-ES")}</b> kcal<span><b>{Math.round(t.p)}</b> g de proteína</span></p>

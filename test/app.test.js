@@ -5,8 +5,10 @@ import { aplicaOrden, atajo, comprueba, contexto, HERRAMIENTAS, memoria, pregunt
 import { delDia, tocan } from "../src/lib/recordatorios.js";
 import { conversa, cuesta, revisaCharla } from "../src/lib/servidor-claude.js";
 import { subValida } from "../src/lib/servidor-avisos.js";
-import { congelador, cajones, eventos } from "../src/lib/motor.js";
-import { fusiona, val } from "../src/lib/registros.js";
+import { agenda, avisos, cajones, compra, congelador, eventos, planEntreno, siguienteSesion, tocaCinta, tocaEntreno } from "../src/lib/motor.js";
+import { enPausa, inicio, pausa, reanuda } from "../src/lib/pausa.js";
+import { datosTele } from "../src/lib/tele.js";
+import { fusiona, porRestaurar, val } from "../src/lib/registros.js";
 import * as H from "../src/lib/hacer.js";
 import * as E from "../src/lib/entreno.js";
 import { ALIMENTOS } from "../src/data/alimentos.js";
@@ -161,5 +163,59 @@ describe("Planes que llegan solos", () => {
     expect(await f({}, { publica: undefined })).toBe("firma");
     expect(await f({}, { ahora: ahora + 36e5 })).toBe("firma-caducada");
     expect(await f({})).toBe("sin-casa");
+  });
+});
+
+describe("Copia", () => {
+  it("devuelve lo borrado y lo cambiado, y respeta lo posterior", () => {
+    const antes = pon({}, { "evento/a": { n: "Dentista" }, "peso/1": 80, "peso/2": 81 }), copia = JSON.parse(JSON.stringify(antes));
+    const R = pon(antes, { "evento/a": null, "peso/1": 70, "peso/3": 82 }), c = porRestaurar(R, copia), F = pon(R, c);
+    expect(c).toEqual({ "evento/a": { n: "Dentista" }, "peso/1": 80 });
+    expect(val(F, "peso/3")).toBe(82);
+    expect(porRestaurar(F, copia)).toEqual({});
+  });
+});
+
+describe("Pausa", () => {
+  const L = "2027-01-11", H = "2026-12-29", a = (f, h = "22:00") => new Date(`${f}T${h}:00`);
+  const base = pon({}, { "cfg/perfil": { peso: 74, meta: 80, altura: 175, edad: 28, semanas: 26, actividad: 1.45 }, "cfg/horario": { diasEntreno: [0, 2, 4], diasCinta: [1, 3, 5], diasCocina: [5, 6] }, "evento/e": { id: "e", n: "Cena", fecha: "2026-12-30", hora: "21:00" } });
+  const P = pon(base, pausa(base, H)), F = pon(P, pausa(P, H, L));
+  it("parado no pide nada del plan y la agenda sigue", () => {
+    for (const f of [H, "2027-01-03", "2027-02-20"]) {
+      expect(agenda(P, f, f).filter((i) => i.tipo !== "evento")).toEqual([]);
+      expect(compra(P, f)).toEqual([]);
+      expect(delDia(P, a(f))).toEqual([]);
+      expect([tocaEntreno(P, f), tocaCinta(P, f)]).toEqual([false, false]);
+    }
+    expect(delDia(P, a("2026-12-30")).map((x) => x.titulo)).toEqual(["Cena"]);
+    expect(avisos(P, a(H)).map((x) => x.k)).toEqual(["man-e"]);
+    expect(avisos(P, a("2027-01-03"))).toEqual([]);
+    expect(contexto(P, a(H))).toContain("En pausa");
+    expect(datosTele(P, a(H)).pases.map((x) => x.t)).toEqual(["hoy", "calendario"]);
+  });
+  it("con fecha: compra el sábado, cocina el domingo y sigue sola el lunes", () => {
+    expect(delDia(F, a("2027-01-08"))).toEqual([]);
+    expect(delDia(F, a("2027-01-09")).map((x) => x.k)).toContain("vuelta");
+    expect(compra(F, "2027-01-09").length).toBeGreaterThan(5);
+    const dom = agenda(F, "2027-01-10", "2027-01-10").map((i) => i.tipo);
+    expect(dom).toContain("cocinar"); expect(dom).not.toContain("comida");
+    expect(delDia(F, a("2027-01-10")).map((x) => x.tipo)).not.toContain("noche");
+    expect(agenda(F, L, L).filter((i) => i.tipo === "comida").length).toBe(4);
+    expect(delDia(F, a(L)).map((x) => x.tipo)).toContain("noche");
+    expect(inicio(F)).toBe(L);
+  });
+  it("al empezar, lo de antes no cuenta; una pausa a mitad no borra lo avanzado", () => {
+    const O = Object.keys(planEntreno(base).sesiones), s = (f, i) => ({ ["sesion/" + f]: { id: f, fecha: f, nombre: O[i], min: 40, ejercicios: [] } });
+    const R1 = pon(pon(base, s("2026-12-28", 0)), pausa(pon(base, s("2026-12-28", 0)), H)), R2 = pon(R1, reanuda(R1, L));
+    expect(planEntreno(R2).total).toBe(0); expect(siguienteSesion(R2)).toBe(O[0]); expect(enPausa(R2, L)).toBe(false); expect(enPausa(R2, "2027-01-05")).toBe(true);
+    const R3 = pon(R2, { ...s("2027-01-11", 0), ...s("2027-01-13", 1), ...s("2027-01-15", 0) }), R4 = pon(R3, pausa(R3, "2027-02-01", "2027-02-10"));
+    expect(planEntreno(R4).total).toBe(3); expect(inicio(R4)).toBe(L); expect(avisos(R4, a("2027-02-10", "09:00")).map((x) => x.k)).not.toContain("entreno");
+    const R5 = pon(R4, pausa(R4, "2027-03-01")); // la anterior acabó sola
+    expect(val(R5, "cfg/pausa").hist.length).toBe(2); expect(planEntreno(R5).total).toBe(3);
+  });
+  it("pausar y seguir el mismo día no deja rastro, y Claude también puede", () => {
+    expect(val(pon(P, reanuda(P, H)), "cfg/pausa").hist).toEqual([]);
+    expect(usa("pausa", { on: true, vuelve: L }, base, { hoy: H }).cambios["cfg/pausa"].hasta).toBe(L);
+    expect(usa("pausa", { on: false }, base, { hoy: H }).error).toBe(true);
   });
 });

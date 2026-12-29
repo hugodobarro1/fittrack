@@ -1,6 +1,7 @@
 import { ALIMENTOS } from "../data/alimentos.js";
 import { lista, val } from "./registros.js";
-import { difDias } from "./fecha.js";
+import { difDias, masDias } from "./fecha.js";
+import { enPausa, finPausa, inicio, mayor } from "./pausa.js";
 
 // Valores neutros: los reales viven solo en los registros de la casa, nunca en el código.
 export const PERFIL = { edad: 30, altura: 175, peso: 75, meta: 75, semanas: 20, actividad: 1.45, ajuste: 0 };
@@ -27,7 +28,10 @@ export function objetivos(R) {
 // ¿La báscula va como debería? Con 4 pesajes en 2-5 semanas, recta de mínimos cuadrados.
 export function tendencia(R, hoy) {
   // Tras empezar un plan, las primeras semanas suben sobre todo agua: `ajusteDesde` las deja fuera.
-  const N = val(R, "cfg/nutricion", {}), p = pesos(R).filter((x) => difDias(x.fecha, hoy) <= 35 && (!N.ajusteDesde || x.fecha >= N.ajusteDesde));
+  // Una pausa cuenta igual: se mira solo desde que se vuelve, y si el plan empieza de cero, pasadas tres semanas.
+  if (enPausa(R, hoy)) return null;
+  const N = val(R, "cfg/nutricion", {}), ini = inicio(R), desde = mayor(mayor(N.ajusteDesde, finPausa(R, hoy)), ini && masDias(ini, 21));
+  const p = pesos(R).filter((x) => difDias(x.fecha, hoy) <= 35 && x.fecha >= desde);
   if (p.length < 4 || difDias(p[0].fecha, p[p.length - 1].fecha) < 14) return null;
   const xs = p.map((x) => difDias(p[0].fecha, x.fecha)), ys = p.map((x) => x.kg);
   const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
