@@ -7,7 +7,7 @@ import { conversa, cuesta, revisaCharla } from "../src/lib/servidor-claude.js";
 import { subValida } from "../src/lib/servidor-avisos.js";
 import { agenda, avisos, cajones, compra, congelador, eventos, planEntreno, siguienteSesion, tocaCinta, tocaEntreno } from "../src/lib/motor.js";
 import { enPausa, inicio, pausa, reanuda } from "../src/lib/pausa.js";
-import { datosTele } from "../src/lib/tele.js";
+import { datosTele, haceTele } from "../src/lib/tele.js";
 import { fusiona, porRestaurar, val } from "../src/lib/registros.js";
 import * as H from "../src/lib/hacer.js";
 import * as E from "../src/lib/entreno.js";
@@ -193,7 +193,7 @@ describe("Pausa", () => {
     expect(avisos(P, a(H)).map((x) => x.k)).toEqual(["man-e"]);
     expect(avisos(P, a("2027-01-03"))).toEqual([]);
     expect(contexto(P, a(H))).toContain("En pausa");
-    expect(datosTele(P, a(H)).pases.map((x) => x.t)).toEqual(["hoy", "calendario"]);
+    const te = datosTele(P, a(H)); expect(te.pausa).toContain("En pausa"); expect(te.pases.map((x) => x.t)).toContain("entreno"); expect(JSON.stringify(te)).not.toContain('"hacer":{'); expect(haceTele(P, { que: "comer", slot: "Cena" }, +a(H))).toBe(null);
   });
   it("con fecha: compra el sábado, cocina el domingo y sigue sola el lunes", () => {
     expect(delDia(F, a("2027-01-08"))).toEqual([]);
