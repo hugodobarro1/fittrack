@@ -11,14 +11,14 @@ export default function Tele() {
   va.current = { R, g };
   const da = () => vista.current?.recibe(datosTele(va.current.R, new Date(), va.current.g));
   useEffect(() => {
-    const T = window.PintaTele, h1 = casa.current, som = h1.shadowRoot || h1.attachShadow({ mode: "open" }), c = document.createElement("div"); som.innerHTML = `<style>${css}</style>`; c.className = "tv"; som.append(c); caja.current = c; T.dibujos("fig://"); T.calma(location.hash === "#tele-calma" ? 0 : 60000);
+    const T = window.PintaTele, h1 = casa.current, som = h1.shadowRoot || h1.attachShadow({ mode: "open" }), c = document.createElement("div"); som.innerHTML = `<style>${css}</style>`; c.className = "tv"; som.append(c); caja.current = c; T.dibujos("fig://"); { const ya = location.hash === "#tele-calma"; T.calma(ya ? 20000 : 60000, ya); };
     vista.current = T.monta(c, (h) => { const x = h && haceTele(va.current.R, h); if (x) escribe(x); else da(); });
     const cambia = () => c.querySelectorAll('img[src^="fig://"]').forEach((i) => { i.src = FIG(i.getAttribute("src").slice(6, -4)); }), o = new MutationObserver(cambia); o.observe(c, { childList: true, subtree: true });
     da(); const t = setInterval(da, 5000), k = (e) => vista.current.tecla(e.keyCode) && e.preventDefault(); addEventListener("keydown", k);
     return () => { clearInterval(t); o.disconnect(); removeEventListener("keydown", k); vista.current.para(); vista.current = null; };
   }, []);
   useEffect(da, [R, g]);
-  // Fuera de los botones, tocar un lado u otro pasa de pantalla.
-  const toca = (e) => { if (e.nativeEvent.composedPath().some((x) => x.tagName === "BUTTON")) return; const r = caja.current.getBoundingClientRect(); vista.current.a(vista.current.pase() + (e.clientX - r.left < r.width / 3 ? -1 : 1)); };
+  // Fuera de los botones, tocar un lado u otro pasa de pantalla. En vertical la tele va tumbada: su ancho es el alto del móvil.
+  const toca = (e) => { if (e.nativeEvent.composedPath().some((x) => x.tagName === "BUTTON")) return; const r = caja.current.getBoundingClientRect(); const x = innerHeight > innerWidth ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width; vista.current.a(vista.current.pase() + (x < 1 / 3 ? -1 : 1)); };
   return <div className="mira-tele"><div className="marco"><div onClick={toca} ref={casa} /></div><a className="pil" href="#ajustes">Volver al móvil</a></div>;
 }
