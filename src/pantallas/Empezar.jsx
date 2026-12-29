@@ -31,7 +31,7 @@ export default function Empezar({ R }) {
   const n = pasos.filter((p) => p[2]).length, sig = pasos.find((p) => !p[2])?.[0], ve = abierto ?? sig;
   return (
     <>
-      <header className="cab plano"><h1>Puesta en marcha</h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
+      <header className="cab plano"><h1><span className="pluma">Puesta en marcha</span></h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
       <p className="flojo cuantos">{n === pasos.length ? "Está todo." : `${n} de ${pasos.length}. Puedes dejarlo a medias y seguir otro día.`}</p>
       {navigator.brave && <p className="ojo cuantos">Estás en Brave. Desde el paso 3 abre esta página en Chrome: aquí puede que no funcione hablarle a la app.</p>}
       <ol className="marcha">{pasos.map(([id, t, ok, x], i) => <li key={id} className={(ok ? "ok" : "") + (ve === id ? " ve" : "")}><button type="button" aria-expanded={ve === id} onClick={() => ponA(ve === id ? "" : id)}><i>{ok ? <Check size={18} strokeWidth={2.2} aria-label="Hecho" /> : i + 1}</i><b>{t}</b></button>{ve === id && <div>{x}</div>}</li>)}</ol>

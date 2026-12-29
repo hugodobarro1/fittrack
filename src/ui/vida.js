@@ -15,13 +15,14 @@ export function dibuja(svg, { delay = 0, dura = 620 } = {}) {
 }
 
 // Da vida a lo que haya dentro de `caja`: lo que se ve, en orden; lo de más abajo, cuando se llega.
-export function vida(caja, espera = 30) {
+// En una hoja, que sube desde abajo, no se espera a verla: lo que va a caber se anima ya (`sube`).
+export function vida(caja, espera = 30, sube = false) {
   if (!caja || quieto() || !window.IntersectionObserver) return () => {};
   const vistos = new Set(), todos = [...caja.querySelectorAll(TITULO + "," + RENGLON)].filter((x) => !x.closest(FUERA));
   // Si un renglón ya se anima, lo de dentro va con él
   const l = todos.filter((x) => !todos.some((y) => y !== x && y.contains(x)));
   let turno = espera, limpia;
-  const io = new IntersectionObserver((es) => {
+  const mira = (es) => {
     for (const e of es) {
       const x = e.target;
       if (!e.isIntersecting || vistos.has(x)) continue;
@@ -31,10 +32,41 @@ export function vida(caja, espera = 30) {
       turno = Math.min(turno + 26, 380);
     }
     clearTimeout(limpia); limpia = setTimeout(() => { turno = 0; }, 120);
-  });
-  l.forEach((x) => io.observe(x));
+  };
+  const io = new IntersectionObserver(mira, { rootMargin: "0px 0px 48px" }), y0 = caja.getBoundingClientRect().top, pie = (x) => x.closest("footer");
+  if (sube) mira([...l.filter(pie), ...l.filter((x) => !pie(x) && x.getBoundingClientRect().top - y0 < innerHeight)].map((target) => ({ target, isIntersecting: true })));
+  l.forEach((x) => { if (!vistos.has(x)) io.observe(x); });
   return () => { clearTimeout(limpia); io.disconnect(); };
 }
 
 // Al tachar algo, una gota de tinta que se abre
 export const gota = (x) => { if (!quieto()) x.animate([{ transform: "scale(.7)", opacity: 0.9, borderWidth: "3px" }, { transform: "scale(2)", opacity: 0, borderWidth: "0px" }], { duration: 520, easing: "ease-out", pseudoElement: "::after" }); };
+
+// Una hoja que se cierra baja y se va, la cierre quien la cierre: se anima una copia, que ya no se puede tocar.
+export function vete(velo) {
+  if (!velo?.isConnected || quieto()) return;
+  const x = velo.cloneNode(true), h = x.querySelector(".hoja"), y = velo.querySelector(".dentro")?.scrollTop || 0;
+  x.inert = true; x.setAttribute("aria-hidden", "true"); x.classList.add("ida1");
+  x.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+  (document.querySelector(".movil") || document.body).append(x); if (y) x.querySelector(".dentro").scrollTop = y;
+  x.animate([{ backgroundColor: getComputedStyle(velo).backgroundColor }, { backgroundColor: "#0000" }], { duration: 260, fill: "forwards" });
+  h.animate([{ transform: "none" }, { transform: "translateY(102%)" }], { duration: 260, easing: "cubic-bezier(.5,0,.9,.5)", fill: "forwards" }).finished.finally(() => x.remove());
+}
+
+// Lo comprado salta de su fila a la cesta. Dos movimientos a la vez, uno a lo ancho y otro a lo alto, hacen el arco.
+export function salta(de, a) {
+  if (!de || !a || quieto()) return Promise.resolve();
+  const p = de.getBoundingClientRect(), q = a.getBoundingClientRect(), fuera = document.createElement("div"), x = de.cloneNode(true), t = 520;
+  Object.assign(fuera.style, { position: "fixed", left: p.left + "px", top: p.top + "px", zIndex: 14, pointerEvents: "none" });
+  fuera.setAttribute("aria-hidden", "true"); fuera.append(x); document.body.append(fuera);
+  const dx = q.left + q.width / 2 - p.left - p.width / 2, dy = q.top + q.height * 0.35 - p.top - p.height / 2, alto = Math.max(Math.min(0, dy) - 46, 44 - p.top); // nunca por encima de la pestaña de la música
+  x.animate([{ transform: "none", easing: "cubic-bezier(.2,.7,.4,1)" }, { transform: `translateY(${alto}px) rotate(14deg) scale(.9)`, offset: 0.68, easing: "cubic-bezier(.6,0,.9,.6)" }, { transform: `translateY(${dy}px) rotate(24deg) scale(.55)` }], { duration: t, fill: "forwards" });
+  return fuera.animate([{ transform: "none" }, { transform: `translateX(${dx}px)` }], { duration: t, easing: "cubic-bezier(.35,.1,.6,1)", fill: "forwards" }).finished.catch(() => {}).then(() => fuera.remove());
+}
+
+// El pulso de la mano: tres temblores casi iguales que los dibujos vivos van alternando (vida.css)
+if (typeof document !== "undefined" && document.body) {
+  const s = document.createElement("div"); s.hidden = false; s.className = "oculto"; s.setAttribute("aria-hidden", "true");
+  s.innerHTML = `<svg width="0" height="0">${[2, 9, 17].map((k, i) => `<filter id="pulso${i}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="${k}"/><feDisplacementMap in="SourceGraphic" scale="1.5" xChannelSelector="R" yChannelSelector="G"/></filter>`).join("")}</svg>`;
+  document.body.append(s);
+}

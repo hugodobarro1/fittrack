@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Linea, useAbrir } from "./Hoy.jsx";
+import { Titulo } from "../ui/comun.jsx";
 import { useLocal } from "../lib/store.js";
 import { val } from "../lib/registros.js";
 import { agenda, eventos, tareas, tocaCinta, tocaEntreno } from "../lib/motor.js";
@@ -16,7 +17,7 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
   const m = deIso(mes + "-01");
   return (
     <>
-      <header className="cab plano"><h1>{MESES[m.getMonth()].replace(/^./, (c) => c.toUpperCase())}<small>{m.getFullYear()}</small></h1>
+      <header className="cab plano"><Titulo key={mes} sub={m.getFullYear()}>{MESES[m.getMonth()].replace(/^./, (c) => c.toUpperCase())}</Titulo>
         <a href="#hoy" className="redondo cierra" aria-label="Cerrar la agenda"><X size={20} strokeWidth={1.5} /></a></header>
       <div className="flechas"><button type="button" className="icono" aria-label="Mes anterior" onClick={() => mueve(-1)}><ChevronLeft strokeWidth={1.4} /></button><button type="button" className="enlace" onClick={() => { ponM(hoy.slice(0, 7)); pon(hoy); }}>Hoy</button><button type="button" className="icono" aria-label="Mes siguiente" onClick={() => mueve(1)}><ChevronRight strokeWidth={1.4} /></button></div>
       <div className="mes" role="grid" aria-label="Calendario">

@@ -71,7 +71,7 @@ export default function Charla({ R, hoy, ruta }) {
   let dia = null;
   return (
     <div className="charla">
-      <header className="cab plano"><h1>Tu equipo</h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
+      <header className="cab plano"><h1><span className="pluma">Tu equipo</span></h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
       <div className="hilo1" aria-live="polite">
         {!l.length && !v && <div className="saluda"><p>Aquí están tu nutricionista, tu entrenador y quien cuida de la app. Escribe y contesta quien toque.</p>{IDEAS.map(([k, x]) => <button type="button" key={k} onClick={() => manda(x)}>{x}</button>)}</div>}
         {l.map((m, i) => { const nuevo = m.fecha !== dia; dia = m.fecha; return [nuevo && <time key={"d" + m.id}>{cuando(m.fecha, hoy)}</time>,
