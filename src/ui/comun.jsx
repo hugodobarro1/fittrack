@@ -46,7 +46,7 @@ export function Hoja({ titulo, cerrar, children, pie, entera }) {
   useEffect(() => {
     const antes = document.activeElement;
     ref.current?.focus();
-    const fin = vida(ref.current, 160);
+    const fin = vida(ref.current, 120);
     const f = (e) => { if (e.key === "Escape") cerrar(); };
     addEventListener("keydown", f);
     document.documentElement.classList.add("quieto");
