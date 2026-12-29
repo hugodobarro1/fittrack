@@ -36,7 +36,7 @@ export function Descanso({ v, grande }) {
   useEffect(() => { if (q === 0 && v.descanso && Date.now() - v.descanso < 1500) navigator.vibrate?.([200, 100, 200]); }, [q]);
   if (q <= 0) return null;
   return <div className={"descanso" + (grande ? " g" : "")} role="timer"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" /><circle cx="50" cy="50" r="44" className="v" strokeDasharray={`${(Math.min(1, q / tot)) * 276.5} 277`} transform="rotate(-90 50 50)" /></svg><b>{reloj(q)}</b><span>Descansa</span>
-    {v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]]?.t !== "aprox" && <div className="rir" role="group" aria-label="Cuántas más te salían"><span>¿Cuántas más te salían?</span>{[0, 1, 2, 3].map((n) => <button type="button" key={n} aria-pressed={v.ejercicios[v.hecha[0]].series[v.hecha[1]].rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 3 ? "3+" : n}</button>)}</div>}
+    {v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]]?.t !== "aprox" && <div className="rir" role="group" aria-label="Cuántas más te salían"><span>¿Cuántas más te salían?</span>{[0, 1, 2, 3, 4].map((n) => <button type="button" key={n} aria-pressed={v.ejercicios[v.hecha[0]].series[v.hecha[1]].rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 4 ? "4+" : n}</button>)}</div>}
     <button type="button" onClick={() => A.vivo((x) => ({ ...x, descanso: (x.descanso || Date.now()) + 30000 }))}>+30 s</button><button type="button" onClick={() => A.vivo((x) => ({ ...x, descanso: null }))}>Saltar</button></div>;
 }
 
@@ -76,13 +76,13 @@ function Calienta({ v, espera, listo }) {
 }
 
 function Serie({ R, v, ej, si }) {
-  const e = v.ejercicios[ej], s = e.series[si], L = ejercicio(R, e.n), g = A.sugiere(R, e.n, si), P = pauta(R, v.nombre, e.n), prev = e.series[si - 1], [ver, ponV] = useState(false);
-  const kg = s.kg ?? (prev?.t === s.t ? prev.kg : null) ?? g.kg ?? 0, re = s.reps ?? g.reps, ult = A.ultimaVez(R, e.n), u = ult?.[Math.min(si, ult.length - 1)];
+  const e = v.ejercicios[ej], s = e.series[si], L = ejercicio(R, e.n), g = A.sugiere(R, e.n, si), P = pauta(R, v.nombre, e.n), [ver, ponV] = useState(false);
+  const kg = s.kg ?? g.kg ?? 0, re = s.reps ?? g.reps, ult = A.ultimaVez(R, e.n), u = ult?.[Math.min(si, ult.length - 1)];
   const tipo = TIPO_SERIE[s.t] === "Serie" ? "" : `, ${TIPO_SERIE[s.t].toLowerCase()}`;
   return <><div className="cuerpo">
     <button type="button" className="gesto" aria-label="Ver la técnica" onClick={() => ponV(true)}><Figura key={e.n} n={e.n} viva size="100%" /><span>{L.cues[si % (L.cues.length || 1)]}</span></button>
     <h1>{e.n}<small>Serie {si + 1} de {e.series.length}{tipo}. {u ? `La última vez, ${kgs(u, L.bw)}${L.bw ? " repeticiones" : ""}` : `Busca entre ${P.reps[0]} y ${P.reps[1]} repeticiones`}</small></h1>
-    {g.sube && <p className="sube">Hoy sube el peso, lo mínimo que puedas.</p>}{g.primera && si === 0 && <p className="flojo">Es un peso de prueba. Si al acabar no te sobran 3 repeticiones, o te sobran más, cámbialo en la siguiente.</p>}{P.nota && <p className="flojo">{P.nota}</p>}
+    {g.por && s.kg === null && s.reps === null && <p className={g.sube ? "sube" : "flojo"}>{g.por}</p>}{g.primera && si === 0 && <p className="flojo">Es un peso de prueba. Al acabar, dime cuántas más te salían y te ajusto el siguiente.</p>}{P.nota && <p className="flojo">{P.nota}</p>}
     <div className="numeros">{!L.bw && <Numero n={`kg ${comoSePesa(e.n)}`.trim()} id="n-kg" v={kg} paso={1} pon={(kg) => A.serie(ej, si, { kg })} />}<Numero n={e.n === "Plancha" ? "segundos" : "repes"} id="n-re" v={re} paso={e.n === "Plancha" ? 5 : 1} pon={(reps) => A.serie(ej, si, { reps })} /></div></div>
     <footer className="abajo"><button type="button" className="pri" onClick={() => fluido(() => A.serie(ej, si, { ok: true, kg: L.bw ? 0 : kg, reps: re }), "paso")}>Serie hecha</button><Vecinos v={v} ej={ej} /></footer>
     {ver && <Tecnica R={R} n={e.n} cerrar={() => ponV(false)} />}</>;
@@ -94,13 +94,13 @@ function Vecinos({ v, ej }) {
 
 function Pausa({ R, v, ej }) {
   useAhora(250);
-  const ms = v.descanso - Date.now(), q = Math.max(0, Math.ceil(ms / 1000)), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), g = A.sugiere(R, e.n, si), prev = e.series[si - 1], h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], sigue = () => fluido(() => A.vivo((x) => ({ ...x, descanso: null })), "paso");
-  const kg = prev?.t === e.series[si].t && prev?.kg ? prev.kg : g.kg;
+  const ms = v.descanso - Date.now(), q = Math.max(0, Math.ceil(ms / 1000)), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), g = A.sugiere(R, e.n, si), h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], sigue = () => fluido(() => A.vivo((x) => ({ ...x, descanso: null })), "paso");
+  const kg = e.series[si].kg ?? g.kg, pide = h && h.t !== "aprox" && !pauta(R, v.nombre, v.ejercicios[v.hecha[0]].n).fijo;
   useEffect(() => { if (q > 0 && q <= 3) pita(1); }, [q]);
   return <><div className="cuerpo pausa">
     <div className={"aro" + (q <= 3 ? " ya" : "")} role="timer"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" className="v" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, ms / (v.total || 90000))) }} /></svg><b><Cifras t={q <= 3 ? String(q) : reloj(q)} ya={q <= 3} /></b><span>{q <= 3 ? "Prepárate" : "Descansa"}</span></div>
-    {h && h.t !== "aprox" && <fieldset className="rir"><legend>¿Cuántas más te salían?</legend>{[0, 1, 2, 3].map((n) => <button type="button" key={n} aria-pressed={h.rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 3 ? "3+" : n}</button>)}</fieldset>}
-    <div className="viene"><Figura n={e.n} size={76} /><span><small>Luego</small><b>{e.n}</b><small>Serie {si + 1} de {e.series.length}{kg ? `, ${n1(kg)} kg` : ""}</small></span></div></div>
+    {pide && <fieldset className="rir"><legend>¿Cuántas más te salían?</legend>{[0, 1, 2, 3, 4].map((n) => <button type="button" key={n} aria-pressed={h.rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 4 ? "4+" : n}</button>)}</fieldset>}
+    <div className="viene"><Figura n={e.n} size={76} /><span><small>Luego</small><b>{e.n}</b><small>Serie {si + 1} de {e.series.length}{kg ? `, ${n1(kg)} kg` : ""}{g.reps ? ` × ${g.reps}` : ""}</small></span></div>{h?.rir !== undefined && v.hecha[0] === ej && g.por && <p className="porque" key={g.por}>{g.por}</p>}</div>
     <footer className="abajo"><div className="par"><button type="button" className="sec" onClick={() => A.vivo((x) => ({ ...x, descanso: (x.descanso || Date.now()) + 30000, total: (x.total || 90000) + 30000 }))}>+30 s</button><button type="button" className="pri" onClick={sigue}>Seguir ya</button></div>
       {h && <button type="button" className="enlace" onClick={() => fluido(() => { const [a, b] = v.hecha; A.vivo((x) => { x.ejercicios[a].series[b].ok = false; x.ej = a; x.descanso = null; x.hecha = null; return x; }); }, "paso")}>Corregir la serie anterior</button>}</footer></>;
 }

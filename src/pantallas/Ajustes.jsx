@@ -157,7 +157,7 @@ export function PlanNuevo({ codigo, id }) {
     {id && <button type="button" className="enlace" onClick={() => { di("Descartado", escribe({ ["propuesta/" + id]: null })); cerrar(); }}>No lo quiero</button>}</Hoja>;
 }
 export default function Ajustes() {
-  const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [copia, ponCo] = useState(null), [pl, ponPl] = useState(null);
+  const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), dis = val(R, "cfg/discos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [copia, ponCo] = useState(null), [pl, ponPl] = useState(null);
   const P = (k) => (v) => escribe({ "cfg/perfil": { ...p, [k]: v } }), H = (k) => (v) => escribe({ "cfg/horario": { ...val(R, "cfg/horario", {}), [k]: v } });
   const alt = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const dias = (k) => <Chips label={k} v={h[k]} pon={(d) => H(k)(alt(h[k], d).sort())} ops={DIAS.map((d, i) => [i, d.slice(0, 3)])} />;
@@ -190,6 +190,9 @@ export default function Ajustes() {
         <p className="flojo chico">Si tienes una alergia seria, revisa siempre las etiquetas: aquí no se controlan las trazas.</p></section>
       <section><h2>Tu horario</h2><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div>
         <h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</section>
+      <section><h2>Tus discos</h2><p>Dime cuántos tienes de cada uno y subo el peso lo justo. Mientras no lo sepa, subo de 2 en 2 kg.</p>
+        {[0.5, 1, 1.25, 2, 2.5, 5].map((k) => <div className="fila" key={k}><span><b>{k.toLocaleString("es-ES")} kg</b></span><Contador label={`discos de ${k} kg`} v={dis.d?.[k] || 0} max={20} pon={(n) => escribe({ "cfg/discos": { ...dis, d: { ...dis.d, [k]: n } } })} /></div>)}
+        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div></section>
       <section><h2>Suplementos</h2>{Object.entries(SUPLEMENTOS).map(([id, s]) => { const on = act.find((a) => a.id === id); return (
         <div className="supl" key={id}><div className="fila"><span><b>{s.n}</b><small>{s.nivel === "si" ? "Merece la pena para ti" : "Solo en algunos casos"}. {s.dosis}</small></span><button type="button" role="switch" aria-checked={!!on} aria-label={s.n} className="inter" onClick={() => escribe({ "cfg/suplementos": { ...sup, [id]: { ...sup[id], on: !on, stock: sup[id]?.stock ?? null } } })} /></div>
           <p className="flojo">{s.por} {s.fuente && <a href={s.fuente} target="_blank" rel="noreferrer">{s.fn}</a>}</p>

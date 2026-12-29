@@ -56,7 +56,7 @@ function actual(R, v) {
   const ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok);
   if (si < 0) return { ej, e, si };
   const s = e.series[si], g = E.sugiere(R, e.n, si), bw = ejercicio(R, e.n).bw;
-  return { ej, e, si, bw, kg: bw ? 0 : s.kg ?? (e.series[si - 1]?.t === s.t ? e.series[si - 1].kg : null) ?? g.kg ?? 0, reps: s.reps ?? g.reps };
+  return { ej, e, si, bw, kg: bw ? 0 : s.kg ?? g.kg ?? 0, reps: s.reps ?? g.reps };
 }
 function vivoVa(R, v, ahora) {
   const a = actual(R, v), L = ejercicio(R, a.e.n), fin = v.ejercicios.every((e) => e.series.every((s) => s.ok)), sig = v.ejercicios[a.ej + 1];

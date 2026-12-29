@@ -265,3 +265,45 @@ describe("Arranque de las comidas", () => {
     expect(val(pon(A, aplica(n, A, lun)), "cfg/horario")).toEqual({ Desayuno: "09:15", diasCocina: [2, 4] });
   });
 });
+
+describe("El peso de la siguiente serie, con la regla del entrenador", () => {
+  const A = "Pecho, dominadas y pierna", B = "Remo, hombro y pierna", cfg = (x = {}) => ({ "cfg/entreno": { arranque: { "Press mancuernas": 12, "Remo con barra": 20 }, ...x } });
+  const hecha = (n, series, fecha = "2026-12-20", id = "a", nombre = A) => ({ ["sesion/" + id]: { nombre, fecha, min: 30, ejercicios: [{ n, series: series.map((s) => ({ t: "normal", ...s })) }] } });
+  // Hace la primera serie de hoy y mira qué propone para la segunda.
+  const luego = (ses, n, kg, reps, rir, x = {}) => {
+    let R = pon(pon({}, cfg()), x); R = pon(R, E.empieza(R, ses)); const ej = val(R, "vivo").ejercicios.findIndex((e) => e.n === n);
+    R = pon(R, E.serie(R, ej, 0, { ok: true, kg, reps })); const v = structuredClone(val(R, "vivo")); v.ejercicios[ej].series[0].rir = rir; return E.sugiere(pon(R, { vivo: v }), n, 1, ses);
+  };
+  const hist = (n, kg, reps, nombre) => hecha(n, [{ kg, reps }, { kg, reps }], hoy, "z", nombre);
+  it("en el mismo día", () => {
+    expect(luego(A, "Press mancuernas", 12, 8, 4)).toMatchObject({ kg: 14, reps: 8 });
+    expect(luego(A, "Press mancuernas", 12, 8, 4, hist("Press mancuernas", 12, 8))).toMatchObject({ kg: 12, reps: 10 });
+    expect(luego(B, "Remo con barra", 20, 10, 4, hist("Remo con barra", 20, 10, B))).toMatchObject({ kg: 22, reps: 10 });
+    expect(luego(A, "Press mancuernas", 12, 9, 2)).toMatchObject({ kg: 12, reps: 8 });
+    expect(luego(A, "Press mancuernas", 12, 8, 1)).toMatchObject({ kg: 10, reps: 8 });
+    expect(luego(A, "Dominadas", 0, 4, 1)).toMatchObject({ kg: 0, reps: 2 });
+    expect(luego(A, "Press mancuernas", 12, 9, 3)).toMatchObject({ kg: 12, reps: 9 });
+    expect(luego(A, "Press mancuernas", 12, 9, undefined)).toMatchObject({ kg: 12, reps: 9 });
+    expect(luego(A, "Press mancuernas", 12, 6, 4)).toMatchObject({ kg: 10, reps: 8 }); // no llegó al mínimo
+    expect(luego(A, "Press mancuernas", 2, 8, 0)).toMatchObject({ kg: 2, reps: 6 }); // no hay menos peso
+    expect(luego(B, "Dominadas fáciles", 0, 3, 4)).toMatchObject({ reps: 3 });
+  });
+  it("sus discos mandan", () => {
+    expect(luego(A, "Press mancuernas", 12, 8, 4, { "cfg/discos": { d: { 0.5: 4 } } })).toMatchObject({ kg: 13 });
+    expect(luego(A, "Press mancuernas", 12, 8, 4, { "cfg/discos": { d: { 0.5: 2, 2: 4 } } })).toMatchObject({ kg: 16 }); // con dos no llega para las dos manos
+    expect(luego(A, "Press mancuernas", 12, 8, 4, { "cfg/discos": { maxMano: 12 } })).toMatchObject({ kg: 12, reps: 9 });
+  });
+  it("el próximo día", () => {
+    const d = (n, l, x = {}, i = 0) => E.sugiere(pon(pon({}, cfg(x.cfg)), x.R || hecha(n, l)), n, i, x.s || A, x.hoy || "2026-12-24");
+    const C = { cfg: { fase: "construir" } }, tres = (kg, reps, rir) => [{ kg, reps, rir }, { kg, reps, rir }, { kg, reps, rir }];
+    expect(d("Elevaciones laterales", tres(4, 20, 2), C)).toMatchObject({ kg: 4, reps: 21 });
+    expect(d("Elevaciones laterales", tres(4, 24, 2), C)).toMatchObject({ kg: 6, reps: 12 });
+    expect(d("Press mancuernas", tres(12, 8, 1))).toMatchObject({ kg: 12, reps: 8 });
+    expect(d("Press mancuernas", [], { R: { ...hecha("Press mancuernas", tres(12, 8, 1), "2026-12-18"), ...hecha("Press mancuernas", tres(12, 8, 0), "2026-12-22", "b") } })).toMatchObject({ kg: 10, reps: 8 });
+    expect(d("Press mancuernas", tres(12, 10, 4))).toMatchObject({ kg: 12, reps: 12 });
+    expect(d("Remo con barra", tres(20, 10, 4), { s: B })).toMatchObject({ kg: 22, reps: 10 });
+    expect(d("Press mancuernas", tres(12, 10, 3), { hoy: "2027-01-10" })).toMatchObject({ kg: 10, reps: 8 });
+    expect([0, 1].map((i) => d("Dominadas", [{ kg: 0, reps: 5, rir: 3 }, { kg: 0, reps: 4, rir: 3 }], {}, i).reps)).toEqual([5, 5]);
+    expect(d("Sentadilla búlgara", [{ kg: 0, reps: 12 }, { kg: 0, reps: 12 }])).toMatchObject({ kg: 2, reps: 8 });
+  });
+});

@@ -3,24 +3,13 @@
 import { lista, nuevoId, val } from "./registros.js";
 import { cinta, ejercicio, pauta, planEntreno, tramoDe } from "./motor.js";
 import { iso } from "./fecha.js";
+import { sugiere } from "./carga.js";
 
 export const ultimaVez = (R, ej) => {
   const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
   return s?.ejercicios.find((e) => e.n === ej).series || null;
 };
-// Doble progresión: suma repeticiones hasta el tope de la fase y entonces sube 2 kg.
-export function sugiere(R, ej, i, sesion = val(R, "vivo")?.nombre) {
-  const bw = ejercicio(R, ej).bw, P = pauta(R, sesion, ej), [min, max] = P.reps, t = P.series[i] || P.series.at(-1);
-  const u = ultimaVez(R, ej)?.filter((x) => x.t !== "aprox");
-  if (!u?.length) { // la primera vez, el peso de salida que haya puesto el entrenador (cfg/entreno.arranque)
-    const a = bw ? 0 : val(R, "cfg/entreno", {}).arranque?.[ej] ?? null;
-    return { kg: a && t === "aprox" ? Math.round(a * 0.6) : a, reps: t === "aprox" ? 6 : min, ...(!bw && a !== null ? { primera: true } : {}) };
-  }
-  const s = u[Math.min(i, u.length - 1)], sube = !bw && u.every((x) => x.reps >= max), kg = sube ? s.kg + (P.sube || 2) : s.kg;
-  if (P.fijo) return { kg: s.kg, reps: min };
-  if (t === "aprox") return { kg: bw ? 0 : Math.round(kg * 0.6), reps: 6, sube };
-  return { kg, reps: bw ? s.reps + 1 : sube ? min : Math.max(min, Math.min(max, s.reps + 1)), sube };
-}
+export { sugiere };
 export function nuevoEjercicio(R, n, sesion) {
   const P = pauta(R, sesion, n);
   return { n, m: ejercicio(R, n).muscle, pausa: P.pausa, series: P.series.map((t) => ({ t, kg: null, reps: null, ok: false })) };
@@ -28,11 +17,11 @@ export function nuevoEjercicio(R, n, sesion) {
 export const empieza = (R, nombre) => ({ vivo: { nombre, ini: Date.now(), ej: 0, ejercicios: planEntreno(R).sesiones[nombre].map((e) => nuevoEjercicio(R, e.n || e, nombre)) } });
 export function serie(R, ei, si, dato) {
   const v = structuredClone(val(R, "vivo")), s = v.ejercicios[ei].series[si];
-  const sug = sugiere(R, v.ejercicios[ei].n, si), prev = v.ejercicios[ei].series[si - 1];
+  const sug = sugiere(R, v.ejercicios[ei].n, si);
   Object.assign(s, dato);
   if (dato.ok) {
     v.hecha = [ei, si]; v.cal = true;
-    s.kg ??= (prev && prev.t === s.t ? prev.kg : null) ?? sug.kg ?? 0; s.reps ??= sug.reps;
+    s.kg ??= sug.kg ?? 0; s.reps ??= sug.reps;
     v.descanso = Date.now() + (s.t === "aprox" ? 60 : v.ejercicios[ei].pausa || 90) * 1000;
     v.total = v.descanso - Date.now();
     if (v.ejercicios[ei].series.every((x) => x.ok)) { const falta = (e) => e.series.some((x) => !x.ok), luego = v.ejercicios.findIndex((e, i) => i > ei && falta(e)), sig = luego >= 0 ? luego : v.ejercicios.findIndex(falta); if (sig >= 0) v.ej = sig; else v.descanso = null; }
