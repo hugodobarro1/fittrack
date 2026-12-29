@@ -24,7 +24,7 @@
   function recibe(j) {
     pidiendo = false; fallos = 0;
     if (datos && datos.ver !== j.ver) return location.reload();
-    datos = j; if (!vista) vista = PintaTele.monta(raiz, trae);
+    datos = j; if (!vista) vista = PintaTele.monta(raiz, trae, function (que, bien, mal) { que.casa = casa; pide("spotify", que, bien, mal); });
     vista.roto(""); vista.recibe(j);
   }
   // `hacer`: lo que se ha pulsado con el mando, o nada para solo preguntar
@@ -46,9 +46,9 @@
   // Con el puntero, tocar el borde izquierdo o el derecho pasa de pantalla
   raiz.addEventListener("click", function (ev) {
     var x = ev.target, w = window.innerWidth; while (x && x !== raiz) { if (x.tagName === "BUTTON") return; x = x.parentNode; }
-    if (vista && !vista.viva() && (ev.clientX < w * .14 || ev.clientX > w * .86)) vista.a(vista.pase() + (ev.clientX < w / 2 ? -1 : 1));
+    if (vista && !vista.viva() && !vista.tapada() && (ev.clientX < w * .14 || ev.clientX > w * .86)) vista.a(vista.pase() + (ev.clientX < w / 2 ? -1 : 1));
   }, false);
-  D.onkeydown = function (ev) { ev = ev || window.event; if (ev.keyCode === 13 || ev.keyCode > 36 && ev.keyCode < 41) agranda(); if (vista && vista.tecla(ev.keyCode) && ev.preventDefault) ev.preventDefault(); };
+  D.onkeydown = function (ev) { ev = ev || window.event; if (ev.keyCode === 13 || ev.keyCode > 36 && ev.keyCode < 41) agranda(); if (vista && (vista.tecla(ev.keyCode) || !ev.ctrlKey && !ev.metaKey && vista.letra(ev.key)) && ev.preventDefault) ev.preventDefault(); };
   setInterval(avisa, 1000);
   setInterval(function () { var t = ahora() - ultima; if (casa && t > (!datos ? 15000 : vista && vista.viva() ? 4000 : 20000)) trae(); }, 1000);
   casa = lee("casa");
