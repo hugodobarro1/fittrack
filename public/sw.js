@@ -11,13 +11,28 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return r; })));
   }
 });
-// Un aviso: se enseña, y al tocarlo se abre la app en su sitio.
+// Un aviso: se enseña con sus botones. Al tocarlo se abre la app en su sitio; con un botón se contesta sin abrirla.
+const aviso = (titulo, o) => self.registration.showNotification(titulo, { icon: "/icono-192.png", badge: "/insignia.png", lang: "es", ...o });
+const botones = (l) => (l || []).map(([action, title]) => ({ action, title }));
 self.addEventListener("push", (e) => {
   let a = {}; try { a = e.data.json(); } catch { /* sin datos */ }
-  e.waitUntil(self.registration.showNotification(a.titulo || "Hoy", { body: a.texto || "", icon: "/icono-192.png", badge: "/insignia.png", tag: a.k || "hoy", data: { ir: a.ir || "hoy" }, lang: "es" }));
+  e.waitUntil(aviso(a.titulo || "Hoy", { body: a.texto || "", tag: a.k || "hoy", renotify: true, data: { ir: a.ir || "hoy", vale: a.vale, titulo: a.titulo, botones: a.botones }, actions: botones(a.botones) }));
 });
+async function contesta(que, tag, d) {
+  try {
+    const r = await fetch("/api/avisos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vale: d.vale, que }) }), x = await r.json();
+    if (r.status === 404) return aviso("Ese aviso ya ha caducado", { body: "Tócalo y lo marcas en la app.", tag, silent: true, data: { ir: d.ir } });
+    if (!r.ok) throw 0;
+    // Confirma sin hacer ruido y se quita solo.
+    await aviso(x.dicho, { body: x.deshacer ? "Si ha sido sin querer, deshazlo." : "", tag, silent: true, data: d, actions: x.deshacer ? botones([["deshaz", "Deshacer"]]) : [] });
+    await new Promise((s) => setTimeout(s, x.deshacer ? 7000 : 3500));
+    for (const n of await self.registration.getNotifications({ tag })) if (n.title === x.dicho) n.close();
+  } catch { await aviso("No se ha guardado", { body: `${d.titulo}. Prueba otra vez cuando tengas conexión.`, tag, silent: true, data: d, actions: botones(d.botones) }); }
+}
 self.addEventListener("notificationclick", (e) => {
+  const d = e.notification.data || {}, tag = e.notification.tag;
   e.notification.close();
-  const u = "/#" + e.notification.data.ir;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (l) => { const c = l.find((x) => !new URL(x.url).pathname.startsWith("/tv")); if (!c) return self.clients.openWindow(u); await c.focus(); return c.postMessage({ ir: e.notification.data.ir }); }));
+  if (e.action && d.vale) return e.waitUntil(contesta(e.action, tag, d));
+  const u = "/#" + d.ir;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (l) => { const c = l.find((x) => !new URL(x.url).pathname.startsWith("/tv")); if (!c) return self.clients.openWindow(u); await c.focus(); return c.postMessage({ ir: d.ir }); }));
 });

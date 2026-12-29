@@ -8,12 +8,15 @@ import { pausa } from "../src/lib/pausa.js";
 import { val } from "../src/lib/registros.js";
 import { recibePlan } from "../src/lib/servidor-plan.js";
 import { iso } from "../src/lib/fecha.js";
+import { contesta, pasada } from "../src/lib/servidor-avisos.js";
+import { botones } from "../src/lib/responde.js";
+import { delDia } from "../src/lib/recordatorios.js";
 
 // Un Redis de mentira con lo justo, incluido el guion que guarda los cambios.
 function almacen() {
   const m = new Map(), h = (k) => (m.has(k) ? m : m.set(k, new Map())).get(k);
   return { m, get: async (k) => m.get(k) ?? null, set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1,
-    sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0, smembers: async (k) => [...(m.get(k) || [])], hgetall: async (k) => (m.has(k) ? Object.fromEntries(h(k)) : null), hdel: async () => 1, hsetnx: async () => 1,
+    sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0, smembers: async (k) => [...(m.get(k) || [])], hgetall: async (k) => (m.has(k) ? Object.fromEntries(h(k)) : null), hdel: async (k, f) => +h(k).delete(f), hsetnx: async (k, f, v) => (h(k).has(f) ? 0 : (h(k).set(f, v), 1)), hset: async (k, o) => { for (const [f, v] of Object.entries(o)) h(k).set(f, v); return 1; }, hlen: async (k) => (m.has(k) ? h(k).size : 0),
     eval: async (_l, [kc, kr], a) => { const c = h(kc); let rev = +m.get(kr) || 0, cambia = false; for (let i = 2; i < a.length; i += 3) { const [t] = (c.get(a[i]) || "-1|").split("|"); if (+a[i + 1] > +t) { if (!cambia) { cambia = true; rev++; } c.set(a[i], `${a[i + 1]}|${rev}|${a[i + 2]}`); } } m.set(kr, String(rev)); return [rev, ...[...c].filter(([, v]) => +v.split("|")[1] > +a[0]).flat()]; } };
 }
 const O = "https://x.app", V = "https://claude.ai/api/mcp/auth_callback", ver = "v".repeat(50), reto = createHash("sha256").update(ver).digest("base64url");
@@ -105,5 +108,33 @@ describe("conector", () => {
     await escribeCasa(r, casaDe(id), pausa(await lee(), hoy), await lee());
     await haz(r, id, "hablado", { papel: "nutricion", texto: "Empieza el lunes 11." });
     const { texto } = await haz(r, id, "situacion", { papel: "entreno" }); expect(texto).toContain("Ha parado el plan"); expect(texto).toContain("Empieza el lunes 11.");
+  });
+});
+
+describe("contestar un aviso sin abrir la app", () => {
+  process.env.TZ = "Europe/Madrid";
+  const d = new Date(2027, 1, 3, 13, 30), f = iso(d), salen = [], envia = async (_s, c) => { salen.push(JSON.parse(c)); };
+  const da = async (min) => { salen.length = 0; await pasada(r, casa, () => new Date(+d + min * 60e3), envia); return salen; };
+  it("hecho, deshacer y más tarde", async () => {
+    let R = await leeCasa(r, casa);
+    await escribeCasa(r, casa, { "tarea/z": { n: "Llamar", fecha: f, hora: "13:30" }, "cfg/pausa": null }, R, +d);
+    await r.hset("subs:" + id, { a: JSON.stringify({ endpoint: "x" }) });
+    const a = (await da(0)).find((x) => x.k === "tareaz");
+    expect(a.botones.map((b) => b[0])).toEqual(["hecho", "luego"]); expect(a.vale).toMatch(/^[a-f0-9]{32}$/); expect(JSON.stringify(a)).not.toContain(casa);
+    expect((await contesta(r, a.vale, "hecho", casaDe)).deshacer).toBe(true);
+    R = await leeCasa(r, casa); expect(val(R, "tarea/z").hechas[f]).toBe(1);
+    await contesta(r, a.vale, "hecho", casaDe); R = await leeCasa(r, casa); expect(val(R, "tarea/z").hechas[f]).toBe(1); // dos toques no lo desmarcan
+    expect((await contesta(r, a.vale, "deshaz", casaDe)).dicho).toBe("Deshecho");
+    R = await leeCasa(r, casa); expect(val(R, "tarea/z").hechas?.[f]).toBeUndefined();
+    await contesta(r, a.vale, "luego", casaDe, +d);
+    expect((await da(30)).some((x) => x.k === "tareaz")).toBe(false);
+    expect((await da(60)).some((x) => x.k === "tareaz")).toBe(true);
+    expect((await da(75)).some((x) => x.k === "tareaz")).toBe(false);
+  });
+  it("la comida gasta el táper una sola vez y un vale inventado no sirve", async () => {
+    const R = await leeCasa(r, casa), c = delDia(R, d).find((x) => x.k === "comida-Comida"), v = (await da(-10)).find((x) => x.k === "comida-Comida") || null;
+    if (c && v) { await contesta(r, v.vale, "hecho", casaDe); expect(val(await leeCasa(r, casa), `comido/${f}/Comida`)).toBeTruthy(); }
+    expect(await contesta(r, "f".repeat(32), "hecho", casaDe)).toBeNull(); expect(await contesta(r, "x", "hecho", casaDe)).toBeNull();
+    expect(botones("semana")).toEqual([]);
   });
 });
