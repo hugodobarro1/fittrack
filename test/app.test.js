@@ -7,7 +7,7 @@ import { conversa, cuesta, revisaCharla } from "../src/lib/servidor-claude.js";
 import { subValida } from "../src/lib/servidor-avisos.js";
 import { agenda, avisos, cajones, compra, congelador, eventos, planEntreno, siguienteSesion, tocaCinta, tocaEntreno } from "../src/lib/motor.js";
 import { enPausa, inicio, pausa, reanuda } from "../src/lib/pausa.js";
-import { datosTele } from "../src/lib/tele.js";
+import { datosTele, haceTele } from "../src/lib/tele.js";
 import { fusiona, porRestaurar, val } from "../src/lib/registros.js";
 import * as H from "../src/lib/hacer.js";
 import * as E from "../src/lib/entreno.js";
@@ -193,7 +193,7 @@ describe("Pausa", () => {
     expect(avisos(P, a(H)).map((x) => x.k)).toEqual(["man-e"]);
     expect(avisos(P, a("2027-01-03"))).toEqual([]);
     expect(contexto(P, a(H))).toContain("En pausa");
-    expect(datosTele(P, a(H)).pases.map((x) => x.t)).toEqual(["hoy", "calendario"]);
+    const te = datosTele(P, a(H)); expect(te.pausa).toContain("En pausa"); expect(te.pases.map((x) => x.t)).toContain("entreno"); expect(JSON.stringify(te)).not.toContain('"hacer":{'); expect(haceTele(P, { que: "comer", slot: "Cena" }, +a(H))).toBe(null);
   });
   it("con fecha: compra el sábado, cocina el domingo y sigue sola el lunes", () => {
     expect(delDia(F, a("2027-01-08"))).toEqual([]);
@@ -314,4 +314,22 @@ prueba("la tele va en claro si no se toca y, de noche, solo desde las 20", () =>
   const R = (teles) => ({ "cfg/aspecto": { v: { teles }, t: 1 } }), a = (h) => new Date(2027, 0, 5, h);
   espera(teleOscura({}, a(23))).toBe(false); espera(teleOscura(R("oscuro"), a(12))).toBe(true);
   espera([7, 8, 19, 20].map((h) => teleOscura(R("noche"), a(h)))).toEqual([true, false, false, true]);
+});
+import { empieza as empiezaVivo } from "../src/lib/entreno.js";
+import { fusiona as junta } from "../src/lib/registros.js";
+import { planEntreno as planDe } from "../src/lib/motor.js";
+prueba("un entreno en marcha sale en la tele como «en curso», sin taparla, y se lleva entero con el mando", () => {
+  let R = {}, k = 1; const mete = (c) => { R = junta(R, Object.fromEntries(Object.entries(c).map(([q, v]) => [q, { v, t: ++k }]))); }, haz = (h) => { const c = haceTele(R, h, Date.now()); if (c) mete(c); return !!c; }, ve = () => datosTele(R, new Date());
+  mete(empiezaVivo(R, Object.keys(planDe(R).sesiones)[0]));
+  let t = ve(); espera(t.modo).toBe("pases"); espera(t.curso.paso).toBe("calienta"); espera(t.pases.at(-1).hacer).toEqual({ que: "abre" });
+  espera(haz({ que: "asaltos" })).toBe(true); espera(haz({ que: "asaltos" })).toBe(false);
+  espera(haz({ que: "asalto", i: 0 })).toBe(true); espera(haz({ que: "asalto", i: 0 })).toBe(false); espera(ve().curso.i).toBe(1);
+  haz({ que: "calentado" }); t = ve().curso; espera(t.paso).toBe("serie");
+  haz({ que: "hecha", si: t.si, ej: t.num }); t = ve().curso; espera(t.paso).toBe("descansa");
+  const antes = t.descansa; haz({ que: "mas" }); espera(ve().curso.descansa).toBeGreaterThan(antes + 28);
+  haz({ que: "rir", n: 2 }); espera(ve().curso.rir).toBe(2);
+  haz({ que: "corrige" }); t = ve().curso; espera([t.paso, t.si]).toEqual(["serie", 0]);
+  haz({ que: "ej", a: 1 }); espera(ve().curso.num).toBe(2);
+  for (let i = 0; i < 60 && ve().curso.paso !== "fin"; i++) { t = ve().curso; if (t.paso === "descansa") haz({ que: "sigue" }); else if (t.paso === "hecho") haz({ que: "ej", a: t.falta }); else haz({ que: "hecha", si: t.si, ej: t.num }); }
+  espera(ve().curso.paso).toBe("fin"); haz({ que: "terminar" }); espera(ve().curso).toBe(null);
 });

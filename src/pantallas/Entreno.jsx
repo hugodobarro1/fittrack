@@ -12,7 +12,7 @@ import { MATIZ } from "../lib/figuras.js";
 import { cinta, cintas, tocaCinta, biblioteca, ejercicio, horario, pauta, metasEntreno, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
 import { objetivos, pesos } from "../lib/nutricion.js";
 import { cuando, deIso, lunes, masDias, MESES } from "../lib/fecha.js";
-import { comoSePesa, COOLDOWN_STEPS, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
+import { ASALTO, comoSePesa, COOLDOWN_STEPS, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
 import { escribe } from "../lib/store.js";
 import * as A from "../lib/acciones.js";
 import { Pesar } from "../ui/hojas.jsx";
@@ -64,7 +64,6 @@ function Lista({ R, v, ej, cerrar }) {
 }
 
 // El calentamiento, por asaltos: uno en pantalla, con su reloj, y pasa solo al siguiente.
-const ASALTO = WARMUP_STEPS.map((_, i) => (i ? 45 : 120));
 function Calienta({ v, espera, listo }) {
   useAhora(250);
   const c = v.asalto, i = c?.i ?? 0, p = WARMUP_STEPS[i], sig = WARMUP_STEPS[i + 1], ms = c ? c.fin - Date.now() : ASALTO[0] * 1000, q = Math.min(ASALTO[i], Math.max(0, Math.ceil(ms / 1000)));

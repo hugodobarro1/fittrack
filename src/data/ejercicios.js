@@ -66,6 +66,9 @@ export const WARMUP_STEPS = [
     cues: ["Dedos extendidos y activos", "Amplitud máxima", "Ambas muñecas a la vez"] },
 ];
 
+// Segundos de cada paso del calentamiento
+export const ASALTO = WARMUP_STEPS.map((_, i) => (i ? 45 : 120));
+
 export const COOLDOWN_STEPS = [
   { name: "Estiramiento de pecho", duration: "30 seg × 2 lados",
     desc: "Apoya el antebrazo en vertical contra una pared con el codo a altura de hombro. Gira el torso en sentido contrario hasta notar tensión en el pecho.",

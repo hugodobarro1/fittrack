@@ -165,7 +165,7 @@ nav[aria-label=Secciones]{border-top-width:1px}nav[aria-label=Secciones] a{font-
 .estante{align-items:flex-start}
 @media(max-height:700px){.envivo .cinta .gesto{display:none}}
 /* La tele vista desde el móvil: tumbada, para que ocupe toda la pantalla */
-.mira-tele{position:fixed;inset:0;background:#0b0b0b;display:grid;place-items:center;overflow:hidden}.mira-tele .marco{position:relative;width:100vw;height:56.25vw;background:#fff;overflow:hidden}.mira-tele>a{position:absolute;right:12px;bottom:12px;background:#fff;color:#0b0b0b;z-index:2}
+.mira-tele{position:fixed;inset:0;background:#0b0b0b;display:grid;place-items:center;overflow:hidden}.mira-tele .marco{position:relative;width:min(100vw,177.78dvh);height:min(56.25vw,100dvh);background:#fff;overflow:hidden}.mira-tele>a{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));background:#fff;color:#0b0b0b;z-index:2}
 @media(orientation:portrait){.mira-tele .marco{width:min(100dvh,177.7vw);height:min(56.25dvh,100vw);flex:none;transform:rotate(90deg)}.mira-tele .marco .tv{font-size:min(1.25dvh,2.22vw)}.mira-tele{place-content:center}.mira-tele>a{right:auto;left:50%;transform:translateX(-50%);bottom:16px}}
 /* La conversación: lo tuyo a la derecha con una línea; lo de Claude, texto limpio */
 .charla{display:flex;flex-direction:column;min-height:100dvh;margin-bottom:calc(-1*var(--pie,96px))}.charla .cab{position:sticky;top:0;background:var(--fondo);z-index:3}.hilo1{flex:1;padding:4px 20px 24px;display:flex;flex-direction:column;gap:20px;justify-content:flex-end}
@@ -209,3 +209,5 @@ html.oscuro:not(.pelea){color-scheme:dark;background:#0b0b0b;--fondo:#0b0b0b;--s
 .oscuro:not(.pelea) :is(mark,.pil b,nav a i,.linea .ya span,.semana7 .hoy span,.platos [aria-pressed=true] b,.toca em,.icono i,.vivo .sube,.sacar.aqui,.marcha>li:not(.ok).ve>button i,.grandes .sig small,.cron.ya){color:#0b0b0b!important}
 .oscuro:not(.pelea) .figura img{filter:invert(.957)}.oscuro:not(.pelea) .mensaje div{background:#2a2a2a;color:#f4f4f2}.oscuro:not(.pelea) .hoja{background:#0b0b0b;box-shadow:0 -1.5px 0 #444}.oscuro .velo{background:#000a}
 .tic.ok,.tic svg{color:var(--fondo)}
+
+@media(orientation:landscape){.mira-tele>a{opacity:.35;bottom:auto;top:4px;left:42%;height:30px;font-size:12px}}
