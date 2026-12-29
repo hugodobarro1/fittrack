@@ -24,3 +24,6 @@ export function lista(R, pre) {
   return out;
 }
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// Lo que hay que escribir para volver a una copia. Manda la copia aunque el dato se cambiara o borrara después; lo creado más tarde no se toca.
+export const porRestaurar = (R, copia) => Object.fromEntries(Object.entries(copia).filter(([k, r]) => JSON.stringify(R[k]?.v ?? null) !== JSON.stringify(r.v ?? null)).map(([k, r]) => [k, r.v]));

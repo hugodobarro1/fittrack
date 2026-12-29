@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronRight, Mic, Settings2 } from "lucide-react";
+import { EnPausa, Interruptor } from "../ui/Pausa.jsx";
+import { enPausa } from "../lib/pausa.js";
 import Dia from "../ui/Dia.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Figura from "../ui/Figura.jsx";
@@ -67,7 +69,7 @@ function Fase({ id, cerrar }) {
 
 export default function Hoy({ R, d, hoy, cocina, mide }) {
   const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
-  const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false);
+  const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
   const o = objetivos(R), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;
@@ -75,9 +77,9 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
     <>
       <header className="cab hoy1"><h1><b>{DIAS[dow(hoy)]}</b> {deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</h1>
         <a href="#agenda" className="icono" aria-label={`Agenda, ${eventosHoy} eventos hoy`}><CalendarDays size={23} strokeWidth={1.35} aria-hidden="true" />{eventosHoy > 0 && <i>{eventosHoy}</i>}</a><a href="#ajustes" className="icono" aria-label="Ajustes"><Settings2 size={23} strokeWidth={1.35} /></a></header>
-      <div className="escalera"><section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b></p><p>de {Math.round(o.kcal).toLocaleString("es-ES", { useGrouping: "always" })} kcal</p><p>{Math.round(ll.p)} g de proteína</p></section>
-      <Dia R={R} items={items} d={d} meta={o.kcal} extra={ex.reduce((s, e) => s + e.kcal, 0)} alTocar={abre} /></div>
-      <section className="ahora" aria-label="Lo que toca ahora">
+      {P ? <EnPausa R={R} /> : <div className="escalera"><section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b></p><p>de {Math.round(o.kcal).toLocaleString("es-ES", { useGrouping: "always" })} kcal</p><p>{Math.round(ll.p)} g de proteína</p></section>
+      <Dia R={R} items={items} d={d} meta={o.kcal} extra={ex.reduce((s, e) => s + e.kcal, 0)} alTocar={abre} /></div>}
+      {(!P || y) && <section className="ahora" aria-label="Lo que toca ahora">
         {y ? <div key={y.k}>
           <button type="button" className="que" onClick={() => abre(y)}>
             <span className="arte">{y.tipo === "comida" ? <Dibujo de={cual(y.rac.r)} size={128} grueso={0.75} /> : y.tipo === "entreno" ? <Figura n={y.n === "Cinta" ? "Trote" : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]} viva size={136} /> : ARTE[y.tipo] ? <Dibujo de={ARTE[y.tipo]} size={128} grueso={0.75} /> : <Dibujo de="calendario" size={128} grueso={0.75} />}</span>
@@ -85,16 +87,17 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
           </button>
           {["evento", "google"].includes(y.tipo) ? null : <button type="button" className="pri" onClick={() => fluido(() => hazlo(y, hoy, { cocina }))}>{{ comida: y.de === "cocinar" ? "Cocinar" : "Me lo he comido", entreno: "Empezar", cocinar: "Ver receta", descongelar: "Ya está en la nevera", tarea: "Hecho", preparar: "Hecho" }[y.tipo]}</button>}
         </div> : <p className="fin"><strong>Por hoy, nada más.</strong><small>{quedan ? `Han quedado ${quedan} cosas sin marcar.` : "Lo has hecho todo."}</small></p>}
-        <button type="button" className="enlace otra" onClick={() => ponO("extra")}>He comido otra cosa</button>
+        {!P && <button type="button" className="enlace otra" onClick={() => ponO("extra")}>He comido otra cosa</button>}
         {ex.map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
-      </section>
+      </section>}
       <div className="cuenta1"><a href="#charla">Cuéntame o pregunta</a><a href="#charla-voz" className="redondo cierra" aria-label="Hablar"><Mic size={20} strokeWidth={1.7} /></a></div>
       <Demo />
       {!DEMO && !L.listo && <a className="sec empieza" href="#empezar">{L.casa ? "Seguir preparando la app" : "Preparar la app, paso a paso"}<ChevronRight size={18} /></a>}
       {av.length > 0 && <section><h2>Que no se te pase</h2>
         <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p} style={vt("av" + a.k)}><button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul>
         {av.length > 3 && <button type="button" className="enlace" onClick={() => fluido(() => ponT(!todos))}>{todos ? "Ver menos" : `Ver ${av.length - 3} más`}</button>}</section>}
-      <section><h2>Tu día</h2><Linea items={items} f={hoy} d={d} abre={abre} cocina={cocina} /></section>
+      {items.length > 0 && <section><h2>Tu día</h2><Linea items={items} f={hoy} d={d} abre={abre} cocina={cocina} /></section>}
+      {!P && <section><Interruptor R={R} hoy={hoy} /></section>}
       {hoja}{otra?.fase && <Fase id={otra.fase} cerrar={() => ponO(null)} />}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
     </>
   );

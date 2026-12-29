@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { enPausa } from "../lib/pausa.js";
 import { ChevronLeft, ChevronRight, List, Minus, Plus, X } from "lucide-react";
 import { Chips, di, fluido, Hoja, ir, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
@@ -124,9 +125,9 @@ function Plan({ R, hoy }) {
   const ci = cintas(R), h = sesiones(R), cintaHoy = tocaCinta(R, hoy) && !ci.some((c) => c.fecha === hoy), PL = planEntreno(R), sig = siguienteSesion(R), ops = [...Object.keys(PL.sesiones), ...(horario(R).diasCinta.length ? ["Cinta"] : [])];
   const [el, ponE] = useState(null), [tec, ponT] = useState(null), [otra, ponO] = useState(false), n = ops.includes(el) ? el : cintaHoy ? "Cinta" : sig, C = cinta(R);
   let prox = hoy; for (let i = 0; i < 8 && (!tocaEntreno(R, prox) || h.some((s) => s.fecha === prox)); i++) prox = masDias(prox, 1);
-  const hecho = h.some((s) => s.fecha === hoy) || ci.some((c) => c.fecha === hoy), toca = n === "Cinta" ? (cintaHoy ? "hoy" : null) : n === sig ? cuando(prox, hoy) : null;
+  const hecho = h.some((s) => s.fecha === hoy) || ci.some((c) => c.fecha === hoy), toca = n === "Cinta" ? (cintaHoy ? "hoy" : null) : n === sig && tocaEntreno(R, prox) ? cuando(prox, hoy) : null;
   return <>
-    <section className="toca"><p>{toca ? <mark>{hecho && toca !== "hoy" ? `Hoy ya está. Te toca ${toca}` : `Te toca ${toca}`}</mark> : "Fuera del plan de hoy"}</p><h2>{n}</h2><p>{n === "Cinta" ? `${C.sub}. Unos ${C.min} min en total.` : `Unos ${PL.F.min} min. ${PL.F.lema}`}</p></section>
+    <section className="toca"><p>{toca ? <mark>{hecho && toca !== "hoy" ? `Hoy ya está. Te toca ${toca}` : `Te toca ${toca}`}</mark> : enPausa(R, hoy) ? "En pausa. Si te apetece, puedes hacerlo igual" : "Fuera del plan de hoy"}</p><h2>{n}</h2><p>{n === "Cinta" ? `${C.sub}. Unos ${C.min} min en total.` : `Unos ${PL.F.min} min. ${PL.F.lema}`}</p></section>
     {n === "Cinta" ? <div className="gesto suelto"><Figura n="Trote" size={190} /></div> : <ul className="ejs grande">{PL.sesiones[n].map((x) => x.n || x).map((e) => { const P = pauta(R, n, e), s = A.sugiere(R, e, P.series[0] === "aprox" ? 1 : 0, n); return <li key={e}><button type="button" onClick={() => ponT(e)}><Figura n={e} size={84} /><span><b>{e}</b><small>{P.series.length} series de {P.reps[0] === P.reps[1] ? P.reps[0] : `${P.reps[0]} a ${P.reps[1]}`}{s.kg ? `, con ${n1(s.kg)} kg` : ""}</small></span></button></li>; })}</ul>}
     <div className="fijo"><button type="button" className="pri" onClick={() => { pita(1); fluido(() => (n === "Cinta" ? A.empiezaCinta() : A.empieza(n)), "paso"); }}>Empezar</button></div>
     <button type="button" className="enlace otras" onClick={() => ponO(true)}>Hoy prefiero otra cosa</button>
@@ -140,7 +141,7 @@ function Progreso({ R, hoy }) {
   const rec = A.records(R), hechos = Object.keys(rec), cual = hechos.includes(ver) ? ver : hechos[0], pe = pesos(R), o = objetivos(R), l = lunes(hoy), HR = horario(R);
   const pts = h.flatMap((s) => { const e = s.ejercicios.find((x) => x.n === cual); return e ? [{ y: Math.max(...e.series.map((x) => (ejercicio(R, cual).bw ? x.reps : x.kg))) }] : []; });
   return <>
-    <section><h2>Esta semana</h2><ol className="semana7">{["L", "M", "X", "J", "V", "S", "D"].map((d, i) => { const f = masDias(l, i), ok = [...h, ...ci].some((s) => s.fecha === f), t = tocaEntreno(R, f) || HR.diasCinta.includes(i); return <li key={i} className={(ok ? "ok" : t ? "toca" : "") + (f === hoy ? " hoy" : "")}><i /><span>{d}</span></li>; })}</ol></section>
+    <section><h2>Esta semana</h2><ol className="semana7">{["L", "M", "X", "J", "V", "S", "D"].map((d, i) => { const f = masDias(l, i), ok = [...h, ...ci].some((s) => s.fecha === f), t = !enPausa(R, f) && (tocaEntreno(R, f) || HR.diasCinta.includes(i)); return <li key={i} className={(ok ? "ok" : t ? "toca" : "") + (f === hoy ? " hoy" : "")}><i /><span>{d}</span></li>; })}</ol></section>
     {metasEntreno(R, hoy).length > 0 && <section><h2>Tus metas</h2><ul className="hitos">{metasEntreno(R, hoy).map((m) => <li key={m.n}><div className="fila"><b>{m.n}</b><small>{m.va ? `${n1(m.va)} de ${m.fin} ${m.u}` : "Sin datos todavía"}</small></div><span><i style={{ width: `${m.parte * 100}%` }} /></span></li>)}</ul></section>}
     <section><h2>Fuerza</h2>{hechos.length ? <><label className="oculto" htmlFor="ej-ver">Ejercicio</label><select id="ej-ver" value={cual} onChange={(e) => ponV(e.target.value)}>{hechos.map((x) => <option key={x}>{x}</option>)}</select><Curva pts={pts} /><p className="flojo">Tu mejor marca: {kgs(rec[cual], ejercicio(R, cual).bw)}{ejercicio(R, cual).bw ? " repeticiones" : ""}, {cuando(rec[cual].fecha, hoy)}</p></> : <p className="flojo">Después de tu primer entreno verás aquí cuánto subes.</p>}</section>
     <section><div className="fila tit"><h2>Peso</h2><button type="button" className="sec" onClick={() => ponP(true)}>Pesarme</button></div>{pe.length > 0 && <Curva pts={pe.slice(-16).map((p) => ({ y: p.kg }))} meta={val(R, "cfg/perfil", {}).meta} />}<p className="flojo">{pe.length ? `Buscas ${o.ritmo > 0 ? "subir" : o.ritmo < 0 ? "bajar" : "mantenerte"}${o.ritmo ? ` ${Math.abs(o.ritmo).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg por semana` : ""}.` : "Pésate una vez por semana y ajusto las calorías."}</p></section>

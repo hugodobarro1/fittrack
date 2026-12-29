@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { enPausa } from "../lib/pausa.js";
 import { Camera, Plus } from "lucide-react";
 import { Chips, di, Hoja, Tic } from "../ui/comun.jsx";
 import { compra, bajo, despensa } from "../lib/motor.js";
@@ -38,14 +39,14 @@ function Detalle({ R, x, cerrar }) {
 }
 
 export default function Compra({ R, hoy }) {
-  const l = compra(R, hoy), [por, ponP] = useState("pasillo"), [d, ponD] = useState(null), euros = l.reduce((a, x) => a + x.euros, 0);
+  const l = compra(R, hoy), [por, ponP] = useState("pasillo"), [d, ponD] = useState(null), euros = l.reduce((a, x) => a + x.euros, 0), P = enPausa(R, hoy);
   const grupos = por === "pasillo" ? PASILLOS.map((p) => [p, l.filter((x) => x.pasillo === p)]) : [["Para hoy y mañana", l.filter((x) => x.para && difDias(hoy, x.para) <= 1)], ["Para esta semana", l.filter((x) => x.para && difDias(hoy, x.para) > 1)], ["Apuntado por ti", l.filter((x) => !x.para)]];
   return (
     <>
       <header className="cab plano"><h1>Compra<small>{l.length ? `${l.length} cosas, unos ${Math.round(euros)} €` : ""}</small></h1></header>
       <section className="junto"><Anade /></section>
       {l.length > 0 && <Chips label="Ordenar" v={por} pon={ponP} ops={[["pasillo", "Por pasillo"], ["prisa", "Por prisa"]]} />}
-      {!l.length && <p className="vacio"><b>No te falta nada.</b>Con lo que hay en casa llegas a los próximos 7 días.</p>}
+      {!l.length && <p className="vacio"><b>{P ? "Nada que comprar." : "No te falta nada."}</b>{P ? "El plan está en pausa: aquí solo sale lo que apuntes tú." : "Con lo que hay en casa llegas a los próximos 7 días."}</p>}
       {grupos.filter((g) => g[1].length).map(([n, xs]) => <section key={n}><h2>{n}</h2><ul className="compra">{xs.map((x) => (
         <li key={x.clave}><Tic label={`Comprado: ${x.n}`} onClick={() => compra1(x)} /><button type="button" className="que" onClick={() => ponD(x)}><Objeto R={R} x={x} size={46} /><span><b>{x.n}</b>{(x.texto || x.para) && <small>{[x.texto, x.para && difDias(hoy, x.para) <= 1 && por === "pasillo" ? `lo usas ${cuando(x.para, hoy)}` : ""].filter(Boolean).join(", ")}</small>}</span></button></li>))}</ul></section>)}
       {l.length > 0 && <p className="flojo chico">La lista sale de tu menú de 7 días menos lo que ya hay en casa. Si algo lo tienes, tócalo y dímelo. Los precios son aproximados y puedes cambiarlos.</p>}

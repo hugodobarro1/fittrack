@@ -15,10 +15,10 @@
   var P = {
     hoy: function (p) {
       var y = p.y, k = Math.min(100, Math.round(p.kcal / p.meta * 100));
-      return dos('<div class="arte">' + (y ? (y.fig ? fig(y.fig) : dib(y.dib)) : "") + "</div>" + (y ? '<p><span class="marca">' + e(y.cuando) + '</span></p><h2 class="g">' + e(y.n) + '</h2><p class="sub">' + e(y.sub) + "</p>" : '<h2 class="g">Por hoy, nada más</h2>'),
+      return dos('<div class="arte">' + (y ? (y.fig ? fig(y.fig) : dib(y.dib)) : "") + "</div>" + (y ? '<p><span class="marca">' + e(y.cuando) + '</span></p><h2 class="g">' + e(y.n) + '</h2><p class="sub">' + e(y.sub) + "</p>" : '<h2 class="g">' + (p.pausa ? "En pausa" : "Por hoy, nada más") + "</h2>" + (p.pausa ? '<p class="sub">' + e(p.pausa) + "</p>" : "")),
         "<h3>Luego</h3><ul>" + (lista(p.luego, function (i) { return "<li><i>" + e(i.hora) + "</i><b>" + e(i.n) + "</b></li>"; }) || "<li>Nada más por hoy</li>") + "</ul>" +
         (p.aviso ? '<div class="urge"><b>' + e(p.aviso.n) + "</b><br>" + e(p.aviso.sub) + "</div>" : "") +
-        '<div class="kcal"><b>' + mil(p.kcal) + "</b> de " + mil(p.meta) + ' kcal<div class="linea"><div style="width:' + k + '%"></div></div>' + p.prot + " de " + p.metaProt + " g de proteína</div>");
+        (p.pausa ? "" : '<div class="kcal"><b>' + mil(p.kcal) + "</b> de " + mil(p.meta) + ' kcal<div class="linea"><div style="width:' + k + '%"></div></div>' + p.prot + " de " + p.metaProt + " g de proteína</div>"));
     },
     compra: function (p) {
       if (!p.total) return '<h2 class="g centro">No te falta nada</h2>';

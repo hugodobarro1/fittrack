@@ -4,6 +4,7 @@ import { cantidad, objetivos } from "./nutricion.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { cual, D } from "./dibujos.js";
 import { cual as figura } from "./figuras.js";
+import { enPausa, vuelta } from "./pausa.js";
 import { val } from "./registros.js";
 import { dibujoDe } from "./objetos.js";
 import { cocinar } from "./hacer.js";
@@ -20,14 +21,14 @@ export function datosTele(R, d, google = []) {
   if (c) return { ...base, modo: "cinta", ...cintaVa(c, +d) };
   if (v) return { ...base, modo: "vivo", ...vivoVa(R, v, +d) };
   if (t && rs[t.r]) return { ...base, modo: "receta", ...recetaVa(rs[t.r], t, +d) };
-  return { ...base, modo: "pases", pases: [paseHoy(R, d, hoy, google), paseCompra(R, hoy), paseCalendario(R, hoy, google), paseEntreno(R, hoy)] };
+  return { ...base, modo: "pases", pases: [paseHoy(R, d, hoy, google), paseCompra(R, hoy), paseCalendario(R, hoy, google), paseEntreno(R, hoy)].filter((p) => !enPausa(R, hoy) || p.t === "hoy" || p.t === "calendario" || (p.t === "compra" && p.total)) };
 }
 
 function paseHoy(R, d, hoy, google) {
   const items = agenda(R, hoy, hoy, google), y = ahora(items, d), m = minDe(d), l = llevas(R, hoy), o = objetivos(R), urge = avisos(R, d, google).filter((a) => a.p === 1)[0];
   const ej = y?.tipo === "entreno" && (y.n === "Cinta" ? null : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]);
   return {
-    t: "hoy", y: y && { n: y.n, cuando: aMin(y.hora) > m ? `A las ${y.hora}` : "Ahora", sub: sub(y), dib: D[y.tipo === "comida" ? cual(y.rac.r) : y.n === "Cinta" ? "zapatilla" : DIBUJO[y.tipo]], fig: ej ? figura(ej) : null },
+    t: "hoy", pausa: enPausa(R, hoy) ? (vuelta(R) ? `El plan empieza ${cuando(vuelta(R), hoy)}` : "El plan está parado. Sigue la agenda.") : null, y: y && { n: y.n, cuando: aMin(y.hora) > m ? `A las ${y.hora}` : "Ahora", sub: sub(y), dib: D[y.tipo === "comida" ? cual(y.rac.r) : y.n === "Cinta" ? "zapatilla" : DIBUJO[y.tipo]], fig: ej ? figura(ej) : null },
     luego: items.filter((i) => i !== y && !i.hecho && i.hora && i.tipo !== "suplemento" && aMin(i.hora) >= m - 30).slice(0, 5).map((i) => ({ hora: i.hora, n: i.n })),
     kcal: Math.round(l.kcal), meta: o.kcal, prot: Math.round(l.p), metaProt: Math.round(o.prot), aviso: urge ? { n: urge.n, sub: urge.sub } : null,
   };

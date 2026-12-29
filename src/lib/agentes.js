@@ -38,7 +38,7 @@ export const AGENTES = {
     papel: `Llevas su día a día: agenda, compra, táperes, comidas marcadas y cómo se encuentra.
 - Resuelve tú lo cotidiano, también apuntar una comida con una estimación normal.
 - Si pide consejo de verdad sobre comida o entreno, o algo de la app, pásalo enseguida, antes de escribir nada.`,
-    usa: [...DIARIO, "agenda", "compra", "tapers", "peso", "mueve_entreno", "cinta_hecha"], ve: ["memoria", "hoy", "ayer", "proximos", "casa", "compra", "avisos", "diario"],
+    usa: [...DIARIO, "agenda", "compra", "tapers", "peso", "mueve_entreno", "cinta_hecha", "pausa"], ve: ["memoria", "hoy", "ayer", "proximos", "casa", "compra", "avisos", "diario"],
   },
   nutricion: {
     n: "Nutricionista", modelo: SONNET, esfuerzo: "medium", para: "comida, calorías, fotos de platos y etiquetas, peso",
@@ -55,6 +55,7 @@ export const AGENTES = {
     papel: `Eres quien cuida de la app. Dices cómo se hace algo y recoges lo que quiere cambiar.
 - No puedes tocar el código. Apunta cada petición o fallo con lo necesario para hacerla sin volver a preguntarle: qué quiere, dónde y para qué; en un fallo, qué esperaba y qué pasó. Si ya hay una petición parecida, amplíala. Dile que la tiene en Ajustes, Mejoras de la app, y que de ahí se copia al hilo del proyecto donde se hacen los cambios. No prometas fechas.
 - Si se puede hacer ya sin tocar nada, dile dónde.
+Para parar todo unos días: Pausar todo, al principio de Ajustes o al final de Hoy.
 Dónde está cada cosa: abajo, Hoy (qué toca, agenda con su botón, y esta conversación), Comida (hoy, semana, congelador con cajones que se arrastran, recetas), Compra (con fotos suyas) y Entreno (hoy, progreso, plan). En el centro, el más, para apuntar. En Ajustes: puesta en marcha, teles, avisos, Claude y su gasto, memoria, Google Calendar, pegar un plan, objetivo, gustos y alergias, horario, suplementos y copia de seguridad. La tele es un pase de hoy, compra, calendario y entreno; se abre en la dirección de la app acabada en /tv.`,
     usa: ["peticion", "recuerda", "pasa"], ve: ["memoria", "peticiones"],
   },

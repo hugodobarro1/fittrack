@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { Interruptor } from "../ui/Pausa.jsx";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
 import { Chips, Contador, di, Hoja, ir } from "../ui/comun.jsx";
 import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
-import { val } from "../lib/registros.js";
+import { porRestaurar, val } from "../lib/registros.js";
 import { enlaces } from "../lib/copia-github.js";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
@@ -138,7 +139,7 @@ export default function Ajustes() {
   return (
     <>
       <header className="cab plano"><h1>Ajustes</h1></header>
-      {!DEMO && <a className="sec" href="#empezar">Puesta en marcha, paso a paso</a>}
+      <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
       <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a><Claude /></section>
@@ -169,7 +170,7 @@ export default function Ajustes() {
       <section><h2>Copia de seguridad</h2><Copias /><div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(JSON.stringify(R)).then(() => di("Copiado. Pégalo en un sitio seguro"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mis datos</button><button type="button" className="sec" onClick={() => ponCo("")}>Restaurar</button></div>
         <button type="button" className="enlace peligro" onClick={() => ponB(true)}>Borrar los datos de este aparato</button></section>
       {pl !== null && <Hoja titulo="Pegar un plan" cerrar={() => ponPl(null)} pie={<button type="button" className="pri" disabled={!pl.trim()} onClick={() => { const c = pl.trim().match(/#plan-([\w-]+)/)?.[1]; try { ir("plan-" + (c || cierra(JSON.parse(pl)))); } catch { di("Eso no parece un plan"); } }}>Ver qué cambia</button>}><textarea id="plan" rows={7} value={pl} onChange={(e) => ponPl(e.target.value)} aria-label="Pega aquí el enlace o el texto del plan" placeholder="Pega aquí el enlace o el texto" /></Hoja>}
-      {copia !== null && <Hoja titulo="Restaurar copia" cerrar={() => ponCo(null)} pie={<button type="button" className="pri" disabled={!copia.trim()} onClick={() => { try { const x = JSON.parse(copia); if (!Object.keys(x).length || !Object.values(x).every((r) => r && typeof r.t === "number" && "v" in r)) throw 0; recibe(x); escribe(Object.fromEntries(Object.entries(x).filter(([k]) => estado()[k]?.t === x[k].t && x[k].t > 1).map(([k, r]) => [k, r.v]))); di("Datos restaurados"); ponCo(null); } catch { di("Ese texto no es una copia de esta app"); } }}>Restaurar</button>}><textarea id="copia" rows={8} value={copia} onChange={(e) => ponCo(e.target.value)} aria-label="Pega aquí tu copia" placeholder="Pega aquí el texto copiado" /></Hoja>}
+      {copia !== null && <Hoja titulo="Restaurar copia" cerrar={() => ponCo(null)} pie={<button type="button" className="pri" disabled={!copia.trim()} onClick={() => { try { const x = JSON.parse(copia); if (!Object.keys(x).length || !Object.values(x).every((r) => r && typeof r.t === "number" && "v" in r)) throw 0; const c = porRestaurar(estado(), x), n = Object.keys(c).length; if (!n) di("Ya lo tienes todo igual que en esa copia"); else di(n === 1 ? "Un dato restaurado" : `${n} datos restaurados`, escribe(c)); ponCo(null); } catch { di("Ese texto no es una copia de esta app"); } }}>Restaurar</button>}><p className="flojo">Todo lo que haya en la copia vuelve a como estaba. Lo que hayas apuntado después se queda.</p><textarea id="copia" rows={8} value={copia} onChange={(e) => ponCo(e.target.value)} aria-label="Pega aquí tu copia" placeholder="Pega aquí el texto copiado" /></Hoja>}
       {borra && <Hoja titulo="¿Borrar todo aquí?" cerrar={() => ponB(false)} pie={<><button type="button" className="sec" onClick={() => ponB(false)}>Cancelar</button><button type="button" className="pri peligro" onClick={() => { vacia(); ir("hoy"); location.reload(); }}>Borrar</button></>}><p>Se borra lo guardado en este aparato y se desconecta de la casa. {"Si no tienes otra pantalla unida ni una copia, no se puede recuperar."}</p></Hoja>}
       <p className="flojo chico creditos">Dibujos de ejercicios: Everkinetic. Dibujos de productos: OpenMoji. Los dos con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>, adaptados.</p>
       <a className="enlace" href="#hoy">Volver a hoy <ChevronRight size={18} /></a>
