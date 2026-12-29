@@ -4,7 +4,7 @@
 .orb{position:absolute;left:0;top:0;right:0;bottom:0;-webkit-animation:orbita 240s linear infinite;animation:orbita 240s linear infinite}
 @-webkit-keyframes orbita{0%,100%{-webkit-transform:translate(-.7em,-.4em)}25%{-webkit-transform:translate(.7em,-.4em)}50%{-webkit-transform:translate(.7em,.5em)}75%{-webkit-transform:translate(-.7em,.5em)}}@keyframes orbita{0%,100%{transform:translate(-.7em,-.4em)}25%{transform:translate(.7em,-.4em)}50%{transform:translate(.7em,.5em)}75%{transform:translate(-.7em,.5em)}}
 .cab{position:absolute;left:4em;right:4em;top:2.4em;color:#676767}.fecha{font-size:1.5em}.hora{float:right;color:#0b0b0b;font-size:3.6em;line-height:.8;letter-spacing:-.05em}.osc .hora{color:#dededa}.marca{background:#ffe500;color:#0b0b0b;padding:0 .28em}.fecha .marca{margin-left:.7em}
-.cuerpo{position:absolute;left:4em;right:4em;top:7.4em;bottom:4.4em}.solo{padding-top:9em;text-align:center}
+.cuerpo{position:absolute;left:4em;right:4em;top:7.4em;bottom:5.5em}.solo{padding-top:9em;text-align:center}
 .cuerpo h2{font-size:3.6em;line-height:1.02;margin-bottom:.4em}.cuerpo h2 small{font-size:.45em;color:#676767;letter-spacing:0;margin-left:.5em}.cuerpo h2.g{font-size:6em;margin:.14em 0 .16em}.cuerpo h2.g.lar{font-size:4.8em}.cuerpo h3{font-size:2.4em}.sub{font-size:1.9em;color:#676767}.cuerpo p .marca{font-size:2em;font-weight:600}.fl{color:#676767;font-weight:400!important}
 .dos{display:table;width:100%;height:100%;table-layout:fixed}.iz,.de{display:table-cell;vertical-align:middle;position:relative}.iz{width:46%;padding-right:3em}
 .fig{display:block;position:relative;height:30em;width:100%}.fig img{position:absolute;left:0;top:0;width:100%;height:100%}.dib{fill:none;stroke:#0b0b0b;stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.grande .dib{height:28em}
@@ -15,7 +15,10 @@
 .entra .en{-webkit-animation:entra .75s cubic-bezier(.16,.9,.25,1) both;animation:entra .75s cubic-bezier(.16,.9,.25,1) both}@-webkit-keyframes entra{from{opacity:0;-webkit-transform:translate(5em,0)}}@keyframes entra{from{opacity:0;transform:translate(5em,0)}}
 .entra .e2{-webkit-animation-delay:.09s;animation-delay:.09s}.entra .e3{-webkit-animation-delay:.18s;animation-delay:.18s}.entra .e4{-webkit-animation-delay:.27s;animation-delay:.27s}.entra .e5{-webkit-animation-delay:.36s;animation-delay:.36s}.entra .e6{-webkit-animation-delay:.45s;animation-delay:.45s}.entra .e7{-webkit-animation-delay:.54s;animation-delay:.54s}.entra .e8{-webkit-animation-delay:.63s;animation-delay:.63s}.entra .e9{-webkit-animation-delay:.72s;animation-delay:.72s}
 .fuera{opacity:0;-webkit-transform:translateX(-6em);transform:translateX(-6em);-webkit-transition:all .36s ease-in;transition:all .36s ease-in}
-.barra{position:absolute;left:4em;right:4em;bottom:1.7em;text-align:center;font-size:1em;height:.35em;line-height:0}.barra i{display:inline-block;height:.3em;margin:0 .5%;background:#dcdcdc;overflow:hidden}.barra b{display:block;height:100%;width:0;background:#000}.barra .ya{width:100%}.barra .va{-webkit-animation:llena 15s linear both;animation:llena 15s linear both}@-webkit-keyframes llena{to{width:100%}}@keyframes llena{to{width:100%}}
+/* El menú de abajo: el nombre de cada pantalla, con su raya, que además cuenta lo que le queda */
+.barra{position:absolute;left:4em;right:4em;bottom:1.8em;height:2.9em}.tv .barra .ir{float:left;height:2.9em;padding:0 .4em}.barra .ir:after{content:"";position:absolute;left:0;right:0;top:-.7em;bottom:-1.8em}
+.barra .ir span{display:block;font-size:1.5em;line-height:1.3;margin-top:.35em;color:#767676;-webkit-transition:color .3s;transition:color .3s}.barra .es span{color:#0b0b0b;font-weight:600}.barra i{display:block;height:.2em;background:#dcdcdc;overflow:hidden;-webkit-transform-origin:0 100%;transform-origin:0 100%;-webkit-transition:-webkit-transform .3s;transition:transform .3s}
+.mando .barra .ir:focus i{-webkit-transform:scaleY(2.2);transform:scaleY(2.2)}.mando .barra .ir:focus span{color:#0b0b0b}.barra b{display:block;height:100%;width:0;background:#000}.barra .va{-webkit-animation:llena 15s linear both;animation:llena 15s linear both}@-webkit-keyframes llena{to{width:100%}}@keyframes llena{to{width:100%}}
 .mando .barra .va{-webkit-animation:none;animation:none;width:100%}
 /* El mando */
 .tv button{font-family:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;cursor:pointer;position:relative;text-align:left;outline:0}
@@ -109,8 +112,8 @@
 
 /* Pensada para OLED: negro de verdad, poca superficie encendida y nada fijo en el mismo sitio */
 .osc .marca,.osc .luego b,.osc .cita b,.osc .aviso b,.osc .cols3 b,.osc .gr .lin b{color:#b4b4b0}.osc .gr .lin b.marca{color:#ead315}.osc .marca:before{top:auto;bottom:-.08em;height:.13em;border-radius:.1em .4em .1em .3em}.mando.osc .lin:focus .marca{color:#0b0b0b}
-.osc .barra i{background:#1d1d1d}.osc .barra b{background:#7a7a78}.osc .hora{color:#bdbdb9}.osc .cab{color:#8f8f8d}
-.osc .mus{background:#0e0e0e;color:#cfcfcb}.osc .mus .bl{background:#bdbdb9}.osc .mus .van b{background:#8f8f8d}.osc .mus,.osc .barra{-webkit-transition:opacity 2s;transition:opacity 2s}.osc .mus,.osc .barra{opacity:.6}.mando .mus,.conmus .mus,.mando .barra{opacity:1}
+.osc .barra i{background:#262626}.osc .barra b{background:#7a7a78}.osc .barra .ir span{color:#858583}.osc .barra .es span,.osc.mando .barra .ir:focus span{color:#c4c4c0}.neg .barra .ir span{font-family:"Host TV","Host Grotesk Variable",Arial,sans-serif}.osc .hora{color:#bdbdb9}.osc .cab{color:#8f8f8d}
+.osc .mus{background:#0e0e0e;color:#cfcfcb}.osc .mus .bl{background:#bdbdb9}.osc .mus .van b{background:#8f8f8d}.osc .mus,.osc .barra{-webkit-transition:opacity 2s;transition:opacity 2s}.osc .mus{opacity:.6}.osc .barra{opacity:.85}.cuerpo.hoy h2.g{font-size:5.1em}.cuerpo.hoy h2.g.lar{font-size:4.2em}.mando .mus,.conmus .mus,.mando .barra{opacity:1}
 .orb{-webkit-transition:opacity 5s;transition:opacity 5s}.luz1 .orb{opacity:.85}.luz2 .orb{opacity:.65}.luz3 .orb{opacity:.45}
 /* Con ella en la mano: menos encendido, y la pantalla entera se pasea despacio. Con el puntero encima, quieta, para acertar. */
 .osc .orb,.osc .barra{-webkit-animation:pasea 48s linear infinite;animation:pasea 48s linear infinite}.osc.mando .orb,.osc.mando .barra{-webkit-animation-play-state:paused;animation-play-state:paused}
