@@ -37,6 +37,8 @@ export default function App() {
   useEffect(() => { const f = () => { if (document.visibilityState === "visible") ordenaMemoria(); }, t = setTimeout(f, 4000), c = setInterval(f, 5 * 60e3); document.addEventListener("visibilitychange", f); return () => { clearTimeout(t); clearInterval(c); document.removeEventListener("visibilitychange", f); }; }, []);
   useEffect(() => { siembra(menuQueFalta(estado(), hoy, 3)); }, [hoy, R]);
 
+  const pelea = ruta === "entreno";
+  useEffect(() => { document.documentElement.classList.toggle("pelea", pelea); document.querySelector("meta[name=theme-color]")?.setAttribute("content", pelea ? "#0b0b0b" : "#ffffff"); }, [pelea]);
   if (ruta.startsWith("tele")) return <Tele />;
   const p = { R, d, hoy, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
   const faltan = compra(R, hoy).length;

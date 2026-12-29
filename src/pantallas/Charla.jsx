@@ -83,6 +83,7 @@ export default function Charla({ R, hoy, ruta }) {
       </div>
       <form className="escribe" onSubmit={(e) => { e.preventDefault(); manda(); }}>
         {fotos.length > 0 && <div className="mias">{fotos.map((f, i) => <button type="button" key={i} aria-label="Quitar foto" onClick={() => ponF(fotos.filter((_, j) => j !== i))}><img src={f.mini} alt="" /><X size={14} /></button>)}</div>}
+        {!voz && !DEMO && <p className="gasta">Aquí cada respuesta cuesta unos céntimos. <a href="https://claude.ai" target="_blank" rel="noreferrer">En tu cuenta de Claude, no</a></p>}
         {!voz && <div className="quien" role="group" aria-label="Con quién hablas">{[[null, "Quien toque"], ...ELEGIBLES.map((k) => [k, DUENOS[k]])].map(([k, n]) => <button type="button" key={n} aria-pressed={con === k} onClick={() => ponC(k)}>{n}</button>)}</div>}
         {voz ? <div className="oyendo"><span className={oye ? "on" : ""} aria-hidden="true"><i /><i /><i /><i /><i /></span><p>{oye ? t || "Te escucho" : ocupado ? "Un momento" : "Contestando"}</p><button type="button" className="redondo cierra" aria-label="Terminar de hablar" onClick={calla}><Square size={16} fill="currentColor" /></button></div> : <>
           <label className="redondo" aria-label="Mandar una foto"><Camera size={21} strokeWidth={1.5} /><input type="file" accept="image/*" multiple hidden onChange={conFotos} /></label>
