@@ -1,7 +1,6 @@
-import { DEMO, alEscribir, estadoLocal, marcaEnviados, pendientes, ponLocal, recibe, todoPendiente } from "./store.js";
+import { DEMO, alEscribir, escribe, estadoLocal, marcaEnviados, pendientes, ponLocal, recibe, todoPendiente } from "./store.js";
 import { val } from "./registros.js";
 import { estado } from "./store.js";
-import { iso, masDias } from "./fecha.js";
 
 export async function api(ruta, cuerpo) {
   const r = await fetch("/api/" + ruta, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
@@ -30,6 +29,8 @@ export async function sincroniza() {
     if (estadoLocal().sync !== "ok") ponLocal({ sync: "ok" });
   } catch (e) { if (estadoLocal().sync !== e.codigo) ponLocal({ sync: e.codigo || "sin-red" }); }
   enCurso = false;
+  // Lo de la agenda que aún no está en Google sale en cuanto el servidor lo tiene.
+  if (estadoLocal().sync === "ok" && Object.entries(estado()).some(([k, r]) => r.v !== null && /^(evento|gcambio)\//.test(k))) leeGoogle(false, 8e3);
   if (otra) { otra = false; sincroniza(); }
 }
 
@@ -37,19 +38,19 @@ export async function creaCasa() {
   const j = await api("casa", { accion: "crear" });
   todoPendiente();
   rev = 0;
+  escribe({ "cfg/zona": Intl.DateTimeFormat().resolvedOptions().timeZone });
   ponLocal({ casa: j.casa });
   await sincroniza();
 }
 export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa }); await sincroniza(); }
 
 let google = 0;
-export async function leeGoogle(forzar) {
-  const url = val(estado(), "cfg/google", {}).url;
-  if (!url || DEMO || (!forzar && Date.now() - google < 10 * 60e3)) return;
+export async function leeGoogle(forzar, cada = 10 * 60e3) {
+  const { casa } = estadoLocal(), hay = val(estado(), "cfg/google", {}).clave;
+  if (!hay || !casa || DEMO || (!forzar && Date.now() - google < cada)) return;
   google = Date.now();
-  const hoy = iso(new Date());
   try {
-    const j = await api("calendario", { url, desde: masDias(hoy, -35), hasta: masDias(hoy, 120), zona: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    const j = await api("google", { casa, forzar: !!forzar });
     ponLocal({ google: j.eventos, googleError: null });
   } catch (e) { ponLocal({ googleError: e.codigo }); if (forzar) throw e; }
 }

@@ -1,38 +1,45 @@
 import { useId } from "react";
 import { aMin, minDe } from "../lib/fecha.js";
 import { horario } from "../lib/motor.js";
+import { D, cual } from "../lib/dibujos.js";
 import { Icono } from "./comun.jsx";
 
-const AN = 360, AL = 186, IZ = 14, DE = 14, SUELO = 148, TECHO = 22;
-const S = (x) => 1 / (1 + Math.exp(-x * 5)); // cada comida es un escalón suave
+const AN = 390, AL = 268, SUELO = 226, TECHO = 74, R0 = 9, LADO = 40;
 
-// El día en un trazo. Hacia la derecha, las horas; hacia arriba, las kcal.
-// Línea fina: lo previsto. Línea gruesa: lo que llevas de verdad.
+// El día es una escalera: cada comida, un peldaño tan alto como sus kcal, con el plato encima.
+// Lo que ya has subido va en negro y rayado; lo que queda, en línea fina.
 export default function Dia({ R, items, d, meta, extra = 0, alTocar }) {
-  const id = useId(), h = horario(R), a = aMin(h.despertar) - 30, b = Math.max(aMin(h.dormir), a + 600), ya = Math.max(a + 5, Math.min(b, minDe(d)));
-  const com = items.filter((i) => i.tipo === "comida" && i.hora), plan = com.reduce((s, i) => s + i.rac.m.kcal, 0), max = Math.max(meta, plan, com.filter((i) => i.hecho).reduce((s, i) => s + i.rac.m.kcal, extra)) || 1;
-  const X = (m) => IZ + ((m - a) / (b - a)) * (AN - IZ - DE), Y = (k) => SUELO - (k / max) * (SUELO - TECHO);
-  const sube = (l, m) => l.reduce((s, [t, k]) => s + k * S((m - t) / 30), 0);
-  const prev = com.map((i) => [aMin(i.hora), i.rac.m.kcal]), real = [...com.filter((i) => i.hecho).map((i) => [Math.min(aMin(i.hora), ya - 45), i.rac.m.kcal]), ...(extra ? [[ya - 45, extra]] : [])];
-  const linea = (l, fin) => "M" + Array.from({ length: 90 }, (_, i) => { const m = a + ((fin - a) * i) / 89; return X(m).toFixed(1) + " " + Y(sube(l, m)).toFixed(1); }).join("L");
-  const dReal = linea(real, ya), otros = [];
-  for (const i of items.filter((i) => i.hora && ["entreno", "evento", "google", "cocinar"].includes(i.tipo))) {
-    let x = X(aMin(i.hora)); const u = otros.at(-1);
-    if (u && x - u.x < 24) x = u.x + 24;
-    otros.push({ ...i, x });
+  const id = useId().replace(/:/g, ""), h = horario(R), a = aMin(h.despertar) - 75, b = Math.max(aMin(h.dormir) + 15, a + 600), ya = Math.max(a + 5, Math.min(b, minDe(d)));
+  const X = (m) => ((m - a) / (b - a)) * AN;
+  const com = items.filter((i) => i.tipo === "comida" && i.hora).map((i) => { const m = aMin(i.hora); return { i, m, k: i.rac.m.kcal, est: i.hecho ? "ok" : m < ya - 180 ? "pasa" : "" }; });
+  const pasos = [...com.filter((c) => c.est !== "pasa").map((c) => ({ ...c, m: c.est === "ok" ? Math.min(c.m, ya - 40) : Math.max(c.m, ya + 25) })), ...(extra ? [{ m: ya - 25, k: extra, est: "ok" }] : [])].sort((p, q) => p.m - q.m);
+  const max = Math.max(meta, pasos.reduce((s, p) => s + p.k, 0)) || 1, alto = SUELO - TECHO;
+  // La línea, peldaño a peldaño, con las esquinas redondeadas.
+  let k = 0, y = SUELO, hecho = `M0 ${SUELO}`, queda = "", yYa = SUELO, x = 0;
+  const xs = [];
+  for (const p of pasos) {
+    const n = SUELO - ((k + p.k) / max) * alto, px = Math.min(AN - LADO - 6, Math.max(X(p.m) - LADO / 2, x + 4)), r = Math.min(R0, (y - n) / 2), t = `H${px - r}Q${px} ${y} ${px} ${y - r}V${n + r}Q${px} ${n} ${px + r} ${n}`;
+    if (p.est === "ok") { hecho += t; yYa = n; } else { if (!queda) queda = `M${X(ya)} ${y}`; queda += t; }
+    k += p.k; y = n; x = px + LADO; p.x = px + 7; p.y = n; xs.push(p);
   }
+  const xYa = Math.max(X(ya), ...xs.filter((p) => p.est === "ok").map((p) => p.x + 8));
+  hecho += `H${xYa}`; queda = queda ? queda.replace(/^M\S+/, `M${xYa}`) + `H${AN}` : `M${xYa} ${y}H${AN}`;
+  const otros = [];
+  for (const i of items.filter((i) => i.hora && ["entreno", "evento", "google", "cocinar"].includes(i.tipo))) { let q = X(aMin(i.hora)); const u = otros.at(-1); if (u && q - u.x < 26) q = u.x + 26; otros.push({ ...i, x: Math.min(AN - 14, q) }); }
+  const yTope = SUELO - (meta / max) * alto, toca = (i) => () => i && alTocar?.(i);
   return (
-    <svg className="dia" viewBox={`0 0 ${AN} ${AL}`} role="img" aria-label={`Tu día: ${com.filter((i) => i.hecho).length} de ${com.length} comidas hechas`}>
-      <path className="rot" d={`M${X(ya)} ${TECHO - 10}V${SUELO}`} />
-      <path className="tope" d={`M${IZ} ${Y(meta)}H${AN - DE}`} /><text x={IZ} y={Y(meta) - 6}>{Math.round(meta).toLocaleString("es-ES")}</text>
-      <path className="prev" d={linea(prev, b)} />
-      <path className="real" pathLength="1" d={dReal} style={{ d: `path("${dReal}")` }} />
-      <path className="eje" d={`M${IZ} ${SUELO}H${AN - DE}`} />
-      {com.map((i) => { const m = aMin(i.hora), x = X(m), y = Y(sube(prev, m)); return (
-        <g key={i.k} className={"nudo" + (i.hecho ? " ok" : m < ya - 90 ? " pasa" : "")} transform={`translate(${x} ${y})`} onClick={() => alTocar?.(i)}><title>{`${i.hora} ${i.n}`}</title><circle r="20" className="dedo" /><circle r="8" />{i.hecho && <path d="M-3.6.2-1 3 4-2.8" />}</g>); })}
-      {otros.map((i) => <g key={i.k} className={"hito" + (i.hecho ? " ok" : "")} transform={`translate(${i.x} ${SUELO + 17})`} onClick={() => alTocar?.(i)}><title>{`${i.hora} ${i.n}`}</title><circle r="16" className="dedo" /><Icono de={i.tipo} x={-8} y={-8} size={16} strokeWidth={1.8} /></g>)}
-      {[8, 12, 16, 20].filter((x) => x * 60 > a && x * 60 < b && !otros.some((o) => Math.abs(o.x - X(x * 60)) < 20)).map((x) => <text key={x} x={X(x * 60)} y={SUELO + 22} textAnchor="middle">{x}</text>)}
-      <circle className="aqui" cx={X(ya)} cy={Y(sube(real, ya))} r="5" id={id} />
+    <svg className="dia" viewBox={`0 0 ${AN} ${AL}`} role="img" aria-label={`Tu día: ${com.filter((c) => c.est === "ok").length} de ${com.length} comidas hechas`}>
+      <defs><pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(48)"><path d="M0 0V5" className="raya" /></pattern></defs>
+      <path className="tope" d={`M${AN * 0.52} ${yTope}H${AN - 20}`} />
+      <path className="relleno" d={`${hecho}V${SUELO}H0Z`} style={{ fill: `url(#${id})` }} />
+      <path className="prev" d={queda} />
+      <path className="eje" d={`M0 ${SUELO}H${AN}`} />
+      <path className="real" pathLength="1" d={hecho} />
+      {xs.filter((p) => p.i).map(({ i, x, y, est }) => (
+        <g key={i.k} className={"plato " + est} transform={`translate(${x} ${y - 34})`} onClick={toca(i)}><title>{`${i.hora} ${i.n}`}</title><rect x="-6" y="-8" width="48" height="48" className="dedo" /><svg width="34" height="34" viewBox="0 0 64 64"><path d={D[cual(i.rac.r)]} /></svg></g>))}
+      <path className="hilo" d={`M${xYa} ${yYa}V${SUELO + 10}`} /><circle className="aqui" cx={xYa} cy={yYa} r="4" />
+      {otros.map((i) => <g key={i.k} className={"hito" + (i.hecho ? " ok" : "")} transform={`translate(${i.x} ${SUELO + 23})`} onClick={toca(i)}><title>{`${i.hora} ${i.n}`}</title><circle r="16" className="dedo" /><Icono de={i.tipo} x={-8} y={-8} size={16} strokeWidth={1.4} /></g>)}
+      {[8, 12, 16, 20].filter((t) => t * 60 > a && t * 60 < b && !otros.some((o) => Math.abs(o.x - X(t * 60)) < 22) && Math.abs(X(t * 60) - xYa) > 14).map((t) => <text key={t} x={X(t * 60)} y={SUELO + 27} textAnchor="middle">{t}</text>)}
     </svg>
   );
 }

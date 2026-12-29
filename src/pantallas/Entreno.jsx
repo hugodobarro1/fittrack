@@ -4,6 +4,7 @@ import { Chips, di, fluido, Hoja, ir, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
 import CintaViva, { pita } from "../ui/Cinta.jsx";
 import Figura from "../ui/Figura.jsx";
+import { MATIZ } from "../lib/figuras.js";
 import { cinta, cintas, tocaCinta, biblioteca, ejercicio, horario, pauta, metasEntreno, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
 import { objetivos, pesos } from "../lib/nutricion.js";
 import { cuando, deIso, lunes, masDias, MESES } from "../lib/fecha.js";
@@ -49,7 +50,7 @@ function Numero({ n, v, paso, pon, id }) {
 }
 
 function Tecnica({ R, n, cerrar }) {
-  return <Hoja titulo={n} cerrar={cerrar}><Figura n={n} viva size="100%" /><p className="flojo">En amarillo, lo que trabaja: {ejercicio(R, n).muscle.toLowerCase()}.</p><ul className="cues">{ejercicio(R, n).cues.map((c) => <li key={c}>{c}</li>)}</ul></Hoja>;
+  return <Hoja titulo={n} cerrar={cerrar}><Figura n={n} viva size="100%" /><p className="flojo">Trabaja {ejercicio(R, n).muscle.toLowerCase()}. {MATIZ[n]}</p><ul className="cues">{ejercicio(R, n).cues.map((c) => <li key={c}>{c}</li>)}</ul></Hoja>;
 }
 
 function Lista({ R, v, ej, cerrar }) {
@@ -59,7 +60,7 @@ function Lista({ R, v, ej, cerrar }) {
 }
 
 function Calienta({ v }) {
-  return <><div className="cuerpo"><h1>Calienta 5 minutos</h1><div className="gesto"><Figura n="Andar" viva size="100%" /></div><ol className="pasos">{WARMUP_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small></li>)}</ol></div>
+  return <><div className="cuerpo"><h1>Calienta 5 minutos</h1><ol className="pasos">{WARMUP_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small></li>)}</ol></div>
     <footer className="abajo"><button type="button" className="pri" onClick={() => fluido(() => A.vivo((y) => ({ ...y, cal: true })), "paso")}>Ya he calentado</button><p>Empiezas con {v.ejercicios[0].n.toLowerCase()}</p></footer></>;
 }
 
@@ -121,14 +122,15 @@ function Vivo({ R, v }) {
 // ── Antes de entrenar ───────────────────────────────────────────────────────
 function Plan({ R, hoy }) {
   const ci = cintas(R), h = sesiones(R), cintaHoy = tocaCinta(R, hoy) && !ci.some((c) => c.fecha === hoy), PL = planEntreno(R), sig = siguienteSesion(R), ops = [...Object.keys(PL.sesiones), ...(horario(R).diasCinta.length ? ["Cinta"] : [])];
-  const [el, ponE] = useState(null), [tec, ponT] = useState(null), n = ops.includes(el) ? el : cintaHoy ? "Cinta" : sig, C = cinta(R);
+  const [el, ponE] = useState(null), [tec, ponT] = useState(null), [otra, ponO] = useState(false), n = ops.includes(el) ? el : cintaHoy ? "Cinta" : sig, C = cinta(R);
   let prox = hoy; for (let i = 0; i < 8 && (!tocaEntreno(R, prox) || h.some((s) => s.fecha === prox)); i++) prox = masDias(prox, 1);
   const hecho = h.some((s) => s.fecha === hoy) || ci.some((c) => c.fecha === hoy), toca = n === "Cinta" ? (cintaHoy ? "hoy" : null) : n === sig ? cuando(prox, hoy) : null;
   return <>
     <section className="toca"><p>{toca ? <mark>{hecho && toca !== "hoy" ? `Hoy ya está. Te toca ${toca}` : `Te toca ${toca}`}</mark> : "Fuera del plan de hoy"}</p><h2>{n}</h2><p>{n === "Cinta" ? `${C.sub}. Unos ${C.min} min en total.` : `Unos ${PL.F.min} min. ${PL.F.lema}`}</p></section>
-    {n === "Cinta" ? <div className="gesto suelto"><Figura n="Trote" viva size="100%" /></div> : <ul className="ejs grande">{PL.sesiones[n].map((x) => x.n || x).map((e) => { const P = pauta(R, n, e), s = A.sugiere(R, e, P.series[0] === "aprox" ? 1 : 0, n); return <li key={e}><button type="button" onClick={() => ponT(e)}><Figura n={e} size={84} /><span><b>{e}</b><small>{P.series.length} series de {P.reps[0] === P.reps[1] ? P.reps[0] : `${P.reps[0]} a ${P.reps[1]}`}{s.kg ? `, con ${n1(s.kg)} kg` : ""}</small></span></button></li>; })}</ul>}
+    {n === "Cinta" ? <div className="gesto suelto"><Figura n="Trote" size={190} /></div> : <ul className="ejs grande">{PL.sesiones[n].map((x) => x.n || x).map((e) => { const P = pauta(R, n, e), s = A.sugiere(R, e, P.series[0] === "aprox" ? 1 : 0, n); return <li key={e}><button type="button" onClick={() => ponT(e)}><Figura n={e} size={84} /><span><b>{e}</b><small>{P.series.length} series de {P.reps[0] === P.reps[1] ? P.reps[0] : `${P.reps[0]} a ${P.reps[1]}`}{s.kg ? `, con ${n1(s.kg)} kg` : ""}</small></span></button></li>; })}</ul>}
     <div className="fijo"><button type="button" className="pri" onClick={() => { pita(1); fluido(() => (n === "Cinta" ? A.empiezaCinta() : A.empieza(n)), "paso"); }}>Empezar</button></div>
-    <section className="otras"><h3>Prefiero otra cosa</h3><Chips label="Sesión" v={n} pon={(x) => fluido(() => ponE(x))} ops={ops.map((x) => [x, x])} />{prox === hoy && n === sig && <button type="button" className="enlace" onClick={() => { const { d, antes } = A.mueveEntreno(hoy); di(`Lo dejamos para ${cuando(d, hoy)}`, antes); }}>Hoy no puedo, muévelo a otro día</button>}</section>
+    <button type="button" className="enlace otras" onClick={() => ponO(true)}>Hoy prefiero otra cosa</button>
+    {otra && <Hoja titulo="Cambiar lo de hoy" cerrar={() => ponO(false)}><div className="menu">{ops.filter((x) => x !== n).map((x) => <button type="button" key={x} onClick={() => { ponO(false); fluido(() => ponE(x)); }}><b>{x}</b><small>{x === "Cinta" ? `Unos ${C.min} min` : x === sig || cintaHoy ? "Es lo que tocaba" : "Es la siguiente. Después sigues en orden"}</small></button>)}{prox === hoy && n === sig && <button type="button" onClick={() => { ponO(false); const { d, antes } = A.mueveEntreno(hoy); di(`Lo dejamos para ${cuando(d, hoy)}`, antes); }}><b>Hoy no puedo</b><small>Pasa al primer día libre</small></button>}</div></Hoja>}
     {tec && <Tecnica R={R} n={tec} cerrar={() => ponT(null)} />}
   </>;
 }

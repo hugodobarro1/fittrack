@@ -31,7 +31,7 @@ export default function App() {
   }, []);
   useEffect(() => { siembra(menuQueFalta(estado(), hoy, 3)); }, [hoy, R]);
 
-  if (ruta.startsWith("tele")) return <Tele modo={ruta.split("-")[1]} d={d} />;
+  if (ruta.startsWith("tele")) return <Tele />;
   const p = { R, d, hoy, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
   const faltan = compra(R, hoy).length;
   const enVivo = ruta === "entreno" && (val(R, "vivo") || val(R, "corriendo"));

@@ -1,0 +1,113 @@
+// Lo que se puede hacer en la casa. Cada función recibe los registros y devuelve lo que cambia, con todo lo que arrastra.
+// Las usan la app (acciones.js) y el servidor, que es donde trabaja Claude.
+import { lista, nuevoId, val } from "./registros.js";
+import { cajonLibre, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, suplementosActivos, tandas, menu } from "./motor.js";
+import { ALIMENTOS } from "../data/alimentos.js";
+import { iso, masDias } from "./fecha.js";
+import { perfil } from "./nutricion.js";
+
+const hoy = () => iso(new Date());
+const gasta = (R, ing, por = 1) => Object.fromEntries(Object.entries(ing).map(([i, g]) => ["despensa/" + i, { g: Math.max(0, despensa(R, i) - g * por) }]));
+
+export function comer(R, f, slot) {
+  const x = raciones(R, f)[slot], de = prever(R, hoy()).plan[f]?.[slot];
+  const c = { [`comido/${f}/${slot}`]: { r: x.id, m: x.m }, ...gasta(R, x.dia) };
+  if (de?.tanda) { const t = val(R, "tanda/" + de.tanda); c["tanda/" + de.tanda] = { ...t, quedan: t.quedan - 1 }; }
+  return c;
+}
+export function descomer(R, f, slot) {
+  const c = val(R, `comido/${f}/${slot}`), r = recetas(R)[c.r];
+  const out = { [`comido/${f}/${slot}`]: null };
+  const x = raciones(R, f)[slot];
+  if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) out["despensa/" + i] = { g: despensa(R, i) + g };
+  if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = { ...v, quedan: v.quedan + 1 }; } }
+  return out;
+}
+export function cocinar(R, rid, nevera, congela2) {
+  const r = recetas(R)[rid], c = gasta(R, r.ing, nevera + congela2);
+  if (r.base) return ({ ...c, ["despensa/" + r.base]: { g: despensa(R, r.base) + r.rinde * (nevera + congela2) } });
+  if (!r.tanda) return ({});
+  if (nevera) c["tanda/" + nuevoId()] = { r: rid, quedan: nevera, de: nevera, sitio: "nevera", fecha: hoy() };
+  if (congela2) c["tanda/" + nuevoId()] = { r: rid, quedan: congela2, de: congela2, fecha: hoy(), ...alHielo(R) };
+  return c;
+}
+export function descongela(R, id, n = 1) {
+  const t = val(R, "tanda/" + id);
+  return ({ ["tanda/" + id]: { ...t, quedan: t.quedan - n }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, sitio: "nevera", fecha: hoy(), desc: true } });
+}
+const alFinal = (R, nivel) => 1 + Math.max(0, ...congelador(R).filter((t) => t.nivel === nivel).map((t) => t.pos));
+const alHielo = (R, nivel = cajonLibre(R)) => ({ sitio: "congelador", nivel, pos: alFinal(R, nivel) });
+export const congela = (R, id) => ({ ["tanda/" + id]: { ...val(R, "tanda/" + id), ...alHielo(R) } });
+export const meteTaper = (R, r, n, nivel) => ({ ["tanda/" + nuevoId()]: { r, quedan: n, de: n, fecha: hoy(), ...alHielo(R, nivel) } });
+export const cuentaTaper = (R, id, n) => ({ ["tanda/" + id]: { ...val(R, "tanda/" + id), quedan: n } });
+// Lleva n táperes de una pila a otro cajón, detrás de otra pila (tras) o encima de una igual (junta).
+export function mueveTaper(R, id, n, { nivel, tras, junta }) {
+  const t = val(R, "tanda/" + id), c = {}, entera = n >= t.quedan;
+  if (junta) {
+    const o = val(R, "tanda/" + junta);
+    c["tanda/" + junta] = { ...o, quedan: o.quedan + n, fecha: o.fecha < t.fecha ? o.fecha : t.fecha }; // manda la más vieja
+    c["tanda/" + id] = entera ? null : { ...t, quedan: t.quedan - n };
+    return c;
+  }
+  const l = congelador(R).filter((x) => x.nivel === nivel && !(entera && x.id === id)), i = tras === undefined ? l.length - 1 : l.findIndex((x) => x.id === tras);
+  const a = l[i]?.pos, b = l[i + 1]?.pos;
+  if (a !== undefined && a === b || i < 0 && b === 0) l.forEach((x, k) => { c["tanda/" + x.id] = { ...val(R, "tanda/" + x.id), pos: k + 1 + (k > i ? 1 : 0) }; });
+  const pos = Object.keys(c).length ? i + 2 : a === undefined ? (b === undefined ? 1 : b / 2) : b === undefined ? a + 1 : (a + b) / 2;
+  if (entera) c["tanda/" + id] = { ...t, nivel, pos };
+  else { c["tanda/" + id] = { ...t, ...c["tanda/" + id], quedan: t.quedan - n }; c["tanda/" + nuevoId()] = { ...t, quedan: n, de: n, nivel, pos }; }
+  return c;
+}
+export function separaTaper(R, id) {
+  const t = congelador(R).find((x) => x.id === id), { id: _, ...v } = t, c = { ["tanda/" + id]: { ...v, quedan: 1 } };
+  for (let i = 1; i < t.quedan; i++) c["tanda/" + nuevoId()] = { ...v, quedan: 1, de: 1, pos: t.pos + i / 1000 };
+  return c;
+}
+export function juntaTaper(R, id) {
+  const t = val(R, "tanda/" + id), l = congelador(R).filter((x) => x.r === t.r), c = {};
+  l.forEach((x) => { c["tanda/" + x.id] = null; });
+  c["tanda/" + id] = { ...t, quedan: l.reduce((a, x) => a + x.quedan, 0), fecha: l.map((x) => x.fecha).sort()[0] };
+  return c;
+}
+export function ajustaTanda(R, rid, sitio, n) {
+  if (n > 0) {
+    const t = tandas(R).find((t) => t.r === rid && t.sitio === sitio);
+    if (t) { const { id, ...v } = t; return ({ ["tanda/" + id]: { ...v, quedan: v.quedan + n } }); }
+    return ({ ["tanda/" + nuevoId()]: { r: rid, quedan: n, de: n, sitio, fecha: hoy(), ...(sitio === "congelador" ? alHielo(R) : {}) } });
+  }
+  const t = tandas(R).find((t) => t.r === rid && t.sitio === sitio);
+  if (t) { const { id, ...v } = t; return ({ ["tanda/" + id]: { ...v, quedan: v.quedan + n } }); }
+}
+export function comprado(R, x) {
+  if (x.mano) { const { id, ...v } = lista(R, "compra/").find((c) => c.id === x.id); return ({ ["compra/" + id]: { ...v, ok: hoy() } }); }
+  if (x.clave.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === x.id); return ({ "cfg/suplementos": { ...val(R, "cfg/suplementos", {}), [x.id]: { on: true, stock: (s.stock || 0) + s.env } } }); }
+  return ({ ["despensa/" + x.id]: { g: despensa(R, x.id) + x.env * ALIMENTOS[x.id].env.g } });
+}
+export const apuntaCompra = (R, cosas) => (Object.fromEntries(cosas.map((n) => ["compra/" + nuevoId(), { n }])));
+export function supl(R, f, id) {
+  const k = `supl/${f}/${id}`, ya = val(R, k), s = suplementosActivos(R).find((s) => s.id === id), c = { [k]: ya ? null : { ok: 1 } };
+  if (s?.stock !== null && s) c["cfg/suplementos"] = { ...val(R, "cfg/suplementos", {}), [id]: { on: true, stock: Math.max(0, s.stock + (ya ? 1 : -1)) } };
+  return c;
+}
+export const preparado = (R, f, rid) => ({ [`prep/${f}/${rid}`]: val(R, `prep/${f}/${rid}`) ? null : { ok: 1 } });
+export function tarea(R, id, f) {
+  const { ...t } = val(R, "tarea/" + id), h = { ...(t.hechas || {}) };
+  h[f] ? delete h[f] : (h[f] = 1);
+  return ({ ["tarea/" + id]: { ...t, hechas: h } });
+}
+export const cambiaPlato = (R, f, slot, id) => ({ ["menu/" + f]: { ...menu(R, f), [slot]: id } });
+export function gusta(R, id, que) { // que: fav | vetadas
+  const g = { fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) }, otro = que === "fav" ? "vetadas" : "fav";
+  return ({ "cfg/gustos": { ...g, [que]: g[que].includes(id) ? g[que].filter((x) => x !== id) : [...g[que], id], [otro]: g[otro].filter((x) => x !== id) } });
+}
+export const pesar = (R, kg, cintura) => ({ ["peso/" + hoy()]: { kg, ...(cintura ? { cintura } : {}) } });
+export const ajustar = (R, paso) => { const p = perfil(R); return ({ "cfg/perfil": { ...p, ajuste: p.ajuste + paso, ajusteFecha: hoy() } }); };
+
+const plan = (R, x) => ({ "cfg/entreno": { ...val(R, "cfg/entreno", {}), ...x } });
+export const subeFase = (R, id) => plan(R, { oks: { ...val(R, "cfg/entreno", {}).oks, [id]: planEntreno(R).total } });
+export const fasePronto = (R) => plan(R, { luego: planEntreno(R).total + 3 }); // vuelve a preguntar en 3 sesiones
+// Hoy no puedo: pasa al primer día libre, sin tocar los días fijos.
+export function mueveEntreno(R, f) {
+  let d = masDias(f, 1);
+  while (tocaEntreno(R, d)) d = masDias(d, 1);
+  return { d, c: ({ ["toca/" + f]: { on: false }, ["toca/" + d]: { on: true } }) };
+}

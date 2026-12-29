@@ -18,7 +18,7 @@ export default function CintaViva({ R }) {
   const guarda = () => { const antes = A.acabaCinta(); di(v.extra ? "Guardado. Te quedan " + v.extra : "Cinta guardada", antes); };
   return <section className={"cinta " + (x.fin ? "fin" : T.t)}>
     <p>{x.fin ? "Has terminado" : v.parado ? "En pausa" : T.t === "corre" ? `Trote ${T.vuelta} de ${v.rondas}` : T.t === "anda" ? "Recupera" : T.t === "calienta" ? "Calienta" : "Baja el ritmo"}</p>
-    {!x.fin && <div className="gesto"><Figura key={T.t === "corre"} n={T.t === "corre" ? "Trote" : "Andar"} viva={!v.parado} size="100%" /></div>}
+    {!x.fin && <div className="gesto"><Figura n="Trote" size="100%" /></div>}
     <h1>{x.fin ? "Bien hecho" : T.t === "corre" ? "Trota" : "Anda"}</h1>
     <b role="timer">{x.fin ? `${Math.round(x.total / 60)} min` : reloj(x.quedan)}</b>
     <p>{x.fin ? v.extra ? "Ahora, " + v.extra : "" : `Pon la cinta a ${String(T.kmh).replace(".", ",")} km/h.${T.t === "corre" ? " Tienes que poder hablar." : ""}`}</p>

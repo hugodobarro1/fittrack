@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarPlus, Heart, Mic, Minus, Ruler, RefreshCw, Trash2, Tv } from "lucide-react";
+import { Heart, Mic, Minus, Ruler, RefreshCw, Trash2, Tv } from "lucide-react";
 import { Chips, Contador, di, Hoja, Icono, ir } from "./comun.jsx";
 import Dibujo, { cual } from "./Dibujo.jsx";
 import { useR, escribe, useLocal } from "../lib/store.js";
@@ -8,7 +8,7 @@ import { nuevoId, val } from "../lib/registros.js";
 import { cantidad, pesoActual } from "../lib/nutricion.js";
 import { bajo, despensa, gustos, opciones, prever, quedan, raciones, recetas } from "../lib/motor.js";
 import * as A from "../lib/acciones.js";
-import { cuando, difDias, iso, largo } from "../lib/fecha.js";
+import { aMin, cuando, difDias, iso, largo } from "../lib/fecha.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 
 const REP = [[null, "Una vez"], ["dia", "Cada día"], ["laborable", "Lun a vie"], ["semana", "Cada semana"], ["mes", "Cada mes"], ["año", "Cada año"]];
@@ -54,23 +54,12 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
   );
 }
 
-// Google no deja escribir sin una app registrada, pero sí abrir el evento ya relleno.
-export function enlaceGoogle(e) {
-  const dia = e.fecha.replaceAll("-", ""), z = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const sig = (() => { const x = new Date(e.fecha + "T12:00"); x.setDate(x.getDate() + 1); return iso(x).replaceAll("-", ""); })();
-  const h = e.hora?.replace(":", ""), f = e.hora ? String(Math.min(23, +e.hora.slice(0, 2) + 1)).padStart(2, "0") + e.hora.slice(3) : null;
-  const rr = { dia: "DAILY", laborable: "WEEKLY;BYDAY=MO,TU,WE,TH,FR", semana: "WEEKLY", mes: "MONTHLY", año: "YEARLY" }[e.rep];
-  const q = new URLSearchParams({ action: "TEMPLATE", text: e.n, dates: h ? `${dia}T${h}00/${dia}T${f}00` : `${dia}/${sig}`, ctz: z });
-  if (rr) q.set("recur", "RRULE:FREQ=" + rr);
-  return "https://calendar.google.com/calendar/render?" + q;
-}
-
 export function Evento({ e, cerrar }) {
   const google = e.tipo === "google", tipo = e.tipo === "tarea" ? "tarea" : "evento", R = useR();
   const [v, pon] = useState({ n: e.n, fecha: val(R, `${tipo}/${e.id}`, e).fecha, hora: e.hora || "", rep: e.rep || null });
   const c = (k) => (x) => pon({ ...v, [k]: x.target ? x.target.value : x });
   const orig = val(R, `${tipo}/${e.id}`, {});
-  if (google) return <Hoja titulo={e.n} cerrar={cerrar}><p className="grande">{largo(e.fecha)}{e.hora ? `, de ${e.hora}${e.fin ? ` a ${e.fin}` : ""}` : ""}</p>{e.lugar && <p>{e.lugar}</p>}<p className="flojo">Viene de Google Calendar. Para cambiarlo, hazlo allí y aquí se actualiza solo.</p></Hoja>;
+  if (google) return <DeGoogle e={e} cerrar={cerrar} />;
   return (
     <Hoja titulo={tipo === "tarea" ? "Tarea" : "Evento"} cerrar={cerrar} pie={<>
       <button type="button" className="sec peligro" onClick={() => { di("Borrado", escribe({ [`${tipo}/${e.id}`]: null })); cerrar(); }}><Trash2 size={18} />Borrar</button>
@@ -78,9 +67,35 @@ export function Evento({ e, cerrar }) {
       <label>Qué<input id="ev-n" value={v.n} onChange={c("n")} /></label>
       <div className="dos"><label>Día<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><label>Hora<input id="ev-hora" type="time" value={v.hora} onChange={c("hora")} /></label></div>
       <Chips label="Se repite" v={v.rep} pon={c("rep")} ops={REP} />
-      <a className="enlace" href={enlaceGoogle({ ...v })} target="_blank" rel="noreferrer"><CalendarPlus size={18} />Pasarlo a Google Calendar</a>
     </Hoja>
   );
+}
+
+// Un evento que vive en Google: se cambia aquí y se cambia allí.
+function DeGoogle({ e, cerrar }) {
+  const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: g.fecha, hora: g.hora || "", fin: g.fin || "" }), [todos, ponT] = useState(false);
+  const c = (k) => (x) => pon({ ...v, [k]: x.target.value }), dura = g.fecha !== g.finFecha;
+  const manda = (que, texto) => { di(texto, escribe({ ["gcambio/" + nuevoId()]: { g: g.g, cal: g.cal, ini: g.ini, n: v.n.trim(), ...(todos ? { todos: true } : {}), ...que } })); cerrar(); };
+  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? `, de ${g.hora} a ${g.fin}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
+  if (g.solo || !g.g) return <Hoja titulo={e.n} cerrar={cerrar}>{cuando}{e.lugar && <p>{e.lugar}</p>}<p className="flojo">{g.g ? "Es de un calendario compartido que no puedes cambiar." : "Evento de ejemplo de Google Calendar."}</p></Hoja>;
+  const fijo = todos || dura;
+  return (
+    <Hoja titulo="Evento" cerrar={cerrar} pie={<>
+      <button type="button" className="sec peligro" onClick={() => manda({ borrar: true }, "Borrado")}><Trash2 size={18} />Borrar{todos ? " todos" : ""}</button>
+      <button type="button" className="pri" disabled={!v.n.trim() || !v.fecha} onClick={() => manda(fijo ? { todos: true } : { fecha: v.fecha, hora: v.hora || null, fin: v.hora ? v.fin || null : null }, "Guardado")}>Guardar</button></>}>
+      <label>Qué<input id="ev-n" value={v.n} onChange={c("n")} /></label>
+      {e.lugar && <p>{e.lugar}</p>}
+      {g.serie && <Chips label="Qué cambias" v={todos} pon={ponT} ops={[[false, "Solo este día"], [true, "Todos"]]} />}
+      {fijo ? cuando : <><label>Día<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><div className="dos"><label>Empieza<input id="ev-hora" type="time" value={v.hora} onChange={(x) => pon({ ...v, hora: x.target.value, fin: v.fin && v.hora ? mueveFin(v, x.target.value) : v.fin })} /></label><label>Acaba<input id="ev-fin" type="time" value={v.fin} onChange={c("fin")} /></label></div></>}
+      {todos && <p className="flojo chico">Para todos a la vez se puede cambiar el nombre o borrarlos. La hora, día a día o en Google.</p>}
+    </Hoja>
+  );
+}
+// Al mover la hora de empezar, el evento sigue durando lo mismo.
+function mueveFin(v, hora) {
+  if (!hora) return v.fin;
+  const t = (aMin(v.fin) - aMin(v.hora) + aMin(hora) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
 export const Ings = ({ ing, R, por = 1 }) => (

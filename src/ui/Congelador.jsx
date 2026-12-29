@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Plus, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import Dibujo, { cual } from "./Dibujo.jsx";
 import { Chips, Contador, di, fluido, Hoja, vt } from "./comun.jsx";
-import { cajones, congelador, prever, recetas } from "../lib/motor.js";
+import { cajones, cajonLibre, congelador, prever, recetas } from "../lib/motor.js";
 import { cuando } from "../lib/fecha.js";
 import { escribe } from "../lib/store.js";
 import * as A from "../lib/acciones.js";
@@ -32,7 +32,7 @@ export default function Congelador({ R, hoy }) {
 
   function baja(e, t, todos) {
     if (e.button) return;
-    const el = e.currentTarget, tactil = e.pointerType !== "mouse", c = el.closest(".tanda").getBoundingClientRect();
+    const el = e.currentTarget, tactil = e.pointerType !== "mouse", c = { width: t.nueva ? 74 : el.closest(".tanda").offsetWidth };
     const x0 = e.clientX, y0 = e.clientY; let vivo = false, x = x0, y = y0, vx = 0, donde = null, raf, tm;
     const coge = () => { vivo = true; navigator.vibrate?.(12); flushSync(() => ponMano({ t, n: todos ? t.quedan : 1, w: c.width })); pinta(); };
     const pinta = () => { vx *= 0.86; if (vuelo.current) vuelo.current.style.transform = `translate(${x}px,${y}px) translate(-50%,-70%) rotate(${Math.max(-16, Math.min(16, vx * 1.3))}deg)`; raf = requestAnimationFrame(pinta); };
@@ -43,7 +43,7 @@ export default function Congelador({ R, hoy }) {
       const otra = en("[data-tanda]"), nivel = +niv.dataset.nivel, id = otra?.dataset.tanda;
       if (id && id !== t.id && l.find((a) => a.id === id)?.r === t.r) return { junta: id, nivel };
       const v = [...niv.querySelectorAll("[data-tanda]")].filter((a) => !(todos && a.dataset.tanda === t.id)).filter((a) => { const b = a.getBoundingClientRect(); return b.bottom < y || (b.top < y && b.left + b.width / 2 < x); }).at(-1);
-      return { nivel, tras: v?.dataset.tanda || null, propia: id === t.id };
+      return { nivel, tras: v?.dataset.tanda || null, propia: !!id && id === t.id };
     };
     const mueve = (a) => {
       vx += (a.clientX - x) * 0.35; x = a.clientX; y = a.clientY;
@@ -56,8 +56,9 @@ export default function Congelador({ R, hoy }) {
       const era = vivo, m = vivo && mira(); fin();
       if (!era) return;
       g.current = Date.now(); // que soltar no cuente como un toque
-      if (!m || (m.propia && !todos)) return;
+      if (!m || (m.propia && !todos) || (t.nueva && m.sacar)) return;
       navigator.vibrate?.(8);
+      if (t.nueva) return entra(t.r, m);
       if (m.sacar) fluido(() => saca(t, todos ? t.quedan : 1));
       else fluido(() => A.mueveTaper(t.id, todos ? t.quedan : 1, m));
     };
@@ -65,6 +66,9 @@ export default function Congelador({ R, hoy }) {
     if (tactil) tm = setTimeout(coge, 190);
   }
   const saca = (t, n) => { const q = l.filter((a) => a.r === t.r).reduce((a, b) => a + b.quedan, 0) - n; di(`${rs[t.r].n}: ${n > 1 ? n + " fuera" : "una fuera"}, ${q ? `quedan ${q}` : "no quedan más"}`, A.descongela(t.id, n)); };
+  // Un táper nuevo: encima de uno igual si lo sueltas ahí; si no, a su sitio en el cajón.
+  const entra = (r, m) => { const i = m.junta && l.find((a) => a.id === m.junta), igual = i || l.find((a) => a.r === r && a.nivel === m.nivel && a.fecha === hoy); fluido(() => di(`${rs[r].n}, al cajón ${m.nivel + 1}`, igual ? A.cuentaTaper(igual.id, igual.quedan + 1) : A.meteTaper(r, 1, m.nivel))); };
+  const platos = Object.entries(rs).filter(([, r]) => r.tanda || (r.propia && !r.base)).sort((a, b) => l.some((t) => t.r === b[0]) - l.some((t) => t.r === a[0]));
   const toca = (t) => { if (Date.now() - (g.current || 0) > 350) ponHoja(t.id); };
 
   return <section className="hielo"><div className="fila tit"><h2>Congelador<small>{tot} {tot === 1 ? "ración" : "raciones"}</small></h2><button type="button" className="redondo" aria-label="Cómo es tu congelador" onClick={() => ponHoja("cfg")}><Settings2 size={20} strokeWidth={1.7} /></button></div>
@@ -76,14 +80,15 @@ export default function Congelador({ R, hoy }) {
               <div key={t.id} data-tanda={t.id} className={"tanda " + (q === 0 ? "ida " : "") + (sobre?.junta === t.id ? "junta" : "")} style={vt("t" + t.id)}>
                 <button type="button" aria-label={`${rs[t.r].n}, ${t.quedan} en el cajón ${i + 1}`} onPointerDown={(e) => baja(e, t)} onClick={() => toca(t)} onContextMenu={(e) => e.preventDefault()}><Pila r={rs[t.r]} n={Math.max(1, q)} toca={sig.has(t.id)} /></button>
                 <button type="button" tabIndex={-1} className="rotulo" onPointerDown={(e) => baja(e, t, true)} onClick={() => toca(t)} onContextMenu={(e) => e.preventDefault()}>{t.quedan > 1 && <b>{Math.max(1, q)}</b>}{rs[t.r].n}</button></div>); })}
-            <button type="button" className="mete1" aria-label={`Meter algo en el cajón ${i + 1}`} onClick={() => ponHoja({ nivel: i })}><Plus size={20} strokeWidth={1.7} /></button>
           </div>); })}
         <svg className="frio1" viewBox="0 0 300 60" aria-hidden="true"><path pathLength="1" d="M40 50C30 38 52 32 42 16M150 54C138 40 164 32 152 12M258 50C248 38 270 32 260 16" /></svg>
       </div>
       <button type="button" className="puerta" tabIndex={abierto ? -1 : 0} aria-hidden={abierto} aria-label="Abrir el congelador" onClick={() => ponAb(true)}><i /><b>{tot}</b><svg viewBox="0 0 48 48" width="54" height="54"><path d="M24 4V44M7 14 41 34M41 14 7 34M19 7l5 5 5-5M19 41l5-5 5 5M8 20l7-2-2-7M40 28l-7 2 2 7M40 20l-7-2 2-7M8 28l7 2-2 7" /></svg></button>
     </div>
-    <p className="flojo chico">{tot ? <>Mantén pulsado un táper y llévalo a otro cajón, encima de otro igual o fuera. Por el nombre mueves la pila entera.{sig.size > 0 && <> La tapa <mark>amarilla</mark> es lo próximo que comes.</>}</> : "Vacío. Pulsa + en un cajón para meter lo que congeles."}</p>
-    {mano && createPortal(<><div className="vuelo" ref={vuelo} style={{ width: mano.w }}><Pila r={rs[mano.t.r]} n={mano.n} toca={sig.has(mano.t.id)} /></div><div data-sacar="" className={"sacar " + (sobre?.sacar ? "aqui" : "")}>{sobre?.sacar ? "Suelta y lo saco" : "Tráelo aquí para sacarlo"}</div></>, document.body)}
+    {abierto && <div className="bandeja"><h3>Para meter<button type="button" className="enlace" onClick={() => ponHoja({ nivel: cajonLibre(R) })}>Varias de una vez</button></h3><div className="estante">{platos.map(([id, r]) => (
+      <button type="button" key={id} aria-label={`Meter ${r.n}`} onPointerDown={(e) => baja(e, { nueva: true, r: id, quedan: 1 })} onClick={() => { if (Date.now() - (g.current || 0) > 350) { navigator.vibrate?.(8); entra(id, { nivel: cajonLibre(R) }); } }} onContextMenu={(e) => e.preventDefault()}><Taper r={r} /><span>{r.n}</span></button>))}</div></div>}
+    <p className="flojo chico">{tot ? <>Mantén pulsado un táper y llévalo a otro cajón, encima de otro igual o fuera. Por el nombre mueves la pila entera.{sig.size > 0 && <> La tapa <mark>amarilla</mark> es lo próximo que comes.</>}</> : "Vacío. Toca o arrastra un táper de los de arriba para meterlo."}</p>
+    {mano && createPortal(<><div className="vuelo" ref={vuelo} style={{ width: mano.w }}><Pila r={rs[mano.t.r]} n={mano.n} toca={sig.has(mano.t.id)} /></div>{!mano.t.nueva && <div data-sacar="" className={"sacar " + (sobre?.sacar ? "aqui" : "")}>{sobre?.sacar ? "Suelta y lo saco" : "Tráelo aquí para sacarlo"}</div>}</>, document.body)}
     {hoja === "cfg" && <Hoja titulo="Tu congelador" cerrar={() => ponHoja(null)} pie={<button type="button" className="pri" onClick={() => ponHoja(null)}>Listo</button>}><h3>Cuántos cajones tiene</h3><Chips label="Cajones" v={N} pon={(niveles) => escribe({ "cfg/congelador": { niveles } })} ops={[1, 2, 3, 4, 5].map((n) => [n, String(n)])} /><p className="flojo chico">Si quitas un cajón, lo que tenía pasa al último.</p></Hoja>}
     {hoja?.nivel !== undefined && <Mete rs={rs} nivel={hoja.nivel} cerrar={() => ponHoja(null)} />}
     {typeof hoja === "string" && hoja !== "cfg" && <Ficha t={l.find((t) => t.id === hoja)} l={l} rs={rs} N={N} hoy={hoy} saca={saca} cerrar={() => ponHoja(null)} />}

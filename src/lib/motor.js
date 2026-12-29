@@ -3,7 +3,7 @@
 import { ALIMENTOS } from "../data/alimentos.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
-import { CINTA, COLOR_MUSCULO, EXERCISE_LIBRARY, FASES, WORKOUT_TEMPLATES } from "../data/ejercicios.js";
+import { CINTA, EXERCISE_LIBRARY, FASES, WORKOUT_TEMPLATES } from "../data/ejercicios.js";
 import { val, lista } from "./registros.js";
 import { macros, suma, objetivos, tendencia, pesos } from "./nutricion.js";
 import { masDias, difDias, dow, lunes, aMin, minDe, iso, cuando, deIso } from "./fecha.js";
@@ -253,7 +253,7 @@ export function suplementosActivos(R) {
 // ── Entreno ─────────────────────────────────────────────────────────────────
 export const sesiones = (R) => lista(R, "sesion/").sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id));
 // El plan de entreno: el de serie o el que haya mandado el entrenador (cfg/entreno).
-//   sesiones: { "Día A": ["Dominadas", { n, series: ["aprox","tope"], reps: [6, 10], pausa, nota, fallo, en: { fase: {...} } }] }
+//   sesiones: { "Pecho, dominadas y pierna": ["Dominadas", { n, series: ["aprox","tope"], reps: [6, 10], pausa, nota, fallo, en: { fase: {...} } }] }
 //   fases:    { id: { n, series, reps, pausa, min, lema, dura? } }  (dura = nº de sesiones; ultimo = cambios para el último ejercicio;
 //             puestos = series según el orden del ejercicio; confirma = pregunta antes de empezar)
 export function planEntreno(R) {
@@ -272,7 +272,6 @@ export function planEntreno(R) {
 }
 export const ejercicio = (R, n) => { const x = val(R, "cfg/entreno", {}).ejercicios?.[n] || EXERCISE_LIBRARY.find((e) => e.name === n); return { muscle: "Core", cues: [], ...x, name: n }; };
 export const biblioteca = (R) => [...new Set([...EXERCISE_LIBRARY.map((e) => e.name), ...Object.keys(val(R, "cfg/entreno", {}).ejercicios || {})])].map((n) => ejercicio(R, n));
-export const colorEj = (R, n) => COLOR_MUSCULO[ejercicio(R, n).muscle] || "#777";
 // Lo que toca hacer en un ejercicio: lo propio de la sesión y, si no dice nada, lo de la fase.
 export function pauta(R, sesion, n) {
   const { sesiones: S, F, fase } = planEntreno(R), l = S[sesion] || [], i = l.findIndex((x) => (x.n || x) === n), e = typeof l[i] === "object" ? l[i] : {};
@@ -353,9 +352,18 @@ export function cae(x, f) {
     default: return f === x.fecha;
   }
 }
+// Los de Google, con lo que hayas cambiado aquí y aún no haya llegado allí.
+function deGoogle(R, google) {
+  const c = lista(R, "gcambio/");
+  return google.filter((e) => !(e.de && val(R, "evento/" + e.de))).flatMap((e) => {
+    let x = e;
+    for (const y of c) if (y.g === e.g && (y.todos || y.ini === e.ini)) { if (y.borrar) return []; x = y.todos ? { ...x, n: y.n } : { ...x, n: y.n, fecha: y.fecha, finFecha: y.fecha, hora: y.hora, fin: y.fin }; }
+    return [x];
+  });
+}
 export const eventos = (R, f, google = []) => [
   ...lista(R, "evento/").filter((e) => cae(e, f)).map((e) => ({ ...e, tipo: "evento" })),
-  ...google.filter((e) => e.fecha <= f && (e.finFecha || e.fecha) >= f).map((e) => ({ ...e, id: "g" + e.id, tipo: "google", hora: e.fecha === f ? e.hora : null })),
+  ...deGoogle(R, google || []).filter((e) => e.fecha <= f && (e.finFecha || e.fecha) >= f).map((e) => ({ ...e, id: "g" + e.id, tipo: "google", hora: e.fecha === f ? e.hora : null })),
 ];
 export const tareas = (R, f, hoy) => lista(R, "tarea/").filter((t) => {
   if (t.rep) return cae(t, f);

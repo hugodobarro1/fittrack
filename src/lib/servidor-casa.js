@@ -1,6 +1,7 @@
 // Guarda la casa en Redis. Un hash por casa: clave -> "t|rev|json".
 // La llave de la casa (128 bits) es la contraseña; en Redis solo queda su huella.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { fusiona, val } from "./registros.js";
 
 const MAX_CASAS = 5, MAX_CAMBIOS = 300, MAX_VALOR = 30000, MAX_CLAVES = 30000;
 const huella = (s) => createHash("sha256").update(s).digest("hex");
@@ -94,4 +95,27 @@ export async function atiende(redis, b, ahora = Date.now()) {
     }
     default: return mal("accion");
   }
+}
+
+// ── La casa vista desde el servidor ─────────────────────────────────────────
+// Se queda en memoria mientras la función sigue viva y solo pide lo nuevo: leerlo todo cada vez gastaría el plan gratis.
+const vivas = new Map();
+export const huellaDe = huella;
+export async function leeCasa(redis, casa) {
+  const id = huella(String(casa)), a = vivas.get(id) || { rev: 0, R: {} };
+  const r = await atiende(redis, { accion: "sync", casa, desde: a.rev });
+  if (r.status !== 200) return null;
+  const R = r.body.rev < a.rev ? r.body.cambios : fusiona(a.R, r.body.cambios);
+  vivas.set(id, { rev: r.body.rev, R });
+  if (vivas.size > MAX_CASAS) vivas.delete(vivas.keys().next().value);
+  process.env.TZ = val(R, "cfg/zona", "Europe/Madrid"); // «hoy» es el de tu casa, no el del servidor
+  return R;
+}
+export async function escribeCasa(redis, casa, cambios, R, ahora = Date.now()) { // con ahora = 0, un cambio posterior tuyo siempre gana
+  const id = huella(String(casa)), a = vivas.get(id) || { rev: 0, R: {} };
+  const con = Object.fromEntries(Object.entries(cambios).map(([k, v]) => [k, { v, t: Math.max(ahora, (R[k]?.t || 0) + 1) }]));
+  const r = await atiende(redis, { accion: "sync", casa, desde: a.rev, cambios: con });
+  if (r.status !== 200) throw new Error(r.body.error);
+  vivas.set(id, { rev: r.body.rev, R: fusiona(a.R, r.body.cambios) });
+  return con;
 }

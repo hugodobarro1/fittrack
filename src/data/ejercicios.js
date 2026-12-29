@@ -90,9 +90,10 @@ export const COOLDOWN_STEPS = [
 ];
 
 // Dos sesiones de cuerpo entero que se alternan. `fallo`: ejercicios que se pueden llevar al límite a solas sin peligro.
+const CORTO = { en: { heavy: { series: ["dura", "dura"] } } }; // los ejercicios pequeños no necesitan aproximación
 export const WORKOUT_TEMPLATES = {
-  "Día A": [{ n: "Press mancuernas", reps: [8, 12], fallo: true }, { n: "Dominadas", reps: [3, 8], fallo: true }, { n: "Sentadilla búlgara", reps: [8, 12], nota: "Las repeticiones son por pierna." }, { n: "Peso muerto rumano", reps: [8, 15] }, { n: "Elevaciones laterales", reps: [12, 20], fallo: true }],
-  "Día B": [{ n: "Remo con barra", reps: [8, 12] }, { n: "Press inclinado mancuernas", reps: [8, 15], fallo: true }, { n: "Sentadilla copa", reps: [10, 20] }, { n: "Press militar", reps: [8, 12], fallo: true }, { n: "Dominadas fáciles", series: ["normal", "normal"], reps: [3, 3], fijo: true, nota: "Sin esfuerzo: son práctica, no trabajo." }, { n: "Pullover mancuerna", reps: [10, 15], nota: "Este nunca al fallo." }, { n: "Curl mancuernas", reps: [10, 15], fallo: true }],
+  "Pecho, dominadas y pierna": [{ n: "Press mancuernas", reps: [8, 12], fallo: true }, { n: "Dominadas", reps: [3, 8], fallo: true }, { n: "Sentadilla búlgara", reps: [8, 12], nota: "Las repeticiones son por pierna." }, { n: "Peso muerto rumano", reps: [8, 15] }, { n: "Elevaciones laterales", reps: [12, 20], pausa: 90, fallo: true, ...CORTO }, { n: "Press francés", reps: [10, 15], nota: "Con mancuernas ligeras. Este nunca al fallo.", ...CORTO }],
+  "Remo, hombro y pierna": [{ n: "Remo con barra", reps: [8, 12] }, { n: "Press inclinado mancuernas", reps: [8, 15], fallo: true }, { n: "Sentadilla copa", reps: [10, 20] }, { n: "Press militar", reps: [8, 12], fallo: true }, { n: "Dominadas fáciles", series: ["normal", "normal"], reps: [3, 3], fijo: true, nota: "Sin esfuerzo: son práctica, no trabajo." }, { n: "Pullover mancuerna", reps: [10, 15], nota: "Este nunca al fallo.", ...CORTO }, { n: "Curl mancuernas", reps: [10, 15], fallo: true, ...CORTO }],
 };
 
 // La vuelta va antes que el fallo: los tendones necesitan unas semanas. `ultimo` cambia el último ejercicio de la sesión.
@@ -110,13 +111,10 @@ export const FASES = {
 export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura", tope: "Al fallo" };
 
 // Cinta: de trotar y andar a ratos a trotar seguido. `dura` = sesiones de cada escalón; tiempos en minutos.
+const MAS = "2 series de 3 dominadas fáciles y 2 planchas de 30 a 60 segundos";
 export const CINTA = {
   calienta: 5, suave: 4, andar: 5.2, trotar: 7,
   pasos: [{ dura: 4, rondas: 6, corre: 1, anda: 2 }, { dura: 6, rondas: 6, corre: 2, anda: 2 }, { dura: 6, rondas: 5, corre: 3, anda: 2 }, { dura: 6, rondas: 4, corre: 5, anda: 2 }, { dura: 6, rondas: 2, corre: 10, anda: 2 }, { rondas: 1, corre: 20, anda: 0 }],
-  extra: { construir: "2 series de 3 dominadas fáciles", construir2: "2 series de 3 dominadas fáciles", heavy: "2 series de 3 dominadas fáciles" }, // según la fase de fuerza
+  extra: { vuelta: "2 planchas de 20 a 40 segundos", construir: MAS, construir2: MAS, heavy: MAS }, // según la fase de fuerza
 };
 
-export const COLOR_MUSCULO = {
-  Espalda: "#2f7fd6", Pecho: "#d8432f", Hombros: "#0f9aa8", Pierna: "#3f9b52",
-  Cadera: "#d98a1f", Core: "#8a5bd0", "Bíceps": "#c8478f", "Tríceps": "#7f9a2a",
-};

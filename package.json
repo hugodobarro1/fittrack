@@ -9,13 +9,14 @@
     "demo": "vite build --mode demo"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/host-grotesk": "^6.0.0",
     "@upstash/redis": "^1.41.1",
-    "ical.js": "^2.2.1",
     "lucide-react": "^1.96.0",
     "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",

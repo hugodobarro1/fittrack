@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Linea, useAbrir } from "./Hoy.jsx";
 import { useLocal } from "../lib/store.js";
 import { val } from "../lib/registros.js";
@@ -17,7 +17,8 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
   return (
     <>
       <header className="cab plano"><h1>{MESES[m.getMonth()].replace(/^./, (c) => c.toUpperCase())}<small>{m.getFullYear()}</small></h1>
-        <span className="flechas"><button type="button" className="redondo" aria-label="Mes anterior" onClick={() => mueve(-1)}><ChevronLeft /></button><button type="button" className="sec" onClick={() => { ponM(hoy.slice(0, 7)); pon(hoy); }}>Hoy</button><button type="button" className="redondo" aria-label="Mes siguiente" onClick={() => mueve(1)}><ChevronRight /></button></span></header>
+        <a href="#hoy" className="redondo cierra" aria-label="Cerrar la agenda"><X size={20} strokeWidth={1.5} /></a></header>
+      <div className="flechas"><button type="button" className="icono" aria-label="Mes anterior" onClick={() => mueve(-1)}><ChevronLeft strokeWidth={1.4} /></button><button type="button" className="enlace" onClick={() => { ponM(hoy.slice(0, 7)); pon(hoy); }}>Hoy</button><button type="button" className="icono" aria-label="Mes siguiente" onClick={() => mueve(1)}><ChevronRight strokeWidth={1.4} /></button></div>
       <div className="mes" role="grid" aria-label="Calendario">
         {["L", "M", "X", "J", "V", "S", "D"].map((x) => <span key={x} className="dl">{x}</span>)}
         {Array.from({ length: n }, (_, i) => masDias(ini, i)).map((x) => {
@@ -29,7 +30,7 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
       <p className="leyenda"><i className="evento" />Tuyo <i className="google" />Google <i className="tarea" />Tarea <i className="entreno" />Entreno</p>
       <section><div className="fila tit"><h2>{largo(f)}</h2><button type="button" className="sec" onClick={() => apuntaDia(f)}><Plus size={18} />Añadir</button></div>
         {items.length ? <Linea items={items} f={f} d={f === hoy ? d : null} abre={abre} cocina={cocina} /> : <p className="flojo">Nada apuntado.</p>}</section>
-      {!val(R, "cfg/google", {}).url && !g && <a className="aviso" href="#ajustes">Conecta tu Google Calendar para verlo aquí junto con lo demás.</a>}
+      {!val(R, "cfg/google", {}).clave && !g && <a className="aviso" href="#ajustes">Conecta tu Google Calendar para verlo aquí junto con lo demás.</a>}
       {L.googleError && <p className="aviso ojo">Google Calendar no responde. Enseño lo último que leí.</p>}
       {hoja}
     </>
