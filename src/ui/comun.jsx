@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Apple, CalendarDays, ChefHat, CookingPot, Droplets, Dumbbell, Moon, Pill, Refrigerator, Scale, ShoppingBasket, Snowflake, Square, Utensils, X } from "lucide-react";
 import { deshaz, DEMO } from "../lib/store.js";
 
-export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, remojo: Droplets, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, tarea: Square, fruta: Apple, chef: ChefHat };
+export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, remojo: Droplets, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, noche: Moon, semana: CalendarDays, tarea: Square, fruta: Apple, chef: ChefHat };
 export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return <I aria-hidden="true" size={20} strokeWidth={1.7} {...p} />; };
 
 export function useAhora(ms = 20000) {

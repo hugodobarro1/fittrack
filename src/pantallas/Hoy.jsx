@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronRight, Settings2 } from "lucide-react";
+import { CalendarDays, ChevronRight, Mic, Settings2 } from "lucide-react";
 import Dia from "../ui/Dia.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Figura from "../ui/Figura.jsx";
@@ -88,6 +88,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
         <button type="button" className="enlace otra" onClick={() => ponO("extra")}>He comido otra cosa</button>
         {ex.map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
       </section>
+      <div className="cuenta1"><a href="#charla">Cuéntame o pregunta</a><a href="#charla-voz" className="redondo cierra" aria-label="Hablar"><Mic size={20} strokeWidth={1.7} /></a></div>
       <Demo />
       {av.length > 0 && <section><h2>Que no se te pase</h2>
         <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p} style={vt("av" + a.k)}><button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul>

@@ -17,5 +17,5 @@ export const punto = (f, max) => async (req) => {
   const alm = redis(), b = await cuerpo(req, max);
   if (!alm) return j({ error: "falta-almacen" }, 503);
   if (!b) return j({ error: "json" }, 400);
-  try { return await f(alm, b); } catch (e) { console.error(e); return j({ error: e.codigo || "almacen-no-responde" }, e.estado || 502); }
+  try { return await f(alm, b, req); } catch (e) { console.error(e); return j({ error: e.codigo || "almacen-no-responde" }, e.estado || 502); }
 };

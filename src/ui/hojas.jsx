@@ -42,7 +42,7 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
     <Hoja titulo="Apunta lo que sea" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!x} onClick={guarda}>{!x ? "Guardar" : x.destino === "compra" ? "Añadir a la compra" : x.destino === "evento" ? "Guardar en la agenda" : "Guardar tarea"}</button>}>
       <form onSubmit={guarda} className="apunta"><input id="apunta" autoFocus value={t} onChange={(e) => ponT(e.target.value)} placeholder="Dentista el jueves a las 5" aria-label="Qué quieres apuntar" autoComplete="off" enterKeyHint="done" />
         {Voz && <button type="button" className={`redondo ${oye ? "on" : ""}`} aria-label="Dictar" onClick={dicta}><Mic size={20} /></button>}</form>
-      {!x ? <ul className="ejemplos">{["Leche, huevos y café", "Fisio cada miércoles a las 19:00", "Pagar el alquiler el 3"].map((e) => <li key={e}><button type="button" onClick={() => ponT(e)}>{e}</button></li>)}</ul> : <>
+      {!x ? <ul className="ejemplos">{["Leche, huevos y café", "Fisio cada miércoles a las 19:00", "Pagar el alquiler el 3"].map((e) => <li key={e}><button type="button" onClick={() => ponT(e)}>{e}</button></li>)}<li><button type="button" onClick={() => { cerrar(); ir("charla"); }}>Hablar con Claude o mandarle una foto</button></li></ul> : <>
         <Chips label="Dónde va" v={x.destino} pon={pon("destino")} ops={[["evento", "Agenda"], ["tarea", "Tarea"], ["compra", "Compra"]]} />
         {x.destino === "compra" ? <ul className="previa">{x.cosas.map((c) => <li key={c}>{c}</li>)}</ul> : <>
           <p className="grande">{x.n}</p>
@@ -181,7 +181,7 @@ export function Extra({ f, cerrar }) {
     <Hoja titulo="Has comido otra cosa" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!v.n.trim()} onClick={() => { di("Apuntado", escribe({ [`extra/${f}/${nuevoId()}`]: { n: v.n.trim(), kcal: num(v.kcal), p: num(v.p), c: 0, g: 0, fib: 0 } })); cerrar(); }}>Añadir</button>}>
       <label>Qué<input id="ex-n" value={v.n} onChange={c("n")} placeholder="Menú del día" /></label>
       <div className="dos"><label>kcal<input id="ex-k" inputMode="numeric" value={v.kcal} onChange={c("kcal")} /></label><label>Proteína (g)<input id="ex-p" inputMode="numeric" value={v.p} onChange={c("p")} /></label></div>
-      <p className="flojo">Un plato de restaurante suele andar entre 600 y 900 kcal. Con aproximar basta.</p>
+      <button type="button" className="enlace" onClick={() => { cerrar(); ir("charla"); }}>No sé las calorías: que las calcule Claude</button>
     </Hoja>
   );
 }

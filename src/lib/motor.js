@@ -377,7 +377,7 @@ export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10
   for (const s of SLOTS) {
     if (!rac[s]) continue;
     const c = ya[s], id = c ? c.r : rac[s].id;
-    out.push({ k: "comida-" + s, tipo: "comida", slot: s, hora: h[s], n: rs[id]?.n || "Comida", rid: id, rac: rac[s], de: prev.plan[f]?.[s]?.de, hecho: !!c });
+    out.push({ k: "comida-" + s, tipo: "comida", slot: s, hora: h[s], n: c?.n || rs[id]?.n || "Comida", rid: id, rac: rac[s], de: prev.plan[f]?.[s]?.de, hecho: !!c });
   }
   const hechas = sesiones(R).filter((s) => s.fecha === f);
   if (hechas.length) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: hechas[0].nombre, hecho: true });
@@ -427,6 +427,10 @@ export function avisos(R, d, google = []) {
 
   for (const n of lista(R, "nota/").filter((n) => !n.vista)) pon(2, "nota-" + n.id, n.de === "entrenador" ? "entreno" : "chef", n.titulo, n.texto, { nota: n.id });
   if (!val(R, "cfg/perfil")) pon(1, "perfil", "peso", "Pon tus datos", "Sin tu peso y tu altura, las raciones son genéricas", { ir: "ajustes" });
+  // Al acabar el día, un minuto para contar cómo ha ido. El domingo, la semana entera.
+  const ch = lista(R, "charla/"), habla = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);
+  if (minDe(d) >= aMin(horario(R).dormir) - 120 && !val(R, "diario/" + hoy) && !habla("noche", hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un minuto: comida, entreno y cómo te encuentras", { ir: "charla-noche" });
+  if (dow(hoy) === 6 && minDe(d) >= 600 && !habla("semana", lunes(hoy))) pon(2, "semana", "semana", "Repasamos tu semana", "Qué ha ido bien y qué cambiaría", { ir: "charla-semana" });
   const urge = lst.filter((x) => x.para <= man);
   if (urge.length) {
     const usos = [...new Set(urge.flatMap((x) => x.usos))];

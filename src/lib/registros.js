@@ -2,6 +2,8 @@
 // Gana siempre la escritura más reciente (t). Así el móvil, la tele y la cocina
 // pueden escribir a la vez, incluso sin conexión, y acabar iguales.
 // v = null significa borrado. t = 1 marca lo generado solo: cualquier cambio tuyo gana.
+import { ponAlimento } from "../data/alimentos.js";
+
 export const gana = (a, b) => !b || a.t > b.t || (a.t === b.t && JSON.stringify(a.v) > JSON.stringify(b.v));
 
 export function fusiona(R, cambios) {
@@ -10,6 +12,7 @@ export function fusiona(R, cambios) {
     if (!r || typeof r.t !== "number" || !gana(r, out[k])) continue;
     if (out === R) out = { ...R };
     out[k] = { v: r.v, t: r.t };
+    if (k.startsWith("alimento/")) ponAlimento(k.slice(9), r.v);
   }
   return out;
 }

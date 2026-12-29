@@ -1,0 +1,23 @@
+{
+  "functions": {
+    "api/claude.js": {
+      "maxDuration": 300,
+      "includeFiles": "docs/plan.md"
+    },
+    "api/reloj.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "avisos": {
+      "schedule": "*/15 6-23 * * *",
+      "timezone": "Europe/Madrid",
+      "function": "api/reloj"
+    }
+  }
+}

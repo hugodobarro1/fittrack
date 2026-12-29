@@ -5,7 +5,7 @@ export const DEMO = import.meta.env.VITE_DEMO === "1" || new URLSearchParams(loc
 const CLAVE = DEMO ? "hoy:demo" : "hoy:casa", LOCAL = CLAVE + ":este-aparato";
 const lee = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 
-let R = lee(CLAVE, {});
+let R = fusiona({}, lee(CLAVE, {}));
 // Solo de este aparato: llave de la casa, eventos de Google ya leídos y nombre de la pantalla.
 let local = lee(LOCAL, {});
 let pend = new Set(local.pend || []), reloj = 0, guardado = true;

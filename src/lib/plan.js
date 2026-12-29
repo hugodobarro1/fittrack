@@ -3,10 +3,10 @@
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
 import { EXERCISE_LIBRARY, TIPO_SERIE } from "../data/ejercicios.js";
-import { cintas, comidos, extras, recetas, sesiones, gustos, horario } from "./motor.js";
+import { cintas, comidos, extras, generaSemana, menu, recetas, sesiones, gustos, horario } from "./motor.js";
 import { macros, objetivos, perfil, pesos, suma } from "./nutricion.js";
-import { nuevoId, val } from "./registros.js";
-import { masDias, DIAS, largo } from "./fecha.js";
+import { fusiona, lista, nuevoId, val } from "./registros.js";
+import { masDias, DIAS, largo, lunes } from "./fecha.js";
 
 export function cierra(p) {
   const b = new TextEncoder().encode(JSON.stringify(p));
@@ -116,6 +116,18 @@ export function aRegistros(p, R, hoy) {
   return c;
 }
 
+// Todo lo que cambia al aplicar un plan. Los días que quedan se rehacen con lo nuevo, salvo lo ya comido y los que traiga el plan.
+export function aplica(p, R, hoy) {
+  const c = aRegistros(p, R, hoy);
+  if (!p.nutricion && !p.recetas && !p.gustos) return c;
+  const R2 = fusiona(R, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { v, t: (R[k]?.t || 0) + 1 }])));
+  for (let w = 0; w < 3; w++) {
+    const s = generaSemana(R2, masDias(lunes(hoy), 7 * w));
+    for (const f in s) if (f >= hoy && !p.menu?.[f]) { const ya = comidos(R, f), v = menu(R, f); c["menu/" + f] = Object.fromEntries(SLOTS.map((x) => [x, ya[x] ? v[x] : s[f][x]])); }
+  }
+  return c;
+}
+
 // Lo que un asesor necesita saber, en texto para pegar en su hilo.
 export function informe(R, hoy) {
   const d0 = masDias(hoy, -27), P = perfil(R), o = objetivos(R), g = gustos(R), h = horario(R), rs = recetas(R), n = (x) => Math.round(x * 10) / 10, L = [];
@@ -125,13 +137,15 @@ export function informe(R, hoy) {
   L.push(`Días con comidas marcadas: ${dias.length} de 28.`);
   if (dias.length) { const t = suma(dias.map((x) => suma([...Object.values(x.c).map((c) => c.m), ...x.e]))); L.push(`Media de lo marcado: ${Math.round(t.kcal / dias.length)} kcal y ${Math.round(t.p / dias.length)} g de proteína.`); }
   SLOTS.forEach((s) => L.push(`${s}: marcado ${dias.filter((x) => x.c[s]).length} días.`));
-  const pl = {}; dias.forEach((x) => Object.values(x.c).forEach((c) => { const k = rs[c.r]?.n || c.r; pl[k] = (pl[k] || 0) + 1; }));
+  const pl = {}; dias.forEach((x) => Object.values(x.c).forEach((c) => { const k = c.n || rs[c.r]?.n || c.r; pl[k] = (pl[k] || 0) + 1; }));
   if (dias.length) L.push("Platos: " + Object.entries(pl).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(", "));
   const ex = dias.flatMap((x) => x.e.map((y) => `${x.f} ${y.n} (${y.kcal} kcal)`)); if (ex.length) L.push("Fuera del menú: " + ex.join("; "));
   L.push("Le encanta: " + (g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"), "Descartado: " + ([...g.vetadas.map((i) => rs[i]?.n || i), ...g.no.map((i) => ALIMENTOS[i].n)].join(", ") || "nada"));
   L.push(`Entreno previsto: ${h.diasEntreno.length} días de fuerza y ${h.diasCinta.length} de cinta por semana a las ${h.entreno}.`);
   const ci = cintas(R).filter((x) => x.fecha >= d0);
   L.push(`Cintas hechas: ${ci.length}. ` + ci.map((x) => `${x.fecha} ${x.plan} min, ${x.min} min${x.entera ? "" : " (cortada)"}`).join("; "));
+  const di = lista(R, "diario/").filter((x) => x.id >= d0).sort((a, b) => a.id.localeCompare(b.id));
+  if (di.length) L.push("Cómo se ha encontrado: " + di.map((x) => `${x.id}: ${["animo", "sueno", "comida", "entreno", "molestias", "texto"].filter((k) => x[k]).map((k) => `${{ animo: "energía de 1 a 5", sueno: "horas de sueño" }[k] || k} ${x[k]}`).join(", ")}`).join("; "));
   const ses = sesiones(R).filter((s) => s.fecha >= d0);
   L.push(`Sesiones hechas: ${ses.length}.`, ...ses.map((s) => `${s.fecha} ${s.nombre}, ${s.min} min: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg ? n(x.kg) + "x" : ""}${x.reps}${x.t === "tope" ? "F" : x.t === "aprox" ? "a" : ""}${x.rir === undefined ? "" : `(quedaban ${x.rir}${x.rir === 3 ? "+" : ""})`}`).join(" ")}`).join("; ")}`));
   return L.join("\n");

@@ -10,9 +10,10 @@ import MiPlato from "./ui/MiPlato.jsx";
 import Hoy from "./pantallas/Hoy.jsx";
 import Agenda from "./pantallas/Agenda.jsx";
 import Comida from "./pantallas/Comida.jsx";
+import Charla from "./pantallas/Charla.jsx";
 import Compra from "./pantallas/Compra.jsx";
 import Entreno from "./pantallas/Entreno.jsx";
-import Ajustes, { PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
+import Ajustes, { Acceso, PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
 import Tele from "./pantallas/Tele.jsx";
 
 const TABS = [["hoy", "Hoy", Sun], ["comida", "Comida", Utensils], ["compra", "Compra", ShoppingBasket], ["entreno", "Entreno", Dumbbell]];
@@ -34,14 +35,15 @@ export default function App() {
   if (ruta.startsWith("tele")) return <Tele />;
   const p = { R, d, hoy, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
   const faltan = compra(R, hoy).length;
-  const enVivo = ruta === "entreno" && (val(R, "vivo") || val(R, "corriendo"));
+  const charla = ruta === "charla" || ruta.startsWith("charla-"), enVivo = ruta === "entreno" && (val(R, "vivo") || val(R, "corriendo"));
+  if (charla) return <div className="movil envivo"><main><Charla R={R} hoy={hoy} ruta={ruta} /></main><Mensaje /></div>;
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main>
         {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
-            {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {
+      {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {
         const on = ruta === id || (id === "hoy" && !TABS.some((t) => t[0] === ruta));
         return [i === 2 && <button type="button" key="mas" className="mas" aria-label="Apuntar algo" onClick={() => ponA("")}><Plus size={24} strokeWidth={1.8} /></button>,
           <a key={id} href={"#" + id} aria-current={on ? "page" : undefined}><span><I size={22} strokeWidth={1.7} aria-hidden="true" />{id === "compra" && faltan > 0 && <i>{faltan}</i>}{id === "entreno" && (val(R, "vivo") || val(R, "corriendo")) && <i className="punto" />}</span>{n}</a>];
@@ -50,6 +52,7 @@ export default function App() {
       {cocina && <Cocinar rid={cocina.rid} inicial={cocina.n} cerrar={() => ponC(null)} mide={(x) => { ponC(null); ponM(x); }} />}
       {mide !== null && <MiPlato id={mide} cerrar={() => ponM(null)} />}
       {ruta.startsWith("unir-") && <UnirPantalla codigo={ruta.slice(5)} />}
+      {ruta.startsWith("acceso-") && <Acceso llave={ruta.slice(7)} />}
       {ruta.startsWith("plan-") && <PlanNuevo codigo={ruta.slice(5)} />}
       <Mensaje />
     </div>

@@ -1,20 +1,23 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
 import { Chips, Contador, di, Hoja, ir } from "../ui/comun.jsx";
-import { DEMO, escribe, estado, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
-import { api, creaCasa, leeGoogle, sincroniza } from "../lib/sync.js";
+import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
+import { activa, desactiva } from "../lib/notifica.js";
+import { quiere, TIPOS } from "../lib/recordatorios.js";
+import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
-import { abre, aRegistros, cierra, informe, resumen, revisa } from "../lib/plan.js";
+import { abre, aplica, cierra, informe, resumen, revisa } from "../lib/plan.js";
 import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
 import { SLOTS } from "../data/recetas.js";
-import { DIAS, iso, lunes, masDias } from "../lib/fecha.js";
+import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
 
 export const FALLOS = {
   "falta-almacen": "Falta el almacén en Vercel. Es un paso de una sola vez.", "sin-servidor": "Esta versión no tiene servidor.", "casa-no-existe": "Esta casa ya no existe en el servidor.",
+  "no-caben-mas-casas": "Ya hay una casa creada. Entra con tu enlace de acceso.", "sin-avisos": "Este navegador no admite avisos. Usa Chrome.", "avisos-bloqueados": "Los avisos están bloqueados. Permítelos en los ajustes de esta página en Chrome.",
   "codigo-caducado": "Ese código ha caducado. Mira el que sale ahora en la pantalla.", "url-no-valida": "Esa dirección no es la del guion: tiene que acabar en /exec.", "clave-google": "El guion de Google es de otra conexión. Copia el texto otra vez y vuelve a publicarlo.", "google-no-responde": "Google no responde. Prueba en un rato.",
 };
 const fallo = (e) => di(FALLOS[e.codigo] || "No hay conexión. Prueba otra vez.");
@@ -48,6 +51,38 @@ function Pantallas({ R }) {
 }
 const Ver = () => <a className="sec" href="#tele"><Tv size={20} />Ver cómo queda en la tele</a>;
 
+function Avisos({ R }) {
+  const L = useLocal(), q = quiere(R), [esp, ponE] = useState(false), con = async (f, t) => { ponE(true); try { await f(); if (t) di(t); } catch (e) { fallo(e); } ponE(false); };
+  if (!DEMO && !L.casa) return <p className="flojo">Primero crea tu casa, aquí arriba.</p>;
+  return <>
+    {DEMO ? <p className="flojo">En tu app te llegarán al móvil aunque la tengas cerrada. Pueden tardar unos minutos.</p> : L.avisos ? <><p className="bien"><CircleCheck size={18} /> Este móvil recibe tus avisos</p><div className="dos"><button type="button" className="sec" disabled={esp} onClick={() => con(() => api("avisos", { casa: L.casa, que: "prueba" }), "Te acabo de mandar uno")}>Mándame uno</button><button type="button" className="sec" disabled={esp} onClick={() => con(desactiva)}>Quitar</button></div></>
+      : <button type="button" className="pri" disabled={esp} onClick={() => con(activa, "Avisos activados")}>{esp ? "Activando…" : "Activar avisos en este móvil"}</button>}
+    {(DEMO || L.avisos) && Object.entries(TIPOS).map(([k, n]) => <div className="fila" key={k}><b>{n}</b><button type="button" role="switch" aria-checked={q[k]} aria-label={n} className="inter" onClick={() => escribe({ "cfg/avisos": { ...q, [k]: !q[k] } })} /></div>)}</>;
+}
+function Claude() {
+  const L = useLocal(), [g, pon] = useState(null), usd = (x) => x.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  useEffect(() => { if (!DEMO && L.casa) api("claude", { casa: L.casa, que: "gasto" }).then(pon, () => {}); }, [L.casa]);
+  if (DEMO || !g) return <p className="flojo">Habla con él desde Hoy. Aquí verás cuánto llevas gastado y el tope que no puede pasar.</p>;
+  if (!g.hay) return <p className="ojo">Aún falta conectar a Claude. Se hace una sola vez, en Vercel.</p>;
+  return <><p className="cuenta"><b>{usd(g.mes)} $</b> este mes, de un tope de {usd(g.topeMes)} $</p><div className="barra"><i style={{ width: `${Math.min(100, (g.mes / g.topeMes) * 100)}%` }} /></div><p className="flojo chico">Es mi cálculo. La cuenta exacta está en la consola de Claude.</p></>;
+}
+const ACCESO = "acceso-";
+function Copias() {
+  const L = useLocal(), [u, pon] = useState(undefined);
+  useEffect(() => { if (!DEMO && L.casa) api("copia", { casa: L.casa }).then((x) => pon(x.ultima), () => {}); }, [L.casa]);
+  if (DEMO || !L.casa) return null;
+  const copia = async (f, t) => { try { await navigator.clipboard.writeText(await f()); di(t); } catch (e) { e.codigo ? fallo(e) : di("No se ha podido copiar"); } };
+  return <>
+    <p className={u ? "bien" : "flojo"}>{u ? <><CircleCheck size={18} /> Última copia en GitHub: {cuando(iso(new Date(u)), iso(new Date()))}</> : "Aún no se ha hecho ninguna copia en GitHub."}</p>
+    <button type="button" className="enlace" onClick={() => copia(async () => (await api("copia", { casa: L.casa, que: "llave" })).llave, "Copiada. Pégala en GitHub")}><Copy size={18} />{u ? "Cambiar la llave de las copias" : "Copiar la llave para GitHub"}</button>
+    <button type="button" className="enlace" onClick={() => copia(async () => `${location.origin}/#${ACCESO}${L.casa}`, "Copiado. Guárdalo donde tengas tus contraseñas")}><Copy size={18} />Copiar mi enlace de acceso</button>
+    <p className="flojo chico">Ese enlace abre tu casa en un móvil nuevo. Quien lo tenga puede verlo todo.</p></>;
+}
+export function Acceso({ llave }) {
+  const L = useLocal(), ok = /^[a-f0-9]{32}$/.test(llave), cerrar = () => { history.replaceState(null, "", "#hoy"); location.reload(); };
+  return <Hoja titulo="Entrar en tu casa" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!ok || L.casa === llave} onClick={async () => { await entraEnCasa(llave); if (estadoLocal().sync === "ok") return cerrar(); fallo({ codigo: estadoLocal().sync }); ponLocal({ casa: L.casa }); }}>Entrar</button>}><p>{!ok ? "Este enlace está cortado." : L.casa === llave ? "Este aparato ya está en tu casa." : "Este aparato verá y podrá cambiar todo lo de tu casa."}</p></Hoja>;
+}
+
 export function UnirPantalla({ codigo }) {
   const L = useLocal(), ok = /^\d{6}$/.test(codigo);
   const cerrar = () => ir("ajustes");
@@ -73,18 +108,9 @@ export function PlanNuevo({ codigo }) {
   try { p = abre(codigo); mal = revisa(p, Object.keys(recetas(R))); } catch { mal = ["El enlace está cortado o no es un plan."]; }
   const cerrar = () => ir("hoy");
   if (mal.length) return <Hoja titulo="Este plan no se puede abrir" cerrar={cerrar}><ul className="cues">{mal.map((m) => <li key={m}>{m}</li>)}</ul></Hoja>;
-  return <Hoja titulo={p.titulo} cerrar={cerrar} pie={<><button type="button" className="sec" onClick={cerrar}>Ahora no</button><button type="button" className="pri" onClick={() => { di("Plan aplicado", aplica(R, p)); cerrar(); }}>Aplicar</button></>}>
+  return <Hoja titulo={p.titulo} cerrar={cerrar} pie={<><button type="button" className="sec" onClick={cerrar}>Ahora no</button><button type="button" className="pri" onClick={() => { di("Plan aplicado", escribe(aplica(p, R, iso(new Date())))); cerrar(); }}>Aplicar</button></>}>
     {p.de && <p className="flojo">De tu {p.de}</p>}{p.porque && <p className="grande">{p.porque}</p>}<h3>Qué cambia</h3><ul className="cues">{resumen(p).map((x) => <li key={x}>{x}</li>)}</ul></Hoja>;
 }
-function aplica(R, p) {
-  const hoy = iso(new Date()), c = aRegistros(p, R, hoy);
-  const antes = escribe(c);
-  if (!p.nutricion && !p.recetas && !p.gustos) return antes;
-  const R2 = estado(), m = {}; // los días que quedan se rehacen con lo nuevo, salvo los que traiga el plan
-  for (let w = 0; w < 3; w++) { const s = generaSemana(R2, masDias(lunes(hoy), 7 * w)); for (const f in s) if (f >= hoy && !p.menu?.[f]) { const ya = comidos(R2, f), v = menu(R2, f); m["menu/" + f] = Object.fromEntries(SLOTS.map((x) => [x, ya[x] ? v[x] : s[f][x]])); } }
-  return { ...escribe(m), ...antes };
-}
-
 export default function Ajustes() {
   const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [copia, ponCo] = useState(null), [pl, ponPl] = useState(null);
   const P = (k) => (v) => escribe({ "cfg/perfil": { ...p, [k]: v } }), H = (k) => (v) => escribe({ "cfg/horario": { ...val(R, "cfg/horario", {}), [k]: v } });
@@ -96,6 +122,8 @@ export default function Ajustes() {
     <>
       <header className="cab plano"><h1>Ajustes</h1></header>
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
+      <section><h2>Avisos</h2><Avisos R={R} /></section>
+      <section><h2>Claude</h2><Claude /></section>
       <section><h2>Google Calendar</h2><Google R={R} /></section>
       <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te mandarán un enlace. Lo abres aquí, ves qué cambia y decides.</p>
         <div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(informe(R, iso(new Date()))).then(() => di("Informe copiado. Pégalo en su hilo"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi informe</button><button type="button" className="sec" onClick={() => ponPl("")}>Pegar un plan</button></div>
@@ -119,7 +147,7 @@ export default function Ajustes() {
           <p className="flojo">{s.por} {s.fuente && <a href={s.fuente} target="_blank" rel="noreferrer">{s.fn}</a>}</p>
           {on && <div className="fila"><small>{on.stock === null ? "Dime cuántas tomas te quedan y te aviso" : "Tomas que te quedan"}</small><Contador label={`tomas de ${s.n}`} v={on.stock ?? 0} max={400} pon={(n) => escribe({ "cfg/suplementos": { ...sup, [id]: { on: true, stock: n } } })} /></div>}</div>); })}
         <p className="flojo">El menú llega a tu proteína solo con comida, sin batidos de proteína. Si tomas medicación o tienes algo de riñón, consulta antes con tu médico.</p></section>
-      <section><h2>Copia de seguridad</h2><div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(JSON.stringify(R)).then(() => di("Copiado. Pégalo en un sitio seguro"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mis datos</button><button type="button" className="sec" onClick={() => ponCo("")}>Restaurar</button></div>
+      <section><h2>Copia de seguridad</h2><Copias /><div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(JSON.stringify(R)).then(() => di("Copiado. Pégalo en un sitio seguro"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mis datos</button><button type="button" className="sec" onClick={() => ponCo("")}>Restaurar</button></div>
         <button type="button" className="enlace peligro" onClick={() => ponB(true)}>Borrar los datos de este aparato</button></section>
       {pl !== null && <Hoja titulo="Pegar un plan" cerrar={() => ponPl(null)} pie={<button type="button" className="pri" disabled={!pl.trim()} onClick={() => { const c = pl.trim().match(/#plan-([\w-]+)/)?.[1]; try { ir("plan-" + (c || cierra(JSON.parse(pl)))); } catch { di("Eso no parece un plan"); } }}>Ver qué cambia</button>}><textarea id="plan" rows={7} value={pl} onChange={(e) => ponPl(e.target.value)} aria-label="Pega aquí el enlace o el texto del plan" placeholder="Pega aquí el enlace o el texto" /></Hoja>}
       {copia !== null && <Hoja titulo="Restaurar copia" cerrar={() => ponCo(null)} pie={<button type="button" className="pri" disabled={!copia.trim()} onClick={() => { try { const x = JSON.parse(copia); if (!Object.keys(x).length || !Object.values(x).every((r) => r && typeof r.t === "number" && "v" in r)) throw 0; recibe(x); escribe(Object.fromEntries(Object.entries(x).filter(([k]) => estado()[k]?.t === x[k].t && x[k].t > 1).map(([k, r]) => [k, r.v]))); di("Datos restaurados"); ponCo(null); } catch { di("Ese texto no es una copia de esta app"); } }}>Restaurar</button>}><textarea id="copia" rows={8} value={copia} onChange={(e) => ponCo(e.target.value)} aria-label="Pega aquí tu copia" placeholder="Pega aquí el texto copiado" /></Hoja>}

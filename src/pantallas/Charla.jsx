@@ -1,0 +1,90 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUp, Camera, Mic, Square, X } from "lucide-react";
+import { reduce } from "../ui/Objeto.jsx";
+import { di } from "../ui/comun.jsx";
+import { abreNoche, abreSemana, deshazRespuesta, habla, mensajes, puedeDeshacer, reintenta, useVivo } from "../lib/charla.js";
+import { cuando } from "../lib/fecha.js";
+
+const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
+const IDEAS = ["He comido una hamburguesa con patatas", "Estoy cansado, ¿entreno igual?", "Me falta yogur griego y kiwis"];
+
+function dice(t, luego) {
+  if (!window.speechSynthesis) return luego?.();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = "es-ES"; u.rate = 1.05;
+  u.onend = luego; u.onerror = null;
+  speechSynthesis.speak(u);
+}
+
+const Cambios = ({ l, id, m }) => l?.length > 0 && <div className={"cambios" + (m?.deshecho ? " nada" : "")}><ul>{l.map((x, i) => <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg><span>{x}</span></li>)}</ul>
+  {m?.deshecho ? <small>Deshecho</small> : id && puedeDeshacer(id) && <button type="button" className="enlace" onClick={() => deshazRespuesta(id)}>Deshacer</button>}</div>;
+
+export default function Charla({ R, hoy, ruta }) {
+  const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), fin = useRef(null), oido = useRef(null), sigue = useRef(false), caja = useRef(null);
+  const ocupado = v && !v.error;
+  useEffect(() => {
+    if (ruta === "charla-noche") abreNoche();
+    if (ruta === "charla-semana") abreSemana();
+    if (ruta === "charla-voz") escucha();
+    if (ruta !== "charla") history.replaceState(null, "", "#charla"); // al recargar no se repite
+  }, [ruta]);
+  useEffect(() => {
+    return () => { sigue.current = false; oido.current?.abort(); window.speechSynthesis?.cancel(); };
+  }, []);
+  const visto = useRef(false);
+  useLayoutEffect(() => { fin.current?.scrollIntoView({ block: "end", behavior: visto.current ? "smooth" : "auto" }); visto.current = true; }, [l.length, v?.t, v?.hecho?.length, v?.error]);
+  useEffect(() => { const c = caja.current; c.style.height = "auto"; c.style.height = Math.min(150, c.scrollHeight) + "px"; }, [t]);
+
+  async function manda(texto = t, hablado = false) {
+    texto = texto.trim();
+    if (ocupado || (!texto && !fotos.length)) return;
+    const f = fotos; pon(""); ponF([]);
+    const r = await habla(texto, { fotos: f.map((x) => x.d), mini: f[0]?.mini });
+    if (hablado && r && sigue.current) dice(r, () => sigue.current && escucha());
+    else if (hablado) { sigue.current = false; ponV(false); }
+  }
+  // Conversación hablada: escucha, contesta en voz alta y vuelve a escuchar hasta que la paras.
+  function escucha() {
+    if (!Oido) return di("Este navegador no puede escucharte. Usa el micrófono del teclado");
+    const o = new Oido(); let dicho = "", mal = null;
+    o.lang = "es-ES"; o.interimResults = true; oido.current = o;
+    o.onresult = (e) => { dicho = [...e.results].map((r) => r[0].transcript).join(""); pon(dicho); };
+    o.onerror = (e) => { mal = e.error; };
+    o.onend = () => {
+      ponO(false);
+      if (!sigue.current) return;
+      if (dicho.trim()) return manda(dicho, true);
+      sigue.current = false; ponV(false);
+      if (mal && mal !== "no-speech" && mal !== "aborted") di(mal === "not-allowed" ? "Dale permiso al micrófono en tu navegador" : "No he podido escucharte");
+    };
+    sigue.current = true; ponV(true); ponO(true);
+    try { o.start(); } catch { sigue.current = false; ponV(false); ponO(false); }
+  }
+  const calla = () => { sigue.current = false; ponV(false); ponO(false); oido.current?.abort(); window.speechSynthesis?.cancel(); };
+  async function conFotos(e) {
+    const a = [...e.target.files].slice(0, 4); e.target.value = "";
+    try { ponF(await Promise.all(a.map(async (x) => ({ d: await reduce(x, 1400, 9e5, false), mini: await reduce(x, 200, 9000) })))); caja.current?.focus(); } catch { di("No he podido abrir esa foto"); }
+  }
+  let dia = null;
+  return (
+    <div className="charla">
+      <header className="cab plano"><h1>Tu equipo</h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
+      <div className="hilo1" aria-live="polite">
+        {!l.length && !v && <div className="saluda"><p>Soy tu nutricionista y tu entrenador. Cuéntame qué has comido, mándame una foto o pídeme que cambie algo.</p>{IDEAS.map((x) => <button type="button" key={x} onClick={() => manda(x)}>{x}</button>)}</div>}
+        {l.map((m) => { const nuevo = m.fecha !== dia; dia = m.fecha; return [nuevo && <time key={"d" + m.id}>{cuando(m.fecha, hoy)}</time>,
+          m.de === "yo" ? <div className="yo" key={m.id}>{m.mini && <img src={m.mini} alt="Foto que has mandado" />}{m.t && <p>{m.t}</p>}</div>
+            : <div className="claude" key={m.id}>{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} /></div>]; })}
+        {ocupado && <div className="claude">{v.t.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={v.hecho} /><svg className="piensa" viewBox="0 0 120 20" width="120" height="20" role="img" aria-label="Pensando"><path d="M2 10q7-12 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" /></svg></div>}
+        {v?.error && <div className="claude"><p className="ojo">{v.error}</p><button type="button" className="enlace" onClick={reintenta}>Probar otra vez</button></div>}
+        <i ref={fin} />
+      </div>
+      <form className="escribe" onSubmit={(e) => { e.preventDefault(); manda(); }}>
+        {fotos.length > 0 && <div className="mias">{fotos.map((f, i) => <button type="button" key={i} aria-label="Quitar foto" onClick={() => ponF(fotos.filter((_, j) => j !== i))}><img src={f.mini} alt="" /><X size={14} /></button>)}</div>}
+        {voz ? <div className="oyendo"><span className={oye ? "on" : ""} aria-hidden="true"><i /><i /><i /><i /><i /></span><p>{oye ? t || "Te escucho" : ocupado ? "Un momento" : "Contestando"}</p><button type="button" className="redondo cierra" aria-label="Terminar de hablar" onClick={calla}><Square size={16} fill="currentColor" /></button></div> : <>
+          <label className="redondo" aria-label="Mandar una foto"><Camera size={21} strokeWidth={1.5} /><input type="file" accept="image/*" multiple hidden onChange={conFotos} /></label>
+          <textarea id="charla" ref={caja} rows={1} value={t} onChange={(e) => pon(e.target.value)} placeholder="Cuéntame o pregunta" aria-label="Mensaje" enterKeyHint="send" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); manda(); } }} />
+          {t.trim() || fotos.length || !Oido ? <button type="submit" className="redondo cierra" aria-label="Enviar" disabled={ocupado}><ArrowUp size={21} /></button> : <button type="button" className="redondo cierra" aria-label="Hablar" disabled={ocupado} onClick={escucha}><Mic size={20} strokeWidth={1.7} /></button>}</>}
+      </form>
+    </div>
+  );
+}

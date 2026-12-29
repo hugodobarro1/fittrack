@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/host-grotesk": "^6.0.0",
     "@upstash/redis": "^1.41.1",
+    "@vercel/schedules": "^0.1.0",
     "lucide-react": "^1.96.0",
     "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",

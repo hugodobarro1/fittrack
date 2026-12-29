@@ -3,8 +3,12 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { fusiona, val } from "./registros.js";
 
-const MAX_CASAS = 5, MAX_CAMBIOS = 300, MAX_VALOR = 30000, MAX_CLAVES = 30000;
-const huella = (s) => createHash("sha256").update(s).digest("hex");
+// Una sola casa: cuando la tuya existe, nadie que encuentre la dirección puede crear otra ni gastar tu Claude.
+const MAX_CASAS = +process.env.MAX_CASAS || 1, MAX_CAMBIOS = 300, MAX_VALOR = 30000, MAX_CLAVES = 30000;
+// El reloj no tiene la llave, solo la huella. Es una clase para que nadie pueda colarla desde fuera en un JSON.
+class PorHuella { constructor(id) { this.id = id; } }
+export const casaDe = (id) => new PorHuella(id);
+const huella = (s) => (s instanceof PorHuella ? s.id : createHash("sha256").update(String(s)).digest("hex"));
 const LLAVE = /^[a-f0-9]{32}$/, CODIGO = /^\d{6}$/;
 
 // Atómico: aplica los cambios que ganan y devuelve lo que ha cambiado desde `desde`.
@@ -42,7 +46,7 @@ const vistas = new Set(); // ahorra una consulta por sincronización mientras la
 export async function atiende(redis, b, ahora = Date.now()) {
   const mal = (error, status = 400) => ({ status, body: { error } });
   const existe = async (c) => {
-    if (typeof c !== "string" || !LLAVE.test(c)) return false;
+    if (!(c instanceof PorHuella) && (typeof c !== "string" || !LLAVE.test(c))) return false;
     const h = huella(c);
     if (!vistas.has(h) && (await redis.sismember("casas", h))) vistas.add(h);
     return vistas.has(h);
@@ -102,7 +106,7 @@ export async function atiende(redis, b, ahora = Date.now()) {
 const vivas = new Map();
 export const huellaDe = huella;
 export async function leeCasa(redis, casa) {
-  const id = huella(String(casa)), a = vivas.get(id) || { rev: 0, R: {} };
+  const id = huella(casa), a = vivas.get(id) || { rev: 0, R: {} };
   const r = await atiende(redis, { accion: "sync", casa, desde: a.rev });
   if (r.status !== 200) return null;
   const R = r.body.rev < a.rev ? r.body.cambios : fusiona(a.R, r.body.cambios);
@@ -112,7 +116,7 @@ export async function leeCasa(redis, casa) {
   return R;
 }
 export async function escribeCasa(redis, casa, cambios, R, ahora = Date.now()) { // con ahora = 0, un cambio posterior tuyo siempre gana
-  const id = huella(String(casa)), a = vivas.get(id) || { rev: 0, R: {} };
+  const id = huella(casa), a = vivas.get(id) || { rev: 0, R: {} };
   const con = Object.fromEntries(Object.entries(cambios).map(([k, v]) => [k, { v, t: Math.max(ahora, (R[k]?.t || 0) + 1) }]));
   const r = await atiende(redis, { accion: "sync", casa, desde: a.rev, cambios: con });
   if (r.status !== 200) throw new Error(r.body.error);

@@ -66,3 +66,10 @@ export const ALIMENTOS = {
 };
 
 export const ALERGENOS = ["gluten", "lactosa", "huevo", "pescado", "frutos secos"];
+
+// Lo que sale de tus etiquetas (alimento/ID en la casa): corrige un alimento de la tabla o añade uno nuevo.
+const DE_SERIE = { ...ALIMENTOS };
+export function ponAlimento(id, v) {
+  if (v) ALIMENTOS[id] = { fib: 0, pasillo: "Otros", env: { g: 500, n: "1 envase" }, precio: 0, color: "#cfd6dd", ...DE_SERIE[id], ...v };
+  else if (DE_SERIE[id]) ALIMENTOS[id] = DE_SERIE[id];
+}
