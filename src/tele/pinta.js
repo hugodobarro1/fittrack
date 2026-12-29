@@ -21,6 +21,17 @@
   // Una línea que se puede dar por hecha con el mando. Si no se puede, es solo una línea.
   function linea(x, h, clase) { return x.hacer ? '<button type="button" class="lin ' + clase + '" data-hacer="' + e(JSON.stringify(x.hacer)) + '">' + h + "</button>" : '<div class="lin ' + clase + '">' + h + "</div>"; }
 
+  // El día como un camino de escalones, uno por comida
+  function camino(p) {
+      var d = "M0 285", hasta = "M0 285", s = p.esc, i, r;
+      for (i = 0; i < s.length; i++) { r = "H" + (s[i].x - 14) + "C" + s[i].x + " " + s[i].de + " " + s[i].x + " " + s[i].de + " " + s[i].x + " " + (s[i].de - 12) + "V" + (s[i].a + 12) + "C" + s[i].x + " " + s[i].a + " " + s[i].x + " " + s[i].a + " " + (s[i].x + 14) + " " + s[i].a; d += r; if (s[i].hecho) hasta += r; }
+      var y = 285; for (i = 0; i < s.length; i++) if (s[i].hecho) y = s[i].a;
+      var ax = p.ahora; for (i = 0; i < s.length; i++) if (s[i].hecho) ax = Math.max(ax, s[i].x + 20); hasta += "H" + Math.max(ax, 20); d += "H1000";
+      return '<svg class="camino" viewBox="0 -30 1000 330"><path class="falta" d="' + d + '"/><path class="va" data-traza="1" d="' + hasta + '"/>' +
+        lista(s, function (x, k) { return '<g transform="translate(' + (x.x + 26) + " " + (x.a - 66) + ')"><svg width="58" height="58" viewBox="0 0 64 64" class="com ' + (x.hecho ? "si" : "") + en(k + 3) + '"><path d="' + e(x.dib) + '"/></svg></g>'; }) +
+        '<line class="hora1" x1="' + ax + '" x2="' + ax + '" y1="' + y + '" y2="298"/><circle class="late" cx="' + ax + '" cy="' + y + '" r="9"/></svg>';
+  }
+
   var P = {
     hoy: function (p) {
       var y = p.y;
@@ -32,14 +43,7 @@
         (p.aviso ? '<div class="urge' + en(6) + '"><b>' + e(p.aviso.n) + "</b><br>" + e(p.aviso.sub) + "</div>" : ""), "hoy1");
     },
     dia: function (p) {
-      var d = "M0 285", hasta = "M0 285", s = p.esc, i, r;
-      for (i = 0; i < s.length; i++) { r = "H" + (s[i].x - 14) + "C" + s[i].x + " " + s[i].de + " " + s[i].x + " " + s[i].de + " " + s[i].x + " " + (s[i].de - 12) + "V" + (s[i].a + 12) + "C" + s[i].x + " " + s[i].a + " " + s[i].x + " " + s[i].a + " " + (s[i].x + 14) + " " + s[i].a; d += r; if (s[i].hecho) hasta += r; }
-      var y = 285; for (i = 0; i < s.length; i++) if (s[i].hecho) y = s[i].a;
-      var ax = p.ahora; for (i = 0; i < s.length; i++) if (s[i].hecho) ax = Math.max(ax, s[i].x + 20); hasta += "H" + Math.max(ax, 20); d += "H1000";
-      return '<div class="titu"><h2 class="cifra' + en(1) + '">' + mil(p.kcal) + "<small>de " + mil(p.meta) + ' kcal</small></h2><h2 class="cifra' + en(2) + '">' + p.prot + "<small>de " + p.metaProt + ' g de proteína</small></h2></div>' +
-        '<svg class="camino" viewBox="0 -30 1000 330"><path class="falta" d="' + d + '"/><path class="va" data-traza="1" d="' + hasta + '"/>' +
-        lista(s, function (x, k) { return '<g transform="translate(' + (x.x + 26) + " " + (x.a - 66) + ')"><svg width="58" height="58" viewBox="0 0 64 64" class="com ' + (x.hecho ? "si" : "") + en(k + 3) + '"><path d="' + e(x.dib) + '"/></svg></g>'; }) +
-        '<line class="hora1" x1="' + ax + '" x2="' + ax + '" y1="' + y + '" y2="298"/><circle class="late" cx="' + ax + '" cy="' + y + '" r="9"/></svg>' +
+      return '<div class="titu"><h2 class="cifra' + en(1) + '">' + mil(p.kcal) + "<small>de " + mil(p.meta) + ' kcal</small></h2><h2 class="cifra' + en(2) + '">' + p.prot + "<small>de " + p.metaProt + ' g de proteína</small></h2></div>' + camino(p) +
         ventana('<div class="cols3">' + lista(p.l, function (x, k) { return '<div class="' + en(k + 2) + '">' + linea(x, "<i>" + e(x.hora) + "</i><b>" + e(x.n) + "</b>", x.ok ? "hecho" : "") + "</div>"; }) + "</div>", "abajo");
     },
     compra: function (p) {
@@ -84,13 +88,30 @@
     }
   };
 
+  // En calma, sin nadie delante: lo mismo que cuentan las pantallas, dicho en voz baja. Sin botones.
+  function et(x, clase) { return '<p class="et ' + (clase || "") + en(1) + '">' + e(x) + '<i class="pl"><svg viewBox="0 0 200 9" preserveAspectRatio="none"><path d="M1 5.6C22 3.2 48 2.6 74 3.700S126 5.2 150 3.4 186 1.8 199 2.6C187 3.6 172 4.9 151 6S102 6.8 74 6 20 6 1 5.6Z"/></svg></i></p>'; }
+  function tit(x) { return '<h2 class="ti1' + en(2) + '">' + e(x) + "</h2>"; }
+  function sub1(x) { return x ? '<p class="de1' + en(3) + '">' + e(x) + "</p>" : ""; }
+  function li(a, b, c) { return '<div class="li1">' + (a ? "<i>" + e(a) + "</i>" : "") + (c ? "<em>" + e(c) + "</em>" : "") + e(b) + "</div>"; }
+  var C = {
+    hoy: function (p) { var y = p.y; if (!y) return et("Hoy") + tit("Por hoy, nada más"); return dib(y.dib) + et(y.cuando) + tit(y.n) + sub1(y.sub) + (p.luego.length ? '<div class="vent' + en(4) + '">' + lista(p.luego.slice(0, 3), function (i) { return li(i.hora, i.n); }) + "</div>" : "") + (p.aviso ? '<p class="de1' + en(4) + '" style="margin-top:1em">' + e(p.aviso.n) + "</p>" : ""); },
+    dia: function (p) { return et("Lo que llevas") + tit(mil(p.kcal) + " de " + mil(p.meta) + " kcal") + sub1(p.prot + " de " + p.metaProt + " g de proteína") + '<div class="' + en(4) + '">' + camino(p) + "</div>"; },
+    compra: function (p) { if (!p.total) return et("Compra") + tit("No te falta nada"); return et("Compra") + tit(p.total + (p.total === 1 ? " cosa" : " cosas") + " por comprar") + '<div class="' + en(3) + '">' + ventana('<div class="do1">' + lista(p.l, function (x) { return li("", x.n); }) + "</div>") + "</div>"; },
+    calendario: function (p) { return et("Agenda") + '<div class="tr1' + en(2) + '">' + lista(p.dias.slice(0, 3), function (d) { return '<div><p class="de1">' + e(d.n) + '</p><h2 class="ti1">' + d.d + "</h2>" + (lista(d.l.slice(0, 4), function (x) { return li(x.hora || "Todo el día", x.n); }) || li("", "Libre")) + "</div>"; }) + "</div>"; },
+    entreno: function (p) { return et((p.hecho ? "Hoy, hecho. " : "") + p.cuando, "rj") + tit(p.n) + sub1(p.sub) + '<div class="' + en(4) + '">' + ventana(lista(p.l, function (x) { return li("", x.n, x.texto); })) + "</div>"; }
+  };
+  function calma(d, i, k) {
+    var p = d.pases[i], m = d.musica, so = m && m.n && m.play ? '<div class="so"><span class="tapa">' + (m.img ? '<img src="' + e(m.img) + '" alt="">' : "") + "</span><b>" + e(m.n) + '</b><small>' + (g.LogoTele || "") + e(m.a) + "</small></div>" : "";
+    return '<div class="ca ' + ["c0", "c1x", "c2x", "c3x"][k % 4] + (p.t === "hoy" && p.y ? " con1" : "") + (p.t === "entreno" ? " ne1" : "") + '"><div class="cc"><span class="ho">' + e(d.hora) + "</span>" + so + "</div>" + C[p.t](p) + "</div>";
+  }
   function negro(d, i) { return d.modo === "vivo" || d.modo === "cinta" || (d.modo === "pases" && d.pases[i].t === "entreno"); }
   function cuantos(d) { return d.modo === "pases" ? d.pases.length : 1; }
+  var CALMA = 180000; // sin tocarla tres minutos, se calma
   function dentro(d, i) { return d.modo === "pases" ? P[d.pases[i].t](d.pases[i]) : M[d.modo](d); }
 
   // --- El motor: una caja, unos datos y un mando. Lo usan la tele y la vista previa del móvil.
   function monta(caja, manda, spotify) {
-    var datos = null, pase = 0, puesto = "", n = 0, desde = 0, cambio = 0, dura = 15000, toco = 0, sale = false, vivo = true, indice = -1, aviso = "", V = null, llego = 0, abierto = false, habia = false, grita = null, contando = null;
+    var datos = null, pase = 0, puesto = "", n = 0, desde = 0, cambio = 0, dura = 15000, toco = 0, sale = false, vivo = true, indice = -1, aviso = "", V = null, llego = 0, abierto = false, habia = false, grita = null, contando = null, uso = t(), quieta = false, vez = 0;
     caja.innerHTML = '<div class="orb"><div class="cab"><span class="hora"></span><span class="fecha"></span></div><div class="arriba"></div><div class="cuerpo"></div><div class="panel"></div></div><div class="pie"></div><div class="barra"></div><div class="roto"></div><div class="grito"></div>';
     var orb = caja.firstChild, cab = orb.childNodes[0], arriba = orb.childNodes[1], cuerpo = orb.childNodes[2], pie = caja.childNodes[1], barra = caja.childNodes[2], roto = caja.childNodes[3], grito = caja.childNodes[4];
     var mus = g.MusicaTele && spotify ? g.MusicaTele(caja, arriba, orb.childNodes[3], spotify, function () { toco = cambio = t(); clase(); }) : null;
@@ -115,29 +136,34 @@
       })();
       salta = function () { clearTimeout(contando); i = 9; pasos = []; grito.innerHTML = ""; grito.className = "grito"; contando = null; late(); };
     }
-    var salta = null;
+    var salta = null, cursaba = null;
+    // Desde cuándo no la toca nadie
+    function ocio() { return Math.max(toco, raton, uso); }
     function clase() {
-      var c = "tv" + (negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (t() - toco < 25000 || t() - raton < 12000 ? " mando" : "") + (musica() ? " conmus" : "") + (mus && mus.sale() ? " conpes" : "");
+      var q = V.modo === "pases" && !musica() && !contando && t() - ocio() > CALMA, r = t() - ocio(), noche = parseInt(datos.hora, 10); noche = noche >= 23 || noche < 7;
+      if (q !== quieta && !sale) { quieta = q; if (puesto) { a(pase); if (!q) uso = t(); } }
+      var c = "tv" + (quieta ? " osc quieta" : negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (quieta ? noche ? " luz3" : r > 1200000 ? " luz2" : " luz1" : r > 900000 ? " luz1" : "") + (t() - toco < 25000 || t() - raton < 12000 ? " mando" : "") + (musica() ? " conmus" : "") + (mus && mus.sale() ? " conpes" : "");
       if (caja.className !== c) caja.className = c;
-      if (caja.parentNode === document.body) document.body.style.background = / osc/.test(c) ? "#0b0b0b" : "#fff";
+      if (caja.parentNode === document.body) document.body.style.background = / osc/.test(c) ? "#000" : "#fff";
     }
     // La letra sale del hueco que haya, a lo ancho y a lo alto: con la barra del navegador o con otro zoom, cabe igual
     var talla = 0;
     function ajusta() { var w = caja.offsetWidth, h = caja.offsetHeight, k = Math.round(Math.min(w / 80, h / 45) * 100) / 100; if (!w || !h || k === talla) return; talla = k; caja.style.fontSize = k + "px"; if (puesto) mide(); }
     function mide() { // cuánto dura: lo que tarde en enseñarse entera
       var v = caja.querySelectorAll("[data-ventana]"), i, m = 0; for (i = 0; i < v.length; i++) { v[i]._resto = Math.max(0, v[i].firstChild.offsetHeight - v[i].clientHeight); if (v[i]._resto < 6) v[i]._resto = 0; m = Math.max(m, v[i]._resto); }
-      dura = Math.max(15000, m ? 7500 + m / (talla * 1.7) * 1000 : 0);
+      v = quieta && cuerpo.querySelector(".ca"); if (v && (v.offsetTop < 0 || v.offsetTop + v.offsetHeight > cuerpo.clientHeight)) { v.style.top = "0"; v.style.bottom = "auto"; }
+      dura = Math.max(quieta ? 24000 : 15000, m ? 7500 + m / (talla * 1.7) * 1000 : 0);
     }
     function pinta(entra) {
       if (!datos || sale) return;
       if (pase >= cuantos(V)) pase = 0;
-      var f = foco(), dentroF = f && caja.contains(f) && f.getAttribute("data-hacer"), h = dentro(V, pase), i, b, x = null;
-      ajusta(); clase(); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
+      var f = foco(), dentroF = f && caja.contains(f) && f.getAttribute("data-hacer"), h, i, b, x = null;
+      ajusta(); clase(); if (sale) return; h = quieta ? calma(V, pase, vez) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
       if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<i style="width:' + (90 / V.pases.length) + '%"><b class="' + (k < pase ? "ya" : k === pase ? "va" : "") + '"></b></i>'; }); } } else { barra.innerHTML = ""; barra._n = ""; }
       if (h === puesto && !entra) return;
       var sitio = [], ve = cuerpo.querySelectorAll("[data-ventana]"); if (!entra) for (i = 0; i < ve.length; i++) sitio.push(ve[i].scrollTop);
-      puesto = h; if (V.modo !== "pases") indice = -1; cuerpo.className = "cuerpo " + (V.modo === "pases" ? V.pases[pase].t : V.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; if (entra) desde = t(); ve = cuerpo.querySelectorAll("[data-ventana]"); for (i = 0; i < sitio.length && i < ve.length; i++) ve[i].scrollTop = sitio[i];
+      puesto = h; if (V.modo !== "pases") indice = -1; cuerpo.className = "cuerpo " + (quieta ? "" : V.modo === "pases" ? V.pases[pase].t : V.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; if (entra) desde = t(); ve = cuerpo.querySelectorAll("[data-ventana]"); for (i = 0; i < sitio.length && i < ve.length; i++) ve[i].scrollTop = sitio[i];
       if (entra) { traza(); mide(); var va = barra.querySelector(".va"); if (va) { va.style.webkitAnimationDuration = va.style.animationDuration = dura + "ms"; } } else mide();
       late();
       b = botones(); if (dentroF) { for (i = 0; i < b.length; i++) if (b[i].getAttribute("data-hacer") === dentroF) x = b[i]; if (!x && indice >= 0 && V.modo === "pases") x = b[Math.min(indice, b.length - 1)]; }
@@ -147,7 +173,7 @@
     }
     function a(k) { // cambia de pantalla
       if (sale || !datos) return; sale = true; cuerpo.className += " fuera"; 
-      setTimeout(function () { sale = false; pase = (k + cuantos(V)) % cuantos(V); cambio = t(); indice = -1; if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }, 380);
+      setTimeout(function () { sale = false; pase = (k + cuantos(V)) % cuantos(V); vez++; cambio = t(); clase(); indice = -1; if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }, quieta ? 1150 : 380);
     }
     function botones() { return musica() ? orb.querySelectorAll(".arriba button,.panel button") : caja.getElementsByTagName("button"); }
     function late() {
@@ -230,11 +256,12 @@
         var antes = V && V.modo + (V.paso || ""), g; datos = j; llego = t();
         if (j.curso) habia = true; else if (abierto && habia) { abierto = false; habia = false; }
         junta(); if (grita && abierto && j.curso) { g = grita; grita = null; if (g === 1 && j.curso.nueva) cuenta(j.curso.sesion || "Cinta", j.curso.sesion ? "¡Calienta!" : "¡En marcha!"); if (g === 2) cuenta(j.curso.n, "¡Dale!"); }
+        if (!cursaba !== !j.curso || j.ultimo) uso = t(); cursaba = j.curso; // algo ha pasado: que se vea bien
         if (antes !== V.modo + (V.paso || "")) { pase = 0; cambio = t(); sale = false; pinta(true); } else pinta(false);
         if (mus) { mus.recibe(j.musica, !!j.ultimo); clase(); }
       },
       tecla: tecla, a: a, letra: function (k) { if (musica() && k === "Escape") { mus.cierra(); return true; } return !!mus && mus.letra(k); }, tapada: musica, pase: function () { return pase; }, viva: function () { return V && V.modo !== "pases"; }, roto: function (x) { pon(roto, x || ""); }, para: function () { vivo = false; clearInterval(tic); if (caja.removeEventListener) caja.removeEventListener("wheel", rueda, false); caja.onclick = null; }
     };
   }
-  g.PintaTele = { dibujos: function (r) { raiz = r; }, cuantos: cuantos, html: dentro, monta: monta };
+  g.PintaTele = { dibujos: function (r) { raiz = r; }, cuantos: cuantos, html: dentro, monta: monta, calma: function (ms) { CALMA = ms; } };
 })(window);

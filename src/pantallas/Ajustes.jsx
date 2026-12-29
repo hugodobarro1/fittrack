@@ -169,7 +169,7 @@ export default function Ajustes() {
     <>
       <header className="cab plano"><h1><span className="pluma">Ajustes</span></h1></header>
       <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
-      <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro.</p></section>
+      <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles, elegida: true } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro. Y si no tocas la tele en un rato, baja la luz y pasa a negro ella sola, para cuidar la pantalla.</p></section>
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
       <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a><Claude /></section>

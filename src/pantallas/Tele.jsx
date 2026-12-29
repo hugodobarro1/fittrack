@@ -11,7 +11,7 @@ export default function Tele() {
   va.current = { R, g };
   const da = () => vista.current?.recibe(datosTele(va.current.R, new Date(), va.current.g));
   useEffect(() => {
-    const T = window.PintaTele, h1 = casa.current, som = h1.shadowRoot || h1.attachShadow({ mode: "open" }), c = document.createElement("div"); som.innerHTML = `<style>${css}</style>`; c.className = "tv"; som.append(c); caja.current = c; T.dibujos("fig://");
+    const T = window.PintaTele, h1 = casa.current, som = h1.shadowRoot || h1.attachShadow({ mode: "open" }), c = document.createElement("div"); som.innerHTML = `<style>${css}</style>`; c.className = "tv"; som.append(c); caja.current = c; T.dibujos("fig://"); T.calma(location.hash === "#tele-calma" ? 0 : 180000);
     vista.current = T.monta(c, (h) => { const x = h && haceTele(va.current.R, h); if (x) escribe(x); else da(); });
     const cambia = () => c.querySelectorAll('img[src^="fig://"]').forEach((i) => { i.src = FIG(i.getAttribute("src").slice(6, -4)); }), o = new MutationObserver(cambia); o.observe(c, { childList: true, subtree: true });
     da(); const t = setInterval(da, 5000), k = (e) => vista.current.tecla(e.keyCode) && e.preventDefault(); addEventListener("keydown", k);
