@@ -1,9 +1,17 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import App from './App'
+import React from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource-variable/host-grotesk";
+import "./estilos.css";
+import "./trazo.css";
+import App from "./App.jsx";
+import { DEMO, siembra } from "./lib/store.js";
+import { repasa } from "./lib/notifica.js";
+import { arranca } from "./lib/sync.js";
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-)
+async function inicio() {
+  if (DEMO) { const { demo } = await import("./data/demo.js"); demo(siembra); }
+  arranca();
+  createRoot(document.getElementById("root")).render(<App />);
+  if (!DEMO && import.meta.env.PROD && "serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").then(repasa, () => {}); navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.ir) location.hash = e.data.ir; }); }
+}
+inicio();

@@ -1,0 +1,187 @@
+import { useMemo, useState } from "react";
+import { Heart, Mic, Minus, Ruler, RefreshCw, Trash2, Tv } from "lucide-react";
+import { Chips, Contador, di, Hoja, Icono, ir } from "./comun.jsx";
+import Dibujo, { cual } from "./Dibujo.jsx";
+import { useR, escribe, useLocal } from "../lib/store.js";
+import { interpreta } from "../lib/captura.js";
+import { nuevoId, val } from "../lib/registros.js";
+import { cantidad, pesoActual } from "../lib/nutricion.js";
+import { bajo, despensa, gustos, opciones, prever, quedan, raciones, recetas } from "../lib/motor.js";
+import * as A from "../lib/acciones.js";
+import { aMin, cuando, difDias, iso, largo } from "../lib/fecha.js";
+import { ALIMENTOS } from "../data/alimentos.js";
+
+const REP = [[null, "Una vez"], ["dia", "Cada día"], ["laborable", "Lun a vie"], ["semana", "Cada semana"], ["mes", "Cada mes"], ["año", "Cada año"]];
+const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+// ── Apuntar cualquier cosa ──────────────────────────────────────────────────
+export function Apuntar({ cerrar, texto = "", fecha }) {
+  const [t, ponT] = useState(texto), [cambio, ponCambio] = useState({}), [oye, ponOye] = useState(false);
+  const hoy = iso(new Date());
+  const x = useMemo(() => {
+    if (!t.trim()) return null;
+    const i = interpreta(t), destino = cambio.destino || i.destino;
+    if (destino === "compra") return { destino, cosas: i.cosas || [i.n] };
+    return { destino, n: i.n || t.trim(), fecha: i.fecha && i.fecha !== hoy ? i.fecha : fecha || i.fecha || hoy, hora: destino === "evento" ? i.hora || "12:00" : i.hora || null, rep: i.rep || null, ...cambio };
+  }, [t, cambio]);
+  const pon = (k) => (v) => ponCambio((c) => ({ ...c, [k]: v }));
+  function guarda(e) {
+    e?.preventDefault();
+    if (!x) return;
+    if (x.destino === "compra") di(x.cosas.length > 1 ? `${x.cosas.length} cosas a la compra` : `${x.cosas[0]}, a la compra`, A.apuntaCompra(x.cosas));
+    else di(`${x.n}, ${cuando(x.fecha, hoy)}${x.hora ? ` a las ${x.hora}` : ""}`, escribe({ [`${x.destino}/${nuevoId()}`]: { n: x.n, fecha: x.fecha, hora: x.hora, rep: x.rep } }));
+    cerrar();
+  }
+  function dicta() {
+    const v = new Voz(); v.lang = "es-ES"; v.interimResults = true;
+    v.onresult = (e) => ponT([...e.results].map((r) => r[0].transcript).join(""));
+    v.onend = () => ponOye(false); v.onerror = () => { ponOye(false); di("No he podido escucharte"); };
+    ponOye(true); v.start();
+  }
+  return (
+    <Hoja titulo="Apunta lo que sea" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!x} onClick={guarda}>{!x ? "Guardar" : x.destino === "compra" ? "Añadir a la compra" : x.destino === "evento" ? "Guardar en la agenda" : "Guardar tarea"}</button>}>
+      <form onSubmit={guarda} className="apunta"><input id="apunta" autoFocus value={t} onChange={(e) => ponT(e.target.value)} placeholder="Dentista el jueves a las 5" aria-label="Qué quieres apuntar" autoComplete="off" enterKeyHint="done" />
+        {Voz && <button type="button" className={`redondo ${oye ? "on" : ""}`} aria-label="Dictar" onClick={dicta}><Mic size={20} /></button>}</form>
+      {!x ? <ul className="ejemplos">{["Leche, huevos y café", "Fisio cada miércoles a las 19:00", "Pagar el alquiler el 3"].map((e) => <li key={e}><button type="button" onClick={() => ponT(e)}>{e}</button></li>)}<li><button type="button" onClick={() => { cerrar(); ir("charla"); }}>Hablar con Claude o mandarle una foto</button></li></ul> : <>
+        <Chips label="Dónde va" v={x.destino} pon={pon("destino")} ops={[["evento", "Agenda"], ["tarea", "Tarea"], ["compra", "Compra"]]} />
+        {x.destino === "compra" ? <ul className="previa">{x.cosas.map((c) => <li key={c}>{c}</li>)}</ul> : <>
+          <p className="grande">{x.n}</p>
+          <div className="dos"><label>Día<input id="ap-dia" type="date" value={x.fecha} onChange={(e) => e.target.value && pon("fecha")(e.target.value)} /></label>
+            <label>Hora<input id="ap-hora" type="time" value={x.hora || ""} onChange={(e) => pon("hora")(e.target.value || null)} /></label></div>
+          <Chips label="Se repite" v={x.rep} pon={pon("rep")} ops={REP} /></>}
+      </>}
+    </Hoja>
+  );
+}
+
+export function Evento({ e, cerrar }) {
+  const google = e.tipo === "google", tipo = e.tipo === "tarea" ? "tarea" : "evento", R = useR();
+  const [v, pon] = useState({ n: e.n, fecha: val(R, `${tipo}/${e.id}`, e).fecha, hora: e.hora || "", rep: e.rep || null });
+  const c = (k) => (x) => pon({ ...v, [k]: x.target ? x.target.value : x });
+  const orig = val(R, `${tipo}/${e.id}`, {});
+  if (google) return <DeGoogle e={e} cerrar={cerrar} />;
+  return (
+    <Hoja titulo={tipo === "tarea" ? "Tarea" : "Evento"} cerrar={cerrar} pie={<>
+      <button type="button" className="sec peligro" onClick={() => { di("Borrado", escribe({ [`${tipo}/${e.id}`]: null })); cerrar(); }}><Trash2 size={18} />Borrar</button>
+      <button type="button" className="pri" disabled={!v.n.trim() || !v.fecha} onClick={() => { di("Guardado", escribe({ [`${tipo}/${e.id}`]: { ...orig, ...v, hora: v.hora || null } })); cerrar(); }}>Guardar</button></>}>
+      <label>Qué<input id="ev-n" value={v.n} onChange={c("n")} /></label>
+      <div className="dos"><label>Día<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><label>Hora<input id="ev-hora" type="time" value={v.hora} onChange={c("hora")} /></label></div>
+      <Chips label="Se repite" v={v.rep} pon={c("rep")} ops={REP} />
+    </Hoja>
+  );
+}
+
+// Un evento que vive en Google: se cambia aquí y se cambia allí.
+function DeGoogle({ e, cerrar }) {
+  const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: g.fecha, hora: g.hora || "", fin: g.fin || "" }), [todos, ponT] = useState(false);
+  const c = (k) => (x) => pon({ ...v, [k]: x.target.value }), dura = g.fecha !== g.finFecha;
+  const manda = (que, texto) => { di(texto, escribe({ ["gcambio/" + nuevoId()]: { g: g.g, cal: g.cal, ini: g.ini, n: v.n.trim(), ...(todos ? { todos: true } : {}), ...que } })); cerrar(); };
+  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? `, de ${g.hora} a ${g.fin}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
+  if (g.solo || !g.g) return <Hoja titulo={e.n} cerrar={cerrar}>{cuando}{e.lugar && <p>{e.lugar}</p>}<p className="flojo">{g.g ? "Es de un calendario compartido que no puedes cambiar." : "Evento de ejemplo de Google Calendar."}</p></Hoja>;
+  const fijo = todos || dura;
+  return (
+    <Hoja titulo="Evento" cerrar={cerrar} pie={<>
+      <button type="button" className="sec peligro" onClick={() => manda({ borrar: true }, "Borrado")}><Trash2 size={18} />Borrar{todos ? " todos" : ""}</button>
+      <button type="button" className="pri" disabled={!v.n.trim() || !v.fecha} onClick={() => manda(fijo ? { todos: true } : { fecha: v.fecha, hora: v.hora || null, fin: v.hora ? v.fin || null : null }, "Guardado")}>Guardar</button></>}>
+      <label>Qué<input id="ev-n" value={v.n} onChange={c("n")} /></label>
+      {e.lugar && <p>{e.lugar}</p>}
+      {g.serie && <Chips label="Qué cambias" v={todos} pon={ponT} ops={[[false, "Solo este día"], [true, "Todos"]]} />}
+      {fijo ? cuando : <><label>Día<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><div className="dos"><label>Empieza<input id="ev-hora" type="time" value={v.hora} onChange={(x) => pon({ ...v, hora: x.target.value, fin: v.fin && v.hora ? mueveFin(v, x.target.value) : v.fin })} /></label><label>Acaba<input id="ev-fin" type="time" value={v.fin} onChange={c("fin")} /></label></div></>}
+      {todos && <p className="flojo chico">Para todos a la vez se puede cambiar el nombre o borrarlos. La hora, día a día o en Google.</p>}
+    </Hoja>
+  );
+}
+// Al mover la hora de empezar, el evento sigue durando lo mismo.
+function mueveFin(v, hora) {
+  if (!hora) return v.fin;
+  const t = (aMin(v.fin) - aMin(v.hora) + aMin(hora) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
+export const Ings = ({ ing, R, por = 1 }) => (
+  <ul className="ings">{Object.entries(ing).sort((a, b) => b[1] - a[1]).map(([i, g]) => {
+    const falta = R && despensa(R, i) < g * por * 0.94;
+    return <li key={i}><span>{ALIMENTOS[i].n}</span>{falta && <em>falta</em>}<b>{cantidad(i, g * por)}</b></li>;
+  })}</ul>
+);
+export const Macros = ({ m }) => <p className="macros"><b>{Math.round(m.kcal)}</b> kcal <b>{Math.round(m.p)}</b> g proteína <b>{Math.round(m.c)}</b> g hidratos <b>{Math.round(m.g)}</b> g grasa</p>;
+
+// ── Un plato concreto de un día ─────────────────────────────────────────────
+export function Comida({ f, slot, cerrar, cocina, mide }) {
+  const R = useR(), hoy = iso(new Date()), x = raciones(R, f)[slot], ya = val(R, `comido/${f}/${slot}`), rs = recetas(R), g = gustos(R);
+  const [cambia, ponC] = useState(false);
+  const de = prever(R, hoy, Math.max(10, difDias(hoy, f) + 1)).plan[f]?.[slot]?.de;
+  if (!x) return <Hoja titulo={slot} cerrar={cerrar}><p>No queda ningún plato de {bajo(slot)} con lo que has descartado. Quita algún descarte en <a href="#ajustes" onClick={cerrar}>Ajustes</a>.</p></Hoja>;
+  const r = x.r, enStock = quedan(R, x.id);
+  if (cambia) return (
+    <Hoja titulo={`Cambiar ${bajo(slot)}`} cerrar={() => ponC(false)}>
+      <ul className="platos">{opciones(R, slot).sort((a, b) => quedan(R, b) - quedan(R, a) || g.fav.includes(b) - g.fav.includes(a)).map((id) => (
+        <li key={id}><button type="button" aria-pressed={id === x.id} onClick={() => { di(`${rs[id].n}, ${cuando(f, hoy)}`, A.cambiaPlato(f, slot, id)); ponC(false); }}>
+          <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>{quedan(R, id) ? `${quedan(R, id)} raciones hechas` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
+    </Hoja>
+  );
+  const listo = f <= hoy;
+  return (
+    <Hoja titulo={r.n} cerrar={cerrar} pie={<>
+      {!ya && <button type="button" className="sec" onClick={() => ponC(true)}><RefreshCw size={18} />Cambiar</button>}
+      {ya ? <button type="button" className="sec" onClick={() => { A.descomer(f, slot); cerrar(); }}>No me lo he comido</button>
+        : de === "cocinar" ? <button type="button" className="pri" onClick={() => { cerrar(); cocina(x.id); }}>Cocinar</button>
+        : listo && <button type="button" className="pri" onClick={() => { di(`${slot} hecha`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
+      <div className="portada"><Dibujo de={cual(r)} size={132} grueso={1.4} /></div>
+      <Macros m={ya?.m || x.m} />
+      {r.tanda && <p className="flojo">{enStock ? `Tienes ${enStock} ${enStock > 1 ? "raciones hechas" : "ración hecha"}.` : `Salen ${r.tanda} raciones de una vez.`} {Object.keys(x.dia).length ? "En el momento solo haces lo de abajo." : "Solo hay que calentar."}</p>}
+      {r.tanda && Object.keys(x.dia).length > 0 && <><h3>Ese día</h3><Ings ing={x.dia} R={R} /></>}
+      {Object.keys(x.todo).length > 0 && <><h3>{r.tanda ? "En cada ración" : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} /></>}
+      {!r.tanda && r.pasos?.length > 0 && <><h3>Cómo se hace</h3><ol className="pasos">{r.pasos.map((p) => <li key={p}>{p}</li>)}</ol></>}
+      <div className="gusta"><button type="button" aria-pressed={g.fav.includes(x.id)} onClick={() => A.gusta(x.id, "fav")}><Heart size={18} />Me encanta</button>
+        <button type="button" onClick={() => { const id = x.id; const antes = A.gusta(id, "vetadas"); di(`${r.n} no volverá a salir`, antes); }}><Minus size={18} />No la quiero más</button>
+        <button type="button" onClick={() => { cerrar(); mide(x.id); }}><Ruler size={18} />{r.m ? "Cambiar sus calorías" : "Poner mis medidas"}</button></div>
+      <p className="flojo chico">{r.m ? "Con las calorías que pusiste tú." : "Valores medios por ingrediente en crudo."} {r.m ? "" : r.propia ? "Con tus medidas." : "Las cantidades son mi estimación hasta que pongas las tuyas."}</p>
+    </Hoja>
+  );
+}
+
+// ── Cocinar una tanda ───────────────────────────────────────────────────────
+export function Cocinar({ rid, inicial, cerrar, mide }) {
+  const R = useR(), r = recetas(R)[rid], loc = useLocal(), [n, ponN] = useState(inicial || r.tanda || 1), [nev, ponNev] = useState(r.base ? 0 : Math.min(1, r.tanda || 1)), [hechos, ponH] = useState([]);
+  const ing = r.ing;
+  const faltan = Object.entries(ing).filter(([i, g]) => despensa(R, i) < g * n * 0.94);
+  return (
+    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? `Guardado: ${r.n.toLowerCase()}` : `${n} raciones guardadas`, A.cocinar(rid, nev, n - nev)); cerrar(); }}>Ya está cocinado</button>}>
+      <div className="fila"><span><b>{r.base ? "Tandas" : "Raciones"}</b><small>{r.min} min{r.base ? `, salen ${cantidad(r.base, r.rinde * n)}` : ""}</small></span><Contador label="raciones" v={n} min={1} max={12} pon={(x) => { ponN(x); ponNev(Math.min(nev, x)); }} /></div>
+      {loc.casa && <button type="button" className="enlace" onClick={() => { escribe({ "tele/cocina": { r: rid, paso: 0, n } }); di("Ya sale en la pantalla de la cocina"); }}><Tv size={18} />Ver la receta en la cocina</button>}
+      <h3>Ingredientes</h3><Ings ing={ing} R={R} por={n} />
+      {faltan.length > 0 && <button type="button" className="enlace" onClick={() => { cerrar(); ir("compra"); }}><Icono de="compra" size={18} />Ver lo que falta en la compra</button>}
+      <h3>Pasos</h3>
+      <ol className="pasos tacha">{r.pasos.map((p, i) => <li key={p}><button type="button" aria-pressed={hechos.includes(i)} onClick={() => ponH(hechos.includes(i) ? hechos.filter((x) => x !== i) : [...hechos, i])}>{p}</button></li>)}</ol>
+      {!r.base && <><h3>Dónde lo guardas</h3>
+      <div className="fila"><span><b>A la nevera</b><small>Para comer en 3 días</small></span><Contador label="a la nevera" v={nev} max={n} pon={ponNev} /></div>
+      <div className="fila"><span><b>Al congelador</b><small>Aguanta unos 3 meses</small></span><b className="num">{n - nev}</b></div></>}
+      <button type="button" className="enlace" onClick={() => mide(rid)}><Ruler size={18} />Poner mis medidas</button>
+    </Hoja>
+  );
+}
+
+export function Pesar({ cerrar }) {
+  const R = useR(), [kg, pon] = useState(String(pesoActual(R)).replace(".", ",")), [ci, ponC] = useState("");
+  const n = parseFloat(kg.replace(",", ".")), c = parseFloat(ci.replace(",", "."));
+  return (
+    <Hoja titulo="¿Cuánto pesas hoy?" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!(n > 35 && n < 250)} onClick={() => { di("Peso guardado", A.pesar(n, c > 40 && c < 200 ? c : null)); cerrar(); }}>Guardar</button>}>
+      <label className="peso"><input id="peso" inputMode="decimal" value={kg} onChange={(e) => pon(e.target.value)} aria-label="Peso en kilos" onFocus={(e) => e.target.select()} />kg</label>
+      <label>Cintura en cm, una vez al mes (opcional)<input id="cintura" inputMode="decimal" value={ci} onChange={(e) => ponC(e.target.value)} placeholder="A la altura del ombligo" /></label>
+      <p className="flojo">Mejor en ayunas y siempre el mismo día de la semana. Con cuatro pesajes ajusto las calorías a cómo responde tu cuerpo.</p>
+    </Hoja>
+  );
+}
+
+export function Extra({ f, cerrar }) {
+  const [v, pon] = useState({ n: "", kcal: "", p: "" }), c = (k) => (e) => pon({ ...v, [k]: e.target.value });
+  const num = (x) => Math.max(0, parseFloat(String(x).replace(",", ".")) || 0);
+  return (
+    <Hoja titulo="Has comido otra cosa" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!v.n.trim()} onClick={() => { di("Apuntado", escribe({ [`extra/${f}/${nuevoId()}`]: { n: v.n.trim(), kcal: num(v.kcal), p: num(v.p), c: 0, g: 0, fib: 0 } })); cerrar(); }}>Añadir</button>}>
+      <label>Qué<input id="ex-n" value={v.n} onChange={c("n")} placeholder="Menú del día" /></label>
+      <div className="dos"><label>kcal<input id="ex-k" inputMode="numeric" value={v.kcal} onChange={c("kcal")} /></label><label>Proteína (g)<input id="ex-p" inputMode="numeric" value={v.p} onChange={c("p")} /></label></div>
+      <button type="button" className="enlace" onClick={() => { cerrar(); ir("charla"); }}>No sé las calorías: que las calcule Claude</button>
+    </Hoja>
+  );
+}

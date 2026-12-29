@@ -1,0 +1,35 @@
+# Hoy
+
+La app de cada día de una sola persona: qué toca hoy, comida, congelador, cocina, compra, entreno y agenda. En el móvil está todo; en la tele, un pase sencillo de pantallas. Claude está dentro y puede cambiar cualquier cosa.
+
+**Este repositorio es público: aquí no van datos ni planes personales.** Viven en el almacén y en una copia diaria en un repositorio privado.
+
+## Cómo está hecha
+
+- React y Vite, sin servidor propio: ficheros estáticos y unas funciones en `api/`, en Vercel.
+- El estado es un mapa plano `clave → { v, t }`; gana la escritura más reciente. Funciona sin conexión y se sincroniza (`src/lib/sync.js`, `api/casa.js`) con Redis de Upstash.
+- `src/lib/motor.js` lo calcula todo a partir de ese mapa: menú, raciones, qué cocinar, qué comprar, agenda y avisos. `hacer.js` y `entreno.js` son las acciones, sin pantalla ni red: las usan la app y el servidor.
+- `api/claude.js`: la conversación. Las herramientas (`src/lib/claude-casa.js`) devuelven cambios y es la app quien los guarda, así que siempre se pueden deshacer.
+- `api/reloj.js`: cada 15 minutos manda las notificaciones que toquen (`src/lib/recordatorios.js`).
+- `api/google.js`: Google Calendar en los dos sentidos, con un guion en la cuenta de su dueño (`src/lib/guion-google.js`).
+- `api/copia.js`: los datos, para la copia diaria (`src/lib/copia-github.js`).
+- `src/tele/`: la página `/tv`, en JavaScript antiguo para que abra en televisiones de hace diez años.
+
+## Desarrollo
+
+```
+npm install
+npm run dev      # http://localhost:5173/?demo con datos inventados
+npm test
+npm run demo     # la demo en un solo fichero, dist-demo/index.html
+```
+
+| Variable | Para qué |
+|---|---|
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Almacén. Las pone la integración de Upstash |
+| `ANTHROPIC_API_KEY` | Claude |
+| `CLAUDE_TOPE_MES`, `CLAUDE_TOPE_DIA` | Tope de gasto en dólares. Si faltan, 12 y 2 |
+
+La puesta en marcha, paso a paso, está dentro de la app: `/#empezar`. El formato de los planes, en [docs/plan.md](docs/plan.md).
+
+Dibujos de ejercicios: Everkinetic. Dibujos de productos: OpenMoji. Los dos CC BY-SA 4.0, adaptados (`src/figuras/LICENCIA.md`).

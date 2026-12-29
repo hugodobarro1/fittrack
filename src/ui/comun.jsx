@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+import { Apple, CalendarDays, ChefHat, CookingPot, Droplets, Dumbbell, Moon, Pill, Refrigerator, Scale, ShoppingBasket, Snowflake, Square, Utensils, X } from "lucide-react";
+import { deshaz, DEMO } from "../lib/store.js";
+
+export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, remojo: Droplets, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, noche: Moon, semana: CalendarDays, tarea: Square, fruta: Apple, chef: ChefHat };
+export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return <I aria-hidden="true" size={20} strokeWidth={1.7} {...p} />; };
+
+export function useAhora(ms = 20000) {
+  const [d, pon] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => pon(new Date()), ms); return () => clearInterval(t); }, [ms]);
+  return d;
+}
+
+export const Tic = ({ ok, onClick, label, className = "" }) => (
+  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg></button>
+);
+
+export function Barra({ v, max, texto, unidad }) {
+  return (
+    <div className="medida">
+      <div><b>{Math.round(v).toLocaleString("es-ES")}</b><span> de {Math.round(max).toLocaleString("es-ES")} {unidad} {texto}</span></div>
+      <div className="barra"><i style={{ width: `${Math.min(100, (v / max) * 100)}%` }} /></div>
+    </div>
+  );
+}
+
+// Cambia algo y deja que lo que se mueve en la pantalla se deslice hasta su sitio.
+export function fluido(f, clase) {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) return f();
+  const de = document.documentElement;
+  if (clase) de.dataset.va = clase;
+  const t = document.startViewTransition(() => flushSync(f));
+  t.finished.finally(() => { delete de.dataset.va; });
+  t.ready.catch(() => {});
+}
+export const vt = (k) => ({ viewTransitionName: "v-" + String(k).replace(/[^a-zA-Z0-9]/g, "-") });
+
+// ── Hoja inferior ───────────────────────────────────────────────────────────
+export function Hoja({ titulo, cerrar, children, pie }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const antes = document.activeElement;
+    ref.current?.focus();
+    const f = (e) => { if (e.key === "Escape") cerrar(); };
+    addEventListener("keydown", f);
+    document.documentElement.classList.add("quieto");
+    return () => { removeEventListener("keydown", f); document.documentElement.classList.remove("quieto"); antes?.focus?.(); };
+  }, []);
+  return (
+    <div className="velo" onClick={cerrar}>
+      <section className="hoja" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
+        <header><h2>{titulo}</h2><button type="button" className="redondo" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></header>
+        <div className="dentro">{children}</div>
+        {pie && <footer>{pie}</footer>}
+      </section>
+    </div>
+  );
+}
+
+// ── Mensajes con deshacer ───────────────────────────────────────────────────
+let msg = null, tm;
+const oy = new Set();
+const suena = () => oy.forEach((f) => f());
+export function di(texto, antes) {
+  clearTimeout(tm);
+  msg = { texto, antes, id: Date.now() };
+  tm = setTimeout(() => { msg = null; suena(); }, antes ? 6000 : 2800);
+  suena();
+}
+export function Mensaje() {
+  const m = useSyncExternalStore((f) => (oy.add(f), () => oy.delete(f)), () => msg);
+  return <div className="mensaje" role="status">{m && <div key={m.id}><span>{m.texto}</span>{m.antes && <button type="button" onClick={() => { deshaz(m.antes); clearTimeout(tm); msg = null; suena(); }}>Deshacer</button>}</div>}</div>;
+}
+
+export const ir = (r) => { location.hash = r; };
+export const Demo = () => (DEMO ? <p className="nota">Datos de ejemplo para que la pruebes. Nada de esto es tuyo todavía.</p> : null);
+export const Contador = ({ v, pon, min = 0, max = 99, label }) => (
+  <div className="contador" role="group" aria-label={label}>
+    <button type="button" aria-label={`Quitar, ${label}`} disabled={v <= min} onClick={() => pon(v - 1)}>−</button><b>{v}</b>
+    <button type="button" aria-label={`Añadir, ${label}`} disabled={v >= max} onClick={() => pon(v + 1)}>+</button>
+  </div>
+);
+export const Chips = ({ ops, v, pon, label }) => (
+  <div className="chips" role="group" aria-label={label}>{ops.map(([id, n]) => { const on = Array.isArray(v) ? v.includes(id) : v === id; return <button type="button" key={id} aria-pressed={on} onClick={() => pon(id)}>{n}</button>; })}</div>
+);

@@ -1,0 +1,12 @@
+import { j, punto } from "../src/lib/servidor.js";
+import { leeCasa } from "../src/lib/servidor-casa.js";
+import { apunta, claves, manda, quita, subValida } from "../src/lib/servidor-avisos.js";
+
+export const POST = punto(async (r, b) => {
+  if (!(await leeCasa(r, b.casa))) return j({ error: "casa-no-existe" }, 404);
+  if (b.que === "clave") return j({ clave: (await claves(r)).publicKey });
+  if (b.que === "prueba") return j({ bien: await manda(r, b.casa, { titulo: "Así te avisaré", texto: "Tócalo y se abre la app.", ir: "hoy", k: "prueba" }) });
+  if (!subValida(b.sub)) return j({ error: "json" }, 400);
+  await (b.que === "quita" ? quita(r, b.casa, b.sub) : apunta(r, b.casa, b.sub));
+  return j({ ok: true });
+});

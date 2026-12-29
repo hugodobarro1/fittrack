@@ -1,0 +1,49 @@
+// Lo que haces en la app: guarda lo que dicen hacer.js y entreno.js y devuelve cómo deshacerlo.
+import { escribe, estado } from "./store.js";
+import { val } from "./registros.js";
+import * as H from "./hacer.js";
+import * as E from "./entreno.js";
+
+const con = (f) => (...a) => { const c = f(estado(), ...a); return c && escribe(c); };
+export const comer = con(H.comer);
+export const descomer = con(H.descomer);
+export const cocinar = con(H.cocinar);
+export const descongela = con(H.descongela);
+export const congela = con(H.congela);
+export const meteTaper = con(H.meteTaper);
+export const cuentaTaper = con(H.cuentaTaper);
+export const mueveTaper = con(H.mueveTaper);
+export const separaTaper = con(H.separaTaper);
+export const juntaTaper = con(H.juntaTaper);
+export const ajustaTanda = con(H.ajustaTanda);
+export const comprado = con(H.comprado);
+export const apuntaCompra = con(H.apuntaCompra);
+export const supl = con(H.supl);
+export const preparado = con(H.preparado);
+export const tarea = con(H.tarea);
+export const cambiaPlato = con(H.cambiaPlato);
+export const gusta = con(H.gusta);
+export const pesar = con(H.pesar);
+export const ajustar = con(H.ajustar);
+export const subeFase = con(H.subeFase);
+export const fasePronto = con(H.fasePronto);
+// Hoy no puedo: pasa al primer día libre, sin tocar los días fijos.
+export const mueveEntreno = (f) => { const { d, c } = H.mueveEntreno(estado(), f); return { d, antes: escribe(c) }; };
+
+// ── Entreno en vivo: un solo registro que comparten el móvil y la tele ──────
+export { mejor, records, sugiere, ultimaVez } from "./entreno.js";
+export const nuevoEjercicio = (n, sesion) => E.nuevoEjercicio(estado(), n, sesion);
+export const empieza = (nombre) => escribe(E.empieza(estado(), nombre));
+export const vivo = (fn) => escribe({ vivo: fn(structuredClone(val(estado(), "vivo"))) });
+export const serie = (ei, si, dato) => escribe(E.serie(estado(), ei, si, dato));
+export const empiezaCinta = () => escribe(E.empiezaCinta(estado()));
+export const pausaCinta = () => escribe(E.pausaCinta(estado()));
+export const saltaTramo = () => escribe(E.saltaTramo(estado()));
+export const dejaCinta = () => escribe({ corriendo: null });
+export const acabaCinta = () => escribe(E.acabaCinta(estado()));
+export function termina() {
+  const c = E.termina(estado());
+  escribe(c);
+  const s = Object.entries(c).find(([k]) => k.startsWith("sesion/"));
+  return s ? { marcas: s[1].marcas } : null;
+}

@@ -1,0 +1,37 @@
+import { useEffect, useRef } from "react";
+import { val } from "../lib/registros.js";
+import { cinta, tramoDe } from "../lib/motor.js";
+import { di, useAhora } from "./comun.jsx";
+import * as A from "../lib/acciones.js";
+import Figura from "./Figura.jsx";
+
+let audio;
+export function pita(veces = 3) { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); Array.from({ length: veces }, (_, i) => i * 0.35).forEach((t) => { const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = 880; o.connect(v).connect(audio.destination); v.gain.setValueAtTime(0.25, audio.currentTime + t); v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.3); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.3); }); } catch { /* sin sonido */ } }
+const reloj = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+// El temporizador se calcula con la hora de inicio, así que el móvil y la tele van a la vez.
+export default function CintaViva({ R }) {
+  useAhora(500);
+  const v = val(R, "corriendo"), x = tramoDe(v, Date.now()), T = v.tramos[x.i], sig = v.tramos[x.i + 1], antes = useRef(x.i);
+  useEffect(() => { if (x.i !== antes.current) { antes.current = x.i; if (!v.parado) { pita(x.fin ? 3 : 2); navigator.vibrate?.([250, 120, 250]); } } }, [x.i, x.fin]);
+  useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
+  const guarda = () => { const antes = A.acabaCinta(); di(v.extra ? "Guardado. Te quedan " + v.extra : "Cinta guardada", antes); };
+  return <section className={"cinta " + (x.fin ? "fin" : T.t)}>
+    <p>{x.fin ? "Has terminado" : v.parado ? "En pausa" : T.t === "corre" ? `Trote ${T.vuelta} de ${v.rondas}` : T.t === "anda" ? "Recupera" : T.t === "calienta" ? "Calienta" : "Baja el ritmo"}</p>
+    {!x.fin && <div className="gesto"><Figura n="Trote" size="100%" /></div>}
+    <h1>{x.fin ? "Bien hecho" : T.t === "corre" ? "Trota" : "Anda"}</h1>
+    <b role="timer">{x.fin ? `${Math.round(x.total / 60)} min` : reloj(x.quedan)}</b>
+    <p>{x.fin ? v.extra ? "Ahora, " + v.extra : "" : `Pon la cinta a ${String(T.kmh).replace(".", ",")} km/h.${T.t === "corre" ? " Tienes que poder hablar." : ""}`}</p>
+    <div className="tramos" aria-hidden="true">{v.tramos.map((t, i) => <i key={i} className={t.t} style={{ flex: t.s }}><i style={{ width: `${x.fin || i < x.i ? 100 : i > x.i ? 0 : (1 - x.quedan / t.s) * 100}%` }} /></i>)}</div>
+    <p className="sig">{!x.fin && (sig ? `Después: ${sig.t === "corre" ? "trota" : "anda"} ${reloj(sig.s)}. ` : "")}{!x.fin && `Quedan ${Math.ceil((x.total - x.van) / 60)} min en total.`}</p>
+    <div className="botones">{x.fin ? <button type="button" className="pri" autoFocus onClick={guarda}>Guardar</button> : <>
+      <button type="button" className="pri" autoFocus onClick={() => { pita(1); A.pausaCinta(); }}>{v.parado ? "Seguir" : "Pausa"}</button>
+      <button type="button" className="sec" onClick={A.saltaTramo}>Saltar tramo</button>
+      <button type="button" className="sec" onClick={() => (x.van > 300 ? guarda() : di("Cinta descartada", A.dejaCinta()))}>Terminar ya</button></>}</div>
+  </section>;
+}
+
+export function TocaCinta({ R, cuando }) {
+  const c = cinta(R);
+  return <section className="sesion"><em>{cuando}</em><strong>Cinta</strong><p>{c.sub}, unos {c.min} min con el calentamiento.{c.extra ? ` Al acabar, ${c.extra}.` : ""}</p><button type="button" className="pri" autoFocus={!!document.querySelector(".tele")} onClick={() => { pita(1); A.empiezaCinta(); }}>Empezar</button></section>;
+}
