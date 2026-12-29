@@ -23,10 +23,13 @@ export async function entra(redis, q, o) {
   const x = (k) => q.get(k) || "", red = x("redirect_uri");
   if (x("client_id") !== CLIENTE || !VUELTAS.includes(red)) return pagina("<h1>Este enlace no vale</h1><p>Vuelve a Claude y pulsa Conectar otra vez.</p>", 400);
   if (x("response_type") !== "code" || x("code_challenge_method") !== "S256" || !/^[\w-]{43}$/.test(x("code_challenge")) || (x("resource") && x("resource") !== o + RUTA)) return vuelve(red, { error: "invalid_request", state: x("state"), iss: o });
-  const secreto = nuevo(), datos = JSON.stringify({ s: h(secreto), red, est: x("state").slice(0, 2000), reto: x("code_challenge") });
+  // Si el móvil recarga la página al volver de la app, sigue valiendo el mismo código. Con él no basta: hace falta el verificador, que solo tiene Claude.
+  const kr = "permiso-r:" + h(x("code_challenge") + "|" + x("state")), ya = await lee(redis, kr);
+  if (ya && (await redis.get("permiso:" + ya.c))) return pagina(cuerpo(ya.c, ya.secreto), 200, true);
+  const secreto = nuevo(), datos = JSON.stringify({ s: h(secreto), red, est: x("state").slice(0, 8000), reto: x("code_challenge") });
   for (let i = 0; i < 5; i++) {
     const c = String(randomInt(0, 1e6)).padStart(6, "0");
-    if (await redis.set("permiso:" + c, datos, { ex: 900, nx: true })) return pagina(cuerpo(c, secreto), 200, true);
+    if (await redis.set("permiso:" + c, datos, { ex: 900, nx: true })) { await redis.set(kr, JSON.stringify({ c, secreto }), { ex: 900 }); return pagina(cuerpo(c, secreto), 200, true); }
   }
   return pagina("<h1>Prueba otra vez</h1><p>No se ha podido crear el código.</p>", 503);
 }
@@ -39,14 +42,15 @@ export async function acepta(redis, b) {
   if (!a || a.id) return mal("codigo-caducado", 404);
   const id = huellaDe(b.casa);
   await redis.set("mcp:" + id, JSON.stringify({ g: nuevo().slice(0, 16), desde: Date.now() }), { nx: true });
-  await redis.set(k, JSON.stringify({ ...a, id }), { ex: 180 });
+  await redis.set(k, JSON.stringify({ ...a, id }), { ex: 900 });
   return j({ ok: true });
 }
 export async function conexion(redis, b) {
   if (!b.casa || !(await leeCasa(redis, b.casa))) return mal("casa-no-existe", 404);
   const k = "mcp:" + huellaDe(b.casa);
   if (b.corta) await redis.del(k); // sin ella, ninguna ficha sirve
-  return j({ desde: (await lee(redis, k))?.desde || null });
+  const m = await lee(redis, k);
+  return j({ desde: m?.desde || null, lista: !!m?.lista, vuelto: !!m?.vuelto });
 }
 // La página pregunta si ya has dicho que sí, y entonces vuelve a Claude con un código de un solo uso.
 export async function mira(redis, b, o) {
@@ -57,6 +61,8 @@ export async function mira(redis, b, o) {
   const c = nuevo();
   await redis.set("permiso-c:" + h(c), JSON.stringify({ id: a.id, red: a.red, reto: a.reto }), { ex: 120 });
   await redis.del("permiso:" + b.codigo);
+  const kc = "mcp:" + a.id, con = await lee(redis, kc);
+  if (con && !con.lista) await redis.set(kc, JSON.stringify({ ...con, vuelto: Date.now() })); // ya está de vuelta en Claude: lo que falle desde aquí es de allí
   return j({ ir: vuelve(a.red, { code: c, state: a.est, iss: o }).headers.get("location") });
 }
 
@@ -74,6 +80,7 @@ export async function ficha(redis, q, o) {
     if (!a || !(await redis.del(k))) return mal("invalid_grant"); // de un solo uso: solo pasa quien lo borra
     const reto = createHash("sha256").update(q.get("code_verifier") || "").digest("base64url"), m = await lee(redis, "mcp:" + a.id);
     if (reto !== a.reto || q.get("redirect_uri") !== a.red || !m) return mal("invalid_grant");
+    await redis.set("mcp:" + a.id, JSON.stringify({ ...m, lista: Date.now() })); // Claude ya tiene su ficha: ahora sí está conectada
     return reparte(redis, a.id, m.g);
   }
   if (q.get("grant_type") === "refresh_token") {
@@ -92,8 +99,8 @@ export async function deQuien(redis, req) {
 }
 
 // ── La página del código ────────────────────────────────────────────────────
-const cuerpo = (c, secreto) => `<h1>Conectar con Claude</h1><p>Abre tu app Hoy, entra en Ajustes, busca «Tu cuenta de Claude» y escribe este código:</p><p class="c">${c.slice(0, 3)} ${c.slice(3)}</p><p id="e">Cuando lo aceptes allí, vuelve aquí. Esta página sigue sola.</p><p class="f">Podrá ver y cambiar tus comidas, entrenos, agenda y compra. Lo que cambie se puede deshacer, y puedes cortarlo cuando quieras. Si no lo has pedido tú, cierra esta página.</p>
-<script nonce="@@">(function(){var fin=false,b=JSON.stringify({codigo:"${c}",secreto:"${secreto}"}),e=document.getElementById("e");function m(){if(fin||document.hidden)return;fetch("/api/permiso/mira",{method:"POST",headers:{"content-type":"application/json"},body:b}).then(function(r){return r.json()}).then(function(x){if(fin)return;if(x.ir){fin=true;e.textContent="Hecho. Volviendo a Claude…";location.replace(x.ir)}else if(x.error==="codigo-caducado"){fin=true;e.textContent="El código ha caducado. Vuelve a Claude y pulsa Conectar otra vez."}}).catch(function(){})}setInterval(m,2500);document.addEventListener("visibilitychange",m)})()</script>`;
+const cuerpo = (c, secreto) => `<h1>Conectar con Claude</h1><p>Abre tu app Hoy, entra en Ajustes, busca «Tu cuenta de Claude» y escribe este código:</p><p class="c">${c.slice(0, 3)} ${c.slice(3)}</p><p id="e"><b>Después vuelve a esta página</b>: termina sola en cuanto la mires.</p><p class="f">Podrá ver y cambiar tus comidas, entrenos, agenda y compra. Lo que cambie se puede deshacer, y puedes cortarlo cuando quieras. Si no lo has pedido tú, cierra esta página.</p>
+<script nonce="@@">(function(){var fin=false,b=JSON.stringify({codigo:"${c}",secreto:"${secreto}"}),e=document.getElementById("e");function m(){if(fin||document.hidden)return;fetch("/api/permiso/mira",{method:"POST",headers:{"content-type":"application/json"},body:b}).then(function(r){return r.json()}).then(function(x){if(fin)return;if(x.ir){fin=true;e.textContent="Hecho. Volviendo a Claude…";location.replace(x.ir)}else if(x.error==="codigo-caducado"){fin=true;e.textContent="El código ha caducado. Vuelve a Claude y pulsa Conectar otra vez."}}).catch(function(){})}m();setInterval(m,2500);document.addEventListener("visibilitychange",m)})()</script>`;
 function pagina(html, status = 200, guion = false) {
   const n = randomBytes(12).toString("base64");
   return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hoy, conectar con Claude</title><style nonce="${n}">body{font:17px/1.5 system-ui,sans-serif;color:#0b0b0b;background:#fff;max-width:440px;margin:0 auto;padding:48px 24px}h1{font-weight:400;font-size:38px;line-height:1.05;letter-spacing:-.04em}.c{font-size:58px;font-weight:300;letter-spacing:.02em;margin:26px 0;border-top:1px solid;border-bottom:1px solid;padding:16px 0}.f{color:#666;font-size:15px}</style>${html.replace("@@", n)}</html>`,

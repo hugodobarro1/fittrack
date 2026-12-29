@@ -101,16 +101,24 @@ export function UnirPantalla({ codigo }) {
 // El conector: tu cuenta de Claude lee y apunta aquí. Se autoriza con un código que sale en la página de Claude.
 export function Cuenta({ R, codigo = "" }) {
   const L = useLocal(), [d, ponD] = useState(undefined), [cod, ponC] = useState(codigo), [esp, ponE] = useState(false), h = hechos(R), dir = location.origin + "/api/mcp";
-  useEffect(() => { if (L.casa) api("permiso/conexion", { casa: L.casa }).then((x) => ponD(x.desde), () => {}); }, [L.casa]);
+  useEffect(() => { if (L.casa) api("permiso/conexion", { casa: L.casa }).then(ponD, () => {}); }, [L.casa]);
+  const espera = !!d?.desde && !d.lista;
+  useEffect(() => { // mientras falta volver a Claude, mira si ya ha terminado
+    if (!espera) return;
+    const mira = () => !document.hidden && api("permiso/conexion", { casa: L.casa }).then(ponD, () => {}), t = setInterval(mira, 4000);
+    document.addEventListener("visibilitychange", mira);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", mira); };
+  }, [espera, L.casa]);
   if (!L.casa) return <p className="flojo">Abre la app donde la usas siempre: este navegador no está unido a tu casa.</p>;
-  const acepta = async (e) => { e.preventDefault(); ponE(true); try { await api("permiso/acepta", { casa: L.casa, codigo: cod }); ponD(Date.now()); ponC(""); di("Autorizado. Vuelve a la página de Claude"); } catch (x) { fallo(x); } ponE(false); };
+  const acepta = async (e) => { e.preventDefault(); ponE(true); try { await api("permiso/acepta", { casa: L.casa, codigo: cod }); ponD(await api("permiso/conexion", { casa: L.casa })); ponC(""); di("Código aceptado. Vuelve a la página de Claude"); } catch (x) { fallo(x); } ponE(false); };
   return <>
-    {d ? <p className="bien"><CircleCheck size={18} /> Conectada. Tus asesores ven y apuntan aquí</p> : <><p>Para que tu nutricionista y tu entrenador de Claude trabajen con estos mismos datos.</p>
-      <ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(dir).then(() => di("Copiada"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia esta dirección</button></li><li>En <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">los conectores de Claude</a>, añade uno personalizado, ponle de nombre Hoy y pega la dirección.</li><li>Pulsa Conectar. Saldrá un código: escríbelo aquí.</li></ol></>}
+    {espera && <p className="ojo">{d.vuelto ? "Volviste a Claude, pero no ha terminado de conectarse. Si sigue así en un minuto, dímelo." : "Falta el último paso: vuelve a la página de Claude donde salió el código y espera a que termine. Si ya no la tienes, pulsa Conectar otra vez y escribe aquí el código nuevo."}</p>}
+    {d?.lista ? <p className="bien"><CircleCheck size={18} /> Conectada. Tus asesores ven y apuntan aquí</p> : <><p>Para que tu nutricionista y tu entrenador de Claude trabajen con estos mismos datos.</p>
+      <ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(dir).then(() => di("Copiada"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia esta dirección</button></li><li>En <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">los conectores de Claude</a>, añade uno personalizado, ponle de nombre Hoy y pega la dirección.</li><li>Pulsa Conectar. Saldrá un código: escríbelo aquí.</li><li>Vuelve a la página del código: termina sola.</li></ol></>}
     <form className="apunta" onSubmit={acepta}><input id="codigo-claude" inputMode="numeric" maxLength={7} value={cod} onChange={(e) => ponC(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Código de 6 cifras" aria-label="Código que sale en la página de Claude" autoComplete="off" /><button type="submit" className="pri" disabled={cod.length !== 6 || esp}>Autorizar</button></form>
     <p className="flojo chico">Autoriza solo un código que hayas pedido tú. Podrá ver y cambiar tus datos, pero no la conexión con Google ni tu enlace de acceso.</p>
     {h.length > 0 && <><h3>Lo último que ha cambiado</h3><ul className="hechos">{h.slice(0, 6).map((x) => { const c = deshace(R, x.id); return <li key={x.id}><span><b>{x.dicho.split("\n")[0]}</b><small>{cuando(x.fecha, iso(new Date()))}</small></span>{c && <button type="button" className="enlace" onClick={() => di("Deshecho", escribe(c))}>Deshacer</button>}</li>; })}</ul></>}
-    {d && <button type="button" className="enlace peligro" onClick={() => api("permiso/conexion", { casa: L.casa, corta: true }).then(() => { ponD(null); di("Desconectada"); }, fallo)}>Desconectar</button>}</>;
+    {d?.desde && <button type="button" className="enlace peligro" onClick={() => api("permiso/conexion", { casa: L.casa, corta: true }).then(() => { ponD({}); di("Desconectada"); }, fallo)}>Desconectar</button>}</>;
 }
 
 export function Google({ R }) {
