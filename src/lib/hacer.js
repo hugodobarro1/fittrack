@@ -15,8 +15,17 @@ export function comer(R, f, slot) {
   if (de?.tanda) { const t = val(R, "tanda/" + de.tanda); c["tanda/" + de.tanda] = sacaRacion(t, x.media); }
   return c;
 }
+// Comer fuera: una estimación a ojo ocupa el sitio del plato previsto. El táper y la despensa no se tocan.
+export const FUERA = {
+  ligero: { n: "Ligero", dicho: "Ensalada, bocadillo pequeño", m: { kcal: 500, p: 28, c: 50, g: 21, fib: 4 } },
+  normal: { n: "Normal", dicho: "Un plato, o menú sin pasarse", m: { kcal: 850, p: 38, c: 90, g: 37, fib: 6 } },
+  grande: { n: "Grande", dicho: "Dos platos y postre, pizza, hamburguesa", m: { kcal: 1300, p: 50, c: 135, g: 62, fib: 8 } },
+};
+export const fuera = (R, f, slot, tam) => ({ [`comido/${f}/${slot}`]: { n: `${slot} fuera`, fuera: tam, m: FUERA[tam].m } });
 export function descomer(R, f, slot) {
-  const c = val(R, `comido/${f}/${slot}`), r = recetas(R)[c.r];
+  const c = val(R, `comido/${f}/${slot}`);
+  if (!c?.r) return { [`comido/${f}/${slot}`]: null }; // comió fuera u otra cosa: no hay nada que devolver
+  const r = recetas(R)[c.r];
   const out = { [`comido/${f}/${slot}`]: null };
   const x = raciones(R, f)[slot];
   if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) out["despensa/" + i] = { g: despensa(R, i) + g };

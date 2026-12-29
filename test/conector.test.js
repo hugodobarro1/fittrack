@@ -11,6 +11,7 @@ import { iso } from "../src/lib/fecha.js";
 import { contesta, pasada } from "../src/lib/servidor-avisos.js";
 import { botones } from "../src/lib/responde.js";
 import { delDia } from "../src/lib/recordatorios.js";
+import { copia } from "../api/copia.js";
 
 // Un Redis de mentira con lo justo, incluido el guion que guarda los cambios.
 function almacen() {
@@ -136,5 +137,14 @@ describe("contestar un aviso sin abrir la app", () => {
     if (c && v) { await contesta(r, v.vale, "hecho", casaDe); expect(val(await leeCasa(r, casa), `comido/${f}/Comida`)).toBeTruthy(); }
     expect(await contesta(r, "f".repeat(32), "hecho", casaDe)).toBeNull(); expect(await contesta(r, "x", "hecho", casaDe)).toBeNull();
     expect(botones("semana")).toEqual([]);
+  });
+});
+
+describe("copia diaria", () => {
+  it("copiar la llave dos veces no rompe la primera, y usar la nueva jubila la vieja", async () => {
+    const pide = (b) => copia(r, b).then(async (x) => ({ s: x.status, ...(await x.json()) })), a = (await pide({ casa, que: "llave" })).llave, b = (await pide({ casa, que: "llave" })).llave;
+    expect((await pide({ casa })).ultima).toBe(null);
+    expect((await pide({ llave: a })).s).toBe(200); expect((await pide({ casa })).ultima).toBeGreaterThan(0);
+    expect((await pide({ llave: b })).s).toBe(200); expect((await pide({ llave: a })).s).toBe(404); expect((await pide({ llave: b })).s).toBe(200);
   });
 });
