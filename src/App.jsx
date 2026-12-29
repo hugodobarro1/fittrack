@@ -20,6 +20,7 @@ import Empezar from "./pantallas/Empezar.jsx";
 import Entreno from "./pantallas/Entreno.jsx";
 import Ajustes, { Acceso, PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
 import Memoria from "./pantallas/Memoria.jsx";
+import Guerrero from "./guerrero/Guerrero.jsx";
 import Tele from "./pantallas/Tele.jsx";
 
 const TABS = [["hoy", "Hoy", Sun], ["comida", "Comida", Utensils], ["compra", "Compra", ShoppingBasket], ["entreno", "Entreno", Dumbbell]];
@@ -54,7 +55,7 @@ export default function App() {
   const p = { R, d, hoy, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
   const faltan = compra(R, hoy).length;
   const charla = ruta === "charla" || ruta.startsWith("charla-"), enVivo = ruta === "entreno" && (val(R, "vivo") || val(R, "corriendo"));
-  if (charla) return <div className="movil envivo"><main><Charla R={R} hoy={hoy} ruta={ruta} /></main><Mensaje /></div>;
+  if (charla) return <div className="movil envivo"><main><Charla R={R} hoy={hoy} ruta={ruta} /></main><Red ruta={ruta} calla><Guerrero R={R} hoy={hoy} donde="charla" /></Red><Mensaje /></div>;
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main ref={hoja}>
@@ -75,6 +76,7 @@ export default function App() {
       {ruta.startsWith("plan-") && <PlanNuevo codigo={ruta.slice(5)} />}
       {ruta.startsWith("propuesta-") && <PlanNuevo id={ruta.slice(10)} />}
       </Red>
+      <Red ruta={ruta} calla><Guerrero R={R} hoy={hoy} donde={enVivo ? "vivo" : ""} /></Red>
       <Mensaje />
     </div>
   );

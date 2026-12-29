@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { deshace, hechos } from "../lib/hecho.js";
 import { Interruptor } from "../ui/Pausa.jsx";
+import { Ficha } from "../guerrero/Ficha.jsx";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
 import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
 import { Chips, Contador, di, fluido, Hoja, ir } from "../ui/comun.jsx";
@@ -178,16 +179,10 @@ export default function Ajustes() {
       <header className="cab plano"><h1><span className="pluma">Ajustes</span></h1></header>
       <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
       <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles, elegida: true } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro. Y si no tocas la tele en un rato, baja la luz y pasa a negro ella sola, para cuidar la pantalla.</p></section>
-      <section><h2>Tus teles</h2><Pantallas R={R} /></section>
+      <section id="guerrero"><h2>Tu guerrero</h2><Ficha R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
-      <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a>{!DEMO && <ConCuenta R={R} />}<Claude /></section>
-      <section><h2>Mejoras de la app</h2><Mejoras R={R} /></section>
-      {!DEMO && <section id="cuenta-claude"><h2>Tu cuenta de Claude</h2><Cuenta R={R} /></section>}
-      <section><h2>Google Calendar</h2><Google R={R} /></section>
-      <section id="spotify"><h2>Spotify</h2><MusicaAjustes /></section>
-      <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te saldrá en Hoy. Ves qué cambia y decides.</p>
-        <div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(informe(R, iso(new Date()))).then(() => di("Informe copiado. Pégalo en su hilo"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi informe</button><button type="button" className="sec" onClick={() => ponPl("")}>Pegar un plan</button></div>
-        <p className="flojo chico">El informe resume tus últimas 4 semanas: peso, comidas marcadas y entrenos.</p></section>
+      <section><h2>Tu horario</h2><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div>
+        <h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</section>
       <section><h2>Tu objetivo</h2>
         <div className="dos"><Num id="p-peso" n="Empezaste en (kg)" v={p.peso} pon={P("peso")} /><Num id="p-meta" n="Quieres llegar a (kg)" v={p.meta} pon={P("meta")} /><Num id="p-edad" n="Edad" v={p.edad} pon={P("edad")} /><Num id="p-alt" n="Altura (cm)" v={p.altura} pon={P("altura")} /></div>
         <div className="fila"><span><b>En cuántas semanas</b><small>{Math.abs((p.meta - p.peso) / p.semanas).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg por semana</small></span><Contador label="semanas" v={p.semanas} min={4} max={60} pon={P("semanas")} /></div>
@@ -200,16 +195,23 @@ export default function Ajustes() {
         {q && <div className="chips">{Object.entries(ALIMENTOS).filter(([i, a]) => !g.no.includes(i) && a.n.toLowerCase().includes(q.toLowerCase())).slice(0, 6).map(([i, a]) => <button type="button" key={i} onClick={() => { di("Menú rehecho", guardaGustos(R, { no: [...g.no, i] })); ponQ(""); }}>{a.n}</button>)}</div>}
         {g.vetadas.length > 0 && <button type="button" className="enlace" onClick={() => escribe({ "cfg/gustos": { ...g, vetadas: [] } })}>Recuperar {g.vetadas.length} platos descartados</button>}
         <p className="flojo chico">Si tienes una alergia seria, revisa siempre las etiquetas: aquí no se controlan las trazas.</p></section>
-      <section><h2>Tu horario</h2><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div>
-        <h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</section>
-      <section><h2>Tus discos</h2><p>Dime cuántos tienes de cada uno y subo el peso lo justo. Mientras no lo sepa, subo de 2 en 2 kg.</p>
-        {[0.5, 1, 1.25, 2, 2.5, 5].map((k) => <div className="fila" key={k}><span><b>{k.toLocaleString("es-ES")} kg</b></span><Contador label={`discos de ${k} kg`} v={dis.d?.[k] || 0} max={20} pon={(n) => escribe({ "cfg/discos": { ...dis, d: { ...dis.d, [k]: n } } })} /></div>)}
-        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div></section>
       <section><h2>Suplementos</h2>{Object.entries(SUPLEMENTOS).map(([id, s]) => { const on = act.find((a) => a.id === id); return (
         <div className="supl" key={id}><div className="fila"><span><b>{s.n}</b><small>{s.nivel === "si" ? "Merece la pena para ti" : "Solo en algunos casos"}. {s.dosis}</small></span><button type="button" role="switch" aria-checked={!!on} aria-label={s.n} className="inter" onClick={() => escribe({ "cfg/suplementos": { ...sup, [id]: { ...sup[id], on: !on, stock: sup[id]?.stock ?? null } } })} /></div>
           <p className="flojo">{s.por} {s.fuente && <a href={s.fuente} target="_blank" rel="noreferrer">{s.fn}</a>}</p>
           {on && <div className="fila"><small>{on.stock === null ? "Dime cuántas tomas te quedan y te aviso" : "Tomas que te quedan"}</small><Contador label={`tomas de ${s.n}`} v={on.stock ?? 0} max={400} pon={(n) => escribe({ "cfg/suplementos": { ...sup, [id]: { on: true, stock: n } } })} /></div>}</div>); })}
         <p className="flojo">El menú llega a tu proteína solo con comida, sin batidos de proteína. Si tomas medicación o tienes algo de riñón, consulta antes con tu médico.</p></section>
+      <section><h2>Tus discos</h2><p>Dime cuántos tienes de cada uno y subo el peso lo justo. Mientras no lo sepa, subo de 2 en 2 kg.</p>
+        {[0.5, 1, 1.25, 2, 2.5, 5].map((k) => <div className="fila" key={k}><span><b>{k.toLocaleString("es-ES")} kg</b></span><Contador label={`discos de ${k} kg`} v={dis.d?.[k] || 0} max={20} pon={(n) => escribe({ "cfg/discos": { ...dis, d: { ...dis.d, [k]: n } } })} /></div>)}
+        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div></section>
+      <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a>{!DEMO && <ConCuenta R={R} />}<Claude /></section>
+      {!DEMO && <section id="cuenta-claude"><h2>Tu cuenta de Claude</h2><Cuenta R={R} /></section>}
+      <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te saldrá en Hoy. Ves qué cambia y decides.</p>
+        <div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(informe(R, iso(new Date()))).then(() => di("Informe copiado. Pégalo en su hilo"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi informe</button><button type="button" className="sec" onClick={() => ponPl("")}>Pegar un plan</button></div>
+        <p className="flojo chico">El informe resume tus últimas 4 semanas: peso, comidas marcadas y entrenos.</p></section>
+      <section><h2>Mejoras de la app</h2><Mejoras R={R} /></section>
+      <section><h2>Tus teles</h2><Pantallas R={R} /></section>
+      <section id="spotify"><h2>Spotify</h2><MusicaAjustes /></section>
+      <section><h2>Google Calendar</h2><Google R={R} /></section>
       <section><h2>Copia de seguridad</h2><Copias /><div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(JSON.stringify(R)).then(() => di("Copiado. Pégalo en un sitio seguro"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mis datos</button><button type="button" className="sec" onClick={() => ponCo("")}>Restaurar</button></div>
         <button type="button" className="enlace peligro" onClick={() => ponB(true)}>Borrar los datos de este aparato</button></section>
       {pl !== null && <Hoja titulo="Pegar un plan" cerrar={() => ponPl(null)} pie={<button type="button" className="pri" disabled={!pl.trim()} onClick={() => { const c = pl.trim().match(/#plan-([\w-]+)/)?.[1]; try { ir("plan-" + (c || cierra(JSON.parse(pl)))); } catch { di("Eso no parece un plan"); } }}>Ver qué cambia</button>}><textarea id="plan" rows={7} value={pl} onChange={(e) => ponPl(e.target.value)} aria-label="Pega aquí el enlace o el texto del plan" placeholder="Pega aquí el enlace o el texto" /></Hoja>}
