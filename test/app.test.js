@@ -315,3 +315,21 @@ prueba("la tele va en claro si no se toca y, de noche, solo desde las 20", () =>
   espera(teleOscura({}, a(23))).toBe(false); espera(teleOscura(R("oscuro"), a(12))).toBe(true);
   espera([7, 8, 19, 20].map((h) => teleOscura(R("noche"), a(h)))).toEqual([true, false, false, true]);
 });
+import { empieza as empiezaVivo } from "../src/lib/entreno.js";
+import { fusiona as junta } from "../src/lib/registros.js";
+import { planEntreno as planDe } from "../src/lib/motor.js";
+prueba("un entreno en marcha sale en la tele como «en curso», sin taparla, y se lleva entero con el mando", () => {
+  let R = {}, k = 1; const mete = (c) => { R = junta(R, Object.fromEntries(Object.entries(c).map(([q, v]) => [q, { v, t: ++k }]))); }, haz = (h) => { const c = haceTele(R, h, Date.now()); if (c) mete(c); return !!c; }, ve = () => datosTele(R, new Date());
+  mete(empiezaVivo(R, Object.keys(planDe(R).sesiones)[0]));
+  let t = ve(); espera(t.modo).toBe("pases"); espera(t.curso.paso).toBe("calienta"); espera(t.pases.at(-1).hacer).toEqual({ que: "abre" });
+  espera(haz({ que: "asaltos" })).toBe(true); espera(haz({ que: "asaltos" })).toBe(false);
+  espera(haz({ que: "asalto", i: 0 })).toBe(true); espera(haz({ que: "asalto", i: 0 })).toBe(false); espera(ve().curso.i).toBe(1);
+  haz({ que: "calentado" }); t = ve().curso; espera(t.paso).toBe("serie");
+  haz({ que: "hecha", si: t.si, ej: t.num }); t = ve().curso; espera(t.paso).toBe("descansa");
+  const antes = t.descansa; haz({ que: "mas" }); espera(ve().curso.descansa).toBeGreaterThan(antes + 28);
+  haz({ que: "rir", n: 2 }); espera(ve().curso.rir).toBe(2);
+  haz({ que: "corrige" }); t = ve().curso; espera([t.paso, t.si]).toEqual(["serie", 0]);
+  haz({ que: "ej", a: 1 }); espera(ve().curso.num).toBe(2);
+  for (let i = 0; i < 60 && ve().curso.paso !== "fin"; i++) { t = ve().curso; if (t.paso === "descansa") haz({ que: "sigue" }); else if (t.paso === "hecho") haz({ que: "ej", a: t.falta }); else haz({ que: "hecha", si: t.si, ej: t.num }); }
+  espera(ve().curso.paso).toBe("fin"); haz({ que: "terminar" }); espera(ve().curso).toBe(null);
+});

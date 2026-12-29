@@ -2,6 +2,7 @@
 import { agenda, ahora, avisos, cinta, cintas, compra, ejercicio, eventos, horario, llevas, metaDia, pauta, planEntreno, recetas, sesiones, siguienteSesion, suplementosActivos, tareas, tocaCinta, tocaEntreno, tramoDe } from "./motor.js";
 import { cantidad } from "./nutricion.js";
 import { ALIMENTOS } from "../data/alimentos.js";
+import { ASALTO, comoSePesa, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
 import { cual, D } from "./dibujos.js";
 import { cual as figura } from "./figuras.js";
 import { enPausa, vuelta } from "./pausa.js";
@@ -20,13 +21,14 @@ export function datosTele(R0, d, google = []) {
   const hoy = iso(d), parado = enPausa(R0, hoy), R = parado ? { ...R0, "cfg/pausa": { ...R0["cfg/pausa"], v: null } } : R0;
   const base = { oscuro: teleOscura(R, d), fecha: largo(hoy), hora: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
   const v = val(R, "vivo"), c = val(R, "corriendo"), t = val(R, "tele/cocina"), rs = recetas(R);
-  if (c) return { ...base, modo: "cinta", ...cintaVa(c, +d) };
-  if (v) return { ...base, modo: "vivo", ...vivoVa(R, v, +d) };
-  if (t && rs[t.r]) return { ...base, modo: "receta", ...recetaVa(rs[t.r], t, +d) };
+  // Un entreno a medias no se cuela en la pantalla: la tele avisa de que está en curso y se abre si se quiere.
+  const curso = c ? { modo: "cinta", ...cintaVa(c, +d) } : v ? { modo: "vivo", ...vivoVa(R, v, +d) } : null;
+  if (t && rs[t.r]) return { ...base, curso, modo: "receta", ...recetaVa(rs[t.r], t, +d) };
   // En pausa se enseña cómo sería el día, avisando, y sin nada que marcar: así no se apunta comida que no toca.
-  const pases = [paseHoy(R, d, hoy, google), paseDia(R, d, hoy, google), ...paseCompra(R, hoy), paseCalendario(R, hoy, google), paseEntreno(R, hoy)], u = val(R, "tele/ultimo");
+  const pases = [paseHoy(R, d, hoy, google), paseDia(R, d, hoy, google), ...paseCompra(R, hoy), paseCalendario(R, hoy, google), curso ? paseCurso(curso) : paseEntreno(R, hoy)], u = val(R, "tele/ultimo");
+  if (curso && pases[0].y?.hacer && /^(cinta|empezar)$/.test(pases[0].y.hacer.que)) Object.assign(pases[0].y, { hacer: { que: "abre" }, boton: "Seguir" });
   if (parado) for (const p of pases) { delete p.hacer; (p.l || []).forEach((x) => delete x.hacer); if (p.y) delete p.y.hacer; }
-  return { ...base, modo: "pases", pausa: parado ? (vuelta(R0) ? `En pausa. Empiezas ${cuando(vuelta(R0), hoy)}` : "En pausa. Así sería un día normal") : null, ultimo: u && +d - u.t < 15000 ? u.n : null, pases };
+  return { ...base, curso, modo: "pases", pausa: parado ? (vuelta(R0) ? `En pausa. Empiezas ${cuando(vuelta(R0), hoy)}` : "En pausa. Así sería un día normal") : null, ultimo: u && +d - u.t < 15000 ? u.n : null, pases };
 }
 
 // Lo que se puede dar por hecho desde el mando
@@ -72,20 +74,40 @@ function paseEntreno(R, hoy) {
   const l = P.sesiones[S].map((x) => x.n || x);
   return { t: "entreno", cuando: cuando(f, hoy).replace(/^./, (x) => x.toUpperCase()), hecho, n: S, sub: `Unos ${P.F.min} min. ${P.F.lema}`, fig: figura(l[0]), hacer: f === hoy ? { que: "empezar", n: S } : null, l: l.map((n) => ({ n, texto: `${pauta(R, S, n).series.length} series, ${peso(E.sugiere(R, n, 1, S), ejercicio(R, n).bw)}` })) };
 }
+const paseCurso = (c) => ({ t: "entreno", cuando: "Entreno en curso", n: c.modo === "cinta" ? "Cinta" : c.sesion, sub: c.modo === "cinta" ? `${c.n}. ${c.total}` : c.voy, fig: c.fig || null, dib: c.dib, l: [], hacer: { que: "abre" }, boton: "Abrir" });
 function actual(R, v) {
   const ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok);
   if (si < 0) return { ej, e, si };
   const s = e.series[si], g = E.sugiere(R, e.n, si), bw = ejercicio(R, e.n).bw;
   return { ej, e, si, bw, kg: bw ? 0 : s.kg ?? g.kg ?? 0, reps: s.reps ?? g.reps };
 }
+const hechas = (e) => e.series.filter((s) => s.ok).length, breve = (s, bw) => (bw && !s.kg ? `${s.reps}` : `${String(s.kg).replace(".", ",")} kg × ${s.reps}`);
+const segs = (hasta, ahora) => Math.max(0, Math.ceil((hasta - ahora) / 1000)), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+// Lo mismo que enseña el móvil en cada paso del entreno: calentar, serie, descanso y victoria.
 function vivoVa(R, v, ahora) {
-  const a = actual(R, v), L = ejercicio(R, a.e.n), fin = v.ejercicios.every((e) => e.series.every((s) => s.ok)), sig = v.ejercicios[a.ej + 1];
-  return { sesion: v.nombre, n: a.e.n, num: a.ej + 1, de: v.ejercicios.length, series: a.e.series.map((s, i) => ({ ok: s.ok, va: i === a.si, texto: s.ok ? peso(s, a.bw ?? L.bw) : "" })), si: a.si, kg: a.bw ? null : a.kg, reps: a.reps, unidad: a.e.n === "Plancha" ? "segundos" : "repes",
-    descansa: v.descanso > ahora ? Math.ceil((v.descanso - ahora) / 1000) : 0, total: Math.round((v.total || 90000) / 1000), fin, sig: sig?.n || null, truco: pauta(R, v.nombre, a.e.n).nota || L.cues[Math.max(0, a.si) % (L.cues.length || 1)] || "", fig: figura(a.e.n) };
+  const a = actual(R, v), e = a.e, L = ejercicio(R, e.n), P = pauta(R, v.nombre, e.n), g = a.si < 0 ? {} : E.sugiere(R, e.n, a.si), alguna = v.ejercicios.some(hechas), fin = v.ejercicios.every((x) => hechas(x) === x.series.length);
+  const veci = (i) => (v.ejercicios[i] ? { n: v.ejercicios[i].n, hacer: { que: "ej", a: i } } : null), nueva = ahora - v.ini < 5000 && !alguna && !v.cal;
+  const o = { sesion: v.nombre, nueva, avance: v.ejercicios.map((x, i) => ({ s: x.series.length, h: hechas(x), va: i === a.ej })), n: e.n, fig: figura(e.n), voy: a.si < 0 ? e.n : `${e.n}, serie ${a.si + 1} de ${e.series.length}` };
+  if (fin) {
+    const kg = v.ejercicios.reduce((t, x) => t + x.series.reduce((b, s) => b + (s.kg || 0) * s.reps, 0), 0);
+    return { ...o, paso: "fin", voy: "Terminado, falta guardarlo", cifras: [[Math.max(1, Math.round((ahora - v.ini) / 6e4)), "min"], [v.ejercicios.reduce((t, x) => t + hechas(x), 0), "series"], ...(kg > 0 ? [[Math.round(kg), "kg movidos"]] : [])], l: v.ejercicios.map((x) => ({ n: x.n, fig: figura(x.n), texto: x.series.map((s) => breve(s, ejercicio(R, x.n).bw)).join(", ") })) };
+  }
+  if (!v.cal && !alguna) {
+    const i = v.asalto?.i ?? 0, p = WARMUP_STEPS[i], s = WARMUP_STEPS[i + 1];
+    return { ...o, paso: "calienta", voy: "Calentando", i, de: WARMUP_STEPS.length, que: p.name, dura: p.duration, truco: p.cues[0], quedan: v.asalto ? segs(v.asalto.fin, ahora) : ASALTO[0], quieto: !v.asalto, luego: s ? `Luego, ${s.name.toLowerCase()}` : `Empiezas con ${v.ejercicios[0].n.toLowerCase()}`, ultimo: !s };
+  }
+  if (v.descanso > ahora && a.si >= 0) {
+    const h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], pide = h && h.t !== "aprox" && !pauta(R, v.nombre, v.ejercicios[v.hecha[0]].n).fijo, kg = e.series[a.si].kg ?? g.kg;
+    return { ...o, paso: "descansa", descansa: segs(v.descanso, ahora), total: Math.round((v.total || 90000) / 1000), pide, rir: h?.rir ?? null, corrige: !!h, luego: `Serie ${a.si + 1} de ${e.series.length}${kg ? `, ${String(kg).replace(".", ",")} kg` : ""}${g.reps ? ` × ${g.reps}` : ""}`, por: (h?.rir !== undefined && v.hecha[0] === a.ej && g.por) || "" };
+  }
+  if (a.si < 0) return { ...o, paso: "hecho", sub: `Hecho: ${e.series.map((s) => breve(s, L.bw)).join(", ")}`, antes: veci(a.ej - 1), despues: veci(a.ej + 1), falta: v.ejercicios.findIndex((x) => hechas(x) < x.series.length) };
+  const ult = E.ultimaVez(R, e.n), u = ult?.[Math.min(a.si, ult.length - 1)], tipo = TIPO_SERIE[e.series[a.si].t] === "Serie" ? "" : `, ${TIPO_SERIE[e.series[a.si].t].toLowerCase()}`, s = e.series[a.si];
+  return { ...o, paso: "serie", num: a.ej + 1, si: a.si, sub: `Serie ${a.si + 1} de ${e.series.length}${tipo}. ${u ? `La última vez, ${breve(u, L.bw)}${L.bw ? " repeticiones" : ""}` : `Busca entre ${P.reps[0]} y ${P.reps[1]} repeticiones`}`, por: g.por && s.kg === null && s.reps === null ? g.por : "", sube: !!g.sube, kg: a.bw ? null : a.kg, reps: a.reps, pesa: `kg ${comoSePesa(e.n)}`.trim(), unidad: e.n === "Plancha" ? "segundos" : "repes", truco: P.nota || L.cues[a.si % (L.cues.length || 1)] || "", antes: veci(a.ej - 1), despues: veci(a.ej + 1) };
 }
 function cintaVa(c, ahora) {
   const x = tramoDe(c, ahora), T = c.tramos[x.i], s = c.tramos[x.i + 1], corre = T.t === "corre";
-  return { fin: x.fin, parado: !!c.parado, corre, n: x.fin ? "Bien hecho" : corre ? "Trota" : "Anda", quedan: x.quedan, sub: x.fin ? `${Math.round(x.total / 60)} minutos` : `Pon la cinta a ${String(T.kmh).replace(".", ",")} km/h`, luego: !x.fin && s ? `Después, ${s.t === "corre" ? "trota" : "anda"}` : "", total: x.total, van: x.van, tramos: c.tramos.map((t) => ({ s: t.s, corre: t.t === "corre" })), dib: x.fin ? null : D.zapatilla };
+  return { fin: x.fin, parado: !!c.parado, corre, nueva: ahora - c.ini < 5000, arriba: x.fin ? "Has terminado" : c.parado ? "En pausa" : corre ? `Trote ${T.vuelta} de ${c.rondas}` : T.t === "anda" ? "Recupera" : T.t === "calienta" ? "Calienta" : "Baja el ritmo", n: corre ? "Trota" : "Anda", quedan: x.quedan, sub: x.fin ? `${Math.round(x.total / 60)} minutos${c.extra ? `. Ahora, ${c.extra}` : ""}` : `Pon la cinta a ${String(T.kmh).replace(".", ",")} km/h.${corre ? " Tienes que poder hablar." : ""}`,
+    luego: !x.fin && s ? `Después: ${s.t === "corre" ? "trota" : "anda"} ${mmss(s.s)}` : "", total: `Quedan ${Math.ceil((x.total - x.van) / 60)} min en total`, tramos: c.tramos.map((t, i) => ({ s: t.s, corre: t.t === "corre", va: i === x.i && !x.fin, ya: x.fin || i < x.i })), suma: x.total, fig: figura("Trote"), dib: D.zapatilla };
 }
 function recetaVa(r, t, ahora) {
   const n = t.n || 1, paso = Math.max(0, Math.min(t.paso, r.pasos.length - 1)), ing = r.tanda ? r.ing : { ...r.ing, ...r.dia }, q = r.pasos[paso]?.match(/(?:\d+-)?(\d+) minutos?/);
@@ -106,6 +128,19 @@ export function haceTele(R, h, ahora = Date.now()) {
   if (h.que === "deshaz") { const u = val(R, "tele/ultimo"); return u && ahora - u.t < 90000 ? { ...u.antes, "tele/ultimo": null } : null; }
   const v = val(R, "vivo"), t = val(R, "tele/cocina"), c = val(R, "corriendo"), P = planEntreno(R);
   if (h.que === "empezar") return !v && P.sesiones[h.n] ? E.empieza(R, h.n) : null;
+  if (v && h.que === "asalto") { // pasar al siguiente ejercicio de calentar; si el móvil ya lo ha pasado, nada
+    const i = v.asalto?.i ?? 0; if (v.cal || h.i !== i) return null;
+    return { vivo: h.i + 1 < ASALTO.length ? { ...v, asalto: { i: i + 1, fin: ahora + ASALTO[i + 1] * 1000 } } : { ...v, cal: true } };
+  }
+  if (v && h.que === "asaltos") return v.cal || v.asalto ? null : { vivo: { ...v, asalto: { i: 0, fin: ahora + ASALTO[0] * 1000 } } };
+  if (v && h.que === "calentado") return v.cal ? null : { vivo: { ...v, cal: true } };
+  if (v && h.que === "ej") return v.ejercicios[h.a] ? { vivo: { ...v, ej: h.a, descanso: null, cal: true } } : null;
+  if (v && h.que === "mas") return v.descanso > ahora ? { vivo: { ...v, descanso: v.descanso + 30000, total: (v.total || 90000) + 30000 } } : null;
+  if (v?.hecha && (h.que === "rir" || h.que === "corrige")) {
+    const x = structuredClone(v), [a, b] = x.hecha, s = x.ejercicios[a]?.series[b]; if (!s) return null;
+    if (h.que === "rir") s.rir = Math.max(0, Math.min(4, +h.n || 0)); else { s.ok = false; Object.assign(x, { ej: a, descanso: null, hecha: null }); }
+    return { vivo: x };
+  }
   if (h.que === "cinta") return c ? null : E.empiezaCinta(R);
   if (v && ["kg", "reps", "hecha", "sigue", "terminar"].includes(h.que)) {
     if (h.que === "sigue") return { vivo: { ...v, descanso: null } };
@@ -113,7 +148,7 @@ export function haceTele(R, h, ahora = Date.now()) {
     const a = actual(R, v);
     if (a.si < 0 || (h.si !== undefined && (h.si !== a.si || h.ej !== a.ej + 1))) return null; // otro aparato ya la marcó
     if (h.que === "hecha") return E.serie(R, a.ej, a.si, { ok: true, kg: a.kg, reps: a.reps });
-    const x = Math.max(0, a[h.que] + (h.mas > 0 ? 1 : -1));
+    const paso = h.que === "reps" && a.e.n === "Plancha" ? 5 : 1, x = Math.max(0, a[h.que] + (h.mas > 0 ? paso : -paso));
     return E.serie(R, a.ej, a.si, { [h.que]: x });
   }
   if (c && h.que === "pausa") return E.pausaCinta(R);

@@ -34,7 +34,7 @@
     pide("tele", { casa: casa, hacer: hacer || null }, recibe, function (m) { pidiendo = false; if (m === "casa-no-existe") { guarda("casa", ""); casa = null; datos = null; if (vista) vista.para(); vista = null; return une(); } fallos++; if (!datos) mensaje("No hay conexión. Lo intento otra vez"); else if (fallos > 2) vista.roto("Sin conexión. Enseño lo último que sé"); });
   }
   document.onkeydown = function (ev) { ev = ev || window.event; if (vista && vista.tecla(ev.keyCode) && ev.preventDefault) ev.preventDefault(); };
-  setInterval(function () { var t = ahora() - ultima; if (casa && t > (!datos ? 15000 : datos.modo === "pases" ? 20000 : 4000)) trae(); }, 1000);
+  setInterval(function () { var t = ahora() - ultima; if (casa && t > (!datos ? 15000 : vista && vista.viva() ? 4000 : 20000)) trae(); }, 1000);
   casa = lee("casa");
   if (casa) trae(); else une();
 })();

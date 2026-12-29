@@ -13,6 +13,10 @@
   function boton(que, texto, clase, mas) { return '<button type="button" class="' + (clase || "") + '" data-hacer="' + e(JSON.stringify(que)) + '"' + (mas || "") + ">" + (/pri/.test(clase || "") ? brocha(0) : "") + "<span>" + texto + "</span></button>"; }
   function fig(f) { return f ? '<div class="fig" data-fig="1"><img src="' + raiz + f + '-0.svg" alt="" style="visibility:hidden"><img src="' + raiz + f + '-1.svg" alt=""></div>' : ""; }
   function dib(d, humo) { return '<svg class="fig dib" viewBox="0 -14 64 78"><path data-traza="1" d="' + e(d || "") + '"/>' + (humo ? '<g class="humo"><path d="M22 8C18 3 26 0 22 -6"/><path d="M32 6C28 1 36 -3 32 -9"/><path d="M42 8C38 3 46 0 42 -6"/></g>' : "") + "</svg>"; }
+  // Cifras a brocha, las mismas que pinta el móvil. Van en imagen, una por cifra.
+  function nombre(c, col) { return "/tele/" + col + (c === ":" ? "d" : c === "," ? "c" : c) + ".png"; }
+  function cifras(t, col) { return '<span class="cif">' + lista(t.split(""), function (c) { return '<img alt="' + c + '" src="' + nombre(c, col) + '">'; }) + "</span>"; }
+  function crono(k, quieto) { return '<div class="crono cif" data-resta="' + k + '"' + (quieto ? ' data-quieto="1"' : "") + "></div>"; }
   function dos(a, b, clase) { return '<div class="dos ' + (clase || "") + '"><div class="iz">' + a + '</div><div class="de">' + b + "</div></div>"; }
   function ventana(h, clase) { return '<div class="vent ' + (clase || "") + '" data-ventana="1"><div>' + h + "</div></div>"; }
   // Una línea que se puede dar por hecha con el mando. Si no se puede, es solo una línea.
@@ -47,27 +51,36 @@
       return '<div class="dias">' + lista(p.dias, function (d, i) { return '<div class="dia' + en(i + 1) + '"><p' + (i ? "" : ' class="marca"') + ">" + e(d.n) + '</p><p class="num">' + d.d + "</p>" + ventana(lista(d.l, function (x) { return '<div class="cita"><i>' + e(x.hora || "Todo el día") + "</i><b" + (x.ev ? "" : ' class="fl"') + ">" + e(x.n) + "</b></div>"; }) || '<div class="cita fl">Libre</div>') + "</div>"; }) + "</div>";
     },
     entreno: function (p) {
-      return dos('<div class="tras">' + brocha(1) + "</div>" + (p.fig ? fig(p.fig) : dib(p.dib)), '<p class="' + en(1) + '"><span class="tira">' + brocha(0) + "<span>" + (p.hecho ? "Hoy, hecho. " : "") + e(p.cuando) + '</span></span></p><h2 class="g' + en(2) + '">' + e(p.n) + '</h2><p class="sub' + en(3) + '">' + e(p.sub) + "</p>" +
-        ventana(lista(p.l, function (x, k) { return '<div class="ej' + en(k + 3) + '"><b>' + e(x.n) + "</b><small>" + e(x.texto) + "</small></div>"; })) + (p.hacer ? boton(p.hacer, "Empezar", "pri") : ""), "ent");
+      return dos('<div class="tras">' + brocha(1) + "</div>" + (p.fig ? fig(p.fig) : dib(p.dib)), '<p class="' + en(1) + '"><span class="tira">' + brocha(0) + "<span>" + (p.hecho ? "Hoy, hecho. " : "") + e(p.cuando) + '</span></span></p><h2 class="g gas' + en(2) + '">' + e(p.n) + '</h2><p class="sub' + en(3) + '">' + e(p.sub) + "</p>" +
+        ventana(lista(p.l, function (x, k) { return '<div class="ej' + en(k + 3) + '"><b>' + e(x.n) + "</b><small>" + e(x.texto) + "</small></div>"; })) + (p.hacer ? boton(p.hacer, p.boton || "Empezar", "pri") : ""), "ent");
     }
   };
 
   var M = {
+    // El entreno, igual que en el móvil: calentar, serie, descanso y victoria
     vivo: function (d) {
-      var gesto = '<div class="tras">' + brocha(1) + "</div>" + fig(d.fig), ss = '<div class="ss">' + lista(d.series, function (s, i) { return '<span class="' + (s.ok ? "ok" : s.va ? "va" : "") + '">' + (s.ok ? e(s.texto) : "Serie " + (i + 1)) + "</span>"; }) + "</div>";
-      if (d.fin) return dos('<h2 class="vic">Victoria</h2><p class="sub">Solo queda guardarlo.</p>' + boton({ que: "terminar" }, "Guardar entreno", "pri", " data-primero"), gesto, "viv");
-      if (d.descansa > 0) return dos('<div class="aro"><svg viewBox="0 0 300 300"><circle class="pi" cx="150" cy="150" r="132"/><circle class="ga" cx="150" cy="150" r="132" data-aro="' + d.descansa + '" data-total="' + d.total + '"/></svg><div class="crono" data-resta="' + d.descansa + '">' + reloj(d.descansa) + '</div></div><p class="sub">Luego, ' + e(d.n) + '</p>' + boton({ que: "sigue" }, "Seguir ya", "pri", " data-primero"), gesto, "viv");
+      var tras = '<div class="tras">' + brocha(1) + "</div>", sale = '<button type="button" class="cruz" data-hacer="{&quot;que&quot;:&quot;cierra&quot;}" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M3 3L17 17M17 3L3 17"/></svg></button>';
+      var arriba = sale + '<div class="avance">' + lista(d.avance || [], function (x) { return '<i class="' + (x.va ? "va" : "") + '" style="width:' + 98 / d.avance.length + '%"><b style="width:' + x.h / x.s * 100 + '%"></b></i>'; }) + "</div>";
       var id = function (o) { o.si = d.si; o.ej = d.num; return o; };
-      var num = function (k, v, u) { return '<div class="pone">' + boton(id({ que: k, mas: -1 }), "&minus;", "red", ' aria-label="Menos ' + u + '"') + '<div class="cu"><b>' + String(v).replace(".", ",") + "</b>" + u + "</div>" + boton(id({ que: k, mas: 1 }), "+", "red", ' aria-label="Más ' + u + '"') + "</div>"; };
-      return dos('<p class="sub">' + e(d.sesion) + ", ejercicio " + d.num + " de " + d.de + '</p><h2 class="g">' + e(d.n) + "</h2>" + ss + (d.kg === null ? "" : num("kg", d.kg, "kg")) + num("reps", d.reps, d.unidad) + "<br>" + boton(id({ que: "hecha" }), "Serie hecha", "pri", " data-primero"), gesto + '<p class="sub truco">' + e(d.truco) + "</p>", "viv");
+      var num = function (k, v, u) { return '<div class="pone">' + boton(id({ que: k, mas: -1 }), "&minus;", "red", ' aria-label="Menos ' + u + '"') + '<div class="cu">' + cifras(String(v).replace(".", ","), "h") + "<span>" + e(u) + "</span></div>" + boton(id({ que: k, mas: 1 }), "+", "red", ' aria-label="Más ' + u + '"') + "</div>"; };
+      var veci = '<div class="veci">' + (d.antes ? boton(d.antes.hacer, "&lsaquo; " + e(d.antes.n), "enl") : "") + (d.despues ? boton(d.despues.hacer, e(d.despues.n) + " &rsaquo;", "enl") : "") + "</div>";
+      var gesto = tras + fig(d.fig), tit = '<h2 class="g gas' + (d.n.length > 13 ? d.n.length > 19 ? " lar mlar" : " lar" : "") + '">' + e(d.n) + "</h2>";
+      if (d.paso === "fin") return arriba + dos('<h2 class="vic gas">Victoria</h2><div class="res">' + lista(d.cifras, function (x) { return "<span><b>" + mil(x[0]) + "</b>" + x[1] + "</span>"; }) + "</div>" + boton({ que: "terminar" }, "Guardar entreno", "pri", " data-primero"), ventana(lista(d.l, function (x) { return '<div class="ej con">' + fig(x.fig) + "<b>" + e(x.n) + "</b><small>" + e(x.texto) + "</small></div>"; })), "fin");
+      if (d.paso === "calienta") return arriba + '<div class="centro"><p><span class="tira">' + brocha(0) + "<span>Calentamiento " + (d.i + 1) + " de " + d.de + '</span></span></p><h2 class="g gas">' + e(d.que) + "</h2>" + crono("quedan", d.quieto) + '<p class="sub cl">' + e(d.dura) + '</p><p class="sub">' + e(d.truco) + "</p>" + boton({ que: "asalto", i: d.i, ult: d.ultimo }, d.ultimo ? "A pelear" : "Siguiente", "pri", " data-primero") + '<p class="sub">' + boton({ que: "calentado" }, "Ya he calentado", "enl") + " <span class=\"lue\">" + e(d.luego) + "</span></p></div>";
+      if (d.paso === "descansa") return arriba + dos('<div class="aro"><svg viewBox="0 0 300 300"><defs><mask id="ma"><circle cx="150" cy="150" r="128" transform="rotate(-93 150 150)" data-aro="1"/></mask></defs><image class="pi" xlink:href="/tele/aro.png" width="300" height="300"/><image mask="url(#ma)" xlink:href="/tele/aro.png" width="300" height="300"/><image class="yaa" mask="url(#ma)" xlink:href="/tele/aroya.png" width="300" height="300"/></svg><div class="den">' + crono("descansa") + "<span>Descansa</span></div></div>",
+        '<div class="viene">' + fig(d.fig) + "<small>Luego</small><b>" + e(d.n) + "</b><small>" + e(d.luego) + "</small></div>" + (d.pide ? '<p class="cuantas">¿Cuántas más te salían?</p><div class="rir">' + lista([0, 1, 2, 3, 4], function (k) { return boton({ que: "rir", n: k }, k === 4 ? "4+" : k, "punto p" + (d.rir === k ? "si" : k % 3 + 1)); }) + "</div>" : "") + (d.por ? '<p class="sub por">' + e(d.por) + "</p>" : "") + '<div class="par">' + boton({ que: "mas" }, "+30 s", "pri gris") + boton({ que: "sigue" }, "Seguir ya", "pri", " data-primero") + "</div>" + (d.corrige ? boton({ que: "corrige" }, "Corregir la serie anterior", "enl") : ""), "des");
+      if (d.paso === "hecho") return arriba + dos(gesto, tit + '<p class="sub">' + e(d.sub) + "</p>" + boton({ que: "ej", a: d.falta }, "Ir a lo que falta", "pri", " data-primero") + veci, "ser");
+      return arriba + dos(gesto + '<p class="sub truco">' + e(d.truco) + "</p>", tit + '<p class="sub">' + e(d.sub) + "</p>" + (d.por ? d.sube ? '<p><span class="tira">' + brocha(0) + "<span>" + e(d.por) + "</span></span></p>" : '<p class="sub por">' + e(d.por) + "</p>" : "") + '<div class="nums">' + (d.kg === null ? "" : num("kg", d.kg, d.pesa)) + num("reps", d.reps, d.unidad) + "</div>" + boton(id({ que: "hecha" }), "Serie hecha", "pri", " data-primero") + veci, "ser");
     },
     cinta: function (d) {
-      return dos((d.fin ? "" : '<div class="tras">' + brocha(1) + '</div><div class="' + (d.parado ? "" : d.corre ? "corre" : "anda") + '">' + dib(d.dib) + "</div>"), '<h2 class="' + (d.fin ? "vic" : "g") + '">' + (d.fin ? "Victoria" : e(d.n)) + "</h2>" + (d.fin ? "" : '<div class="crono' + (d.corre ? " ro" : "") + '" ' + (d.parado ? "" : 'data-resta="' + d.quedan + '"') + ">" + reloj(d.quedan) + "</div>") + '<p class="sub">' + e(d.sub) + (d.luego ? ". " + e(d.luego) : "") + '</p><div class="tr">' + lista(d.tramos, function (t) { return '<i class="' + (t.corre ? "co" : "") + '" style="width:' + (t.s / d.total * 97) + '%"></i>'; }) + '<em style="width:' + (d.van / d.total * 100) + '%"></em></div>' +
-        (d.fin ? boton({ que: "acabar" }, "Guardar", "pri", " data-primero") : boton({ que: "pausa" }, d.parado ? "Seguir" : "Pausa", "pri", " data-primero") + boton({ que: "salta" }, "Saltar tramo") + boton({ que: "acabar" }, "Terminar")), "ent");
+      var sale = '<button type="button" class="cruz" data-hacer="{&quot;que&quot;:&quot;cierra&quot;}" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M3 3L17 17M17 3L3 17"/></svg></button>';
+      if (d.fin) return sale + '<div class="centro"><p class="sub cl">Has terminado</p><h2 class="vic gas">Victoria</h2><p class="sub cl">' + e(d.sub) + "</p>" + boton({ que: "acabar" }, "Guardar", "pri", " data-primero") + "</div>";
+      return sale + dos('<div class="tras">' + brocha(1) + '</div><div class="' + (d.parado ? "" : d.corre ? "corre" : "anda") + '">' + dib(d.dib) + "</div>", '<p class="sub cl">' + e(d.arriba) + '</p><h2 class="g gas">' + e(d.n) + "</h2>" + crono("quedan", d.parado) + '<p class="sub cl">' + e(d.sub) + '</p><div class="tr">' + lista(d.tramos, function (t) { return '<i class="' + (t.corre ? "co" : "") + '" style="width:' + (t.s / d.suma * 96) + '%"><b ' + (t.va ? 'data-tramo="' + t.s + '"' : 'style="width:' + (t.ya ? 100 : 0) + '%"') + "></b></i>"; }) + '</div><p class="sub">' + (d.luego ? e(d.luego) + ". " : "") + e(d.total) + "</p>" +
+        '<div class="par">' + boton({ que: "pausa" }, d.parado ? "Seguir" : "Pausa", "pri", " data-primero") + boton({ que: "salta" }, "Saltar tramo", "pri gris") + boton({ que: "acabar" }, "Terminar ya", "pri gris") + "</div>", "cin");
     },
     receta: function (d) {
       var ult = d.paso >= d.de - 1;
-      return dos('<div class="flota">' + dib(d.dib, true) + "</div><h3>" + e(d.n) + '</h3><p class="sub">' + e(d.cuantas) + ", " + d.min + " min</p>" + ventana(lista(d.ing, function (i) { return '<div class="ing"><b>' + e(i.n) + "</b><small>" + e(i.c) + "</small></div>"; })), '<p class="sub">Paso ' + (d.paso + 1) + " de " + d.de + '</p><h2 class="paso">' + e(d.texto) + "</h2>" + (d.crono ? "<p>" + boton({ que: "crono", min: d.crono }, d.quedan === null ? "Poner " + d.crono + " min" : d.quedan > 0 ? '<span data-resta="' + d.quedan + '">' + reloj(d.quedan) + "</span>" : "¡Tiempo!", d.quedan !== null && d.quedan <= 0 ? "ama" : "") + "</p>" : "") +
+      return dos('<div class="flota">' + dib(d.dib, true) + "</div><h3>" + e(d.n) + '</h3><p class="sub">' + e(d.cuantas) + ", " + d.min + " min</p>" + ventana(lista(d.ing, function (i) { return '<div class="ing"><b>' + e(i.n) + "</b><small>" + e(i.c) + "</small></div>"; })), '<p class="sub">Paso ' + (d.paso + 1) + " de " + d.de + '</p><h2 class="paso">' + e(d.texto) + "</h2>" + (d.crono ? "<p>" + boton({ que: "crono", min: d.crono }, d.quedan === null ? "Poner " + d.crono + " min" : d.quedan > 0 ? '<span data-resta="quedan"></span>' : "¡Tiempo!", d.quedan !== null && d.quedan <= 0 ? "ama" : "") + "</p>" : "") +
         (d.paso ? boton({ que: "paso", mas: -1 }, "Atrás") : "") + (ult ? boton({ que: "cocinado" }, "Ya está hecho", "ok", " data-primero") : boton({ que: "paso", mas: 1 }, "Siguiente", "ok", " data-primero")) + boton({ que: "salir" }, "Salir"), "rec");
     }
   };
@@ -81,9 +94,9 @@
 
   // --- El motor: una caja, unos datos y un mando. Lo usan la tele y la vista previa del móvil.
   function monta(caja, manda) {
-    var datos = null, pase = 0, puesto = "", n = 0, desde = 0, cambio = 0, dura = 15000, toco = 0, sale = false, vivo = true, indice = -1, aviso = "";
-    caja.innerHTML = '<div class="orb"><div class="cab"><span class="hora"></span><span class="fecha"></span></div><div class="arriba"></div><div class="cuerpo"></div></div><div class="pie"></div><div class="barra"></div><div class="roto"></div>';
-    var orb = caja.firstChild, cab = orb.childNodes[0], arriba = orb.childNodes[1], cuerpo = orb.childNodes[2], pie = caja.childNodes[1], barra = caja.childNodes[2], roto = caja.childNodes[3];
+    var datos = null, pase = 0, puesto = "", n = 0, desde = 0, cambio = 0, dura = 15000, toco = 0, sale = false, vivo = true, indice = -1, aviso = "", V = null, llego = 0, abierto = false, habia = false, grita = null, contando = null;
+    caja.innerHTML = '<div class="orb"><div class="cab"><span class="hora"></span><span class="fecha"></span></div><div class="arriba"></div><div class="cuerpo"></div></div><div class="pie"></div><div class="barra"></div><div class="roto"></div><div class="grito"></div>';
+    var orb = caja.firstChild, cab = orb.childNodes[0], arriba = orb.childNodes[1], cuerpo = orb.childNodes[2], pie = caja.childNodes[1], barra = caja.childNodes[2], roto = caja.childNodes[3], grito = caja.childNodes[4];
     function foco() { var r = caja.getRootNode && caja.getRootNode(); return r && r.activeElement || document.activeElement; }
     function t() { return new Date().getTime(); }
     function pon(x, h) { if (x._h !== h) { x._h = h; x.innerHTML = h; return true; } return false; }
@@ -91,8 +104,22 @@
       var l = caja.querySelectorAll("[data-traza]"), i;
       for (i = 0; i < l.length; i++) (function (x) { var L = 0; try { L = Math.ceil(x.getTotalLength()); } catch (er) {} if (!L) return; x.style.strokeDasharray = L + " " + L; x.style.strokeDashoffset = L; x.getBoundingClientRect(); x.style.webkitTransition = "stroke-dashoffset 1.9s ease-out .15s"; x.style.transition = "stroke-dashoffset 1.9s ease-out .15s"; x.style.strokeDashoffset = 0; setTimeout(function () { x.style.strokeDasharray = ""; }, 2300); })(l[i]);
     }
+    // Lo que toca enseñar: las pantallas de siempre o, si se ha abierto, el entreno en curso
+    function junta() { var o = datos, k; if (abierto && datos.curso) { o = {}; for (k in datos) o[k] = datos[k]; for (k in datos.curso) o[k] = datos.curso[k]; } V = o; }
+    function abre(x) { abierto = x; junta(); if (!x) { pase = 0; cambio = t(); } if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }
+    // Título, 3, 2, 1 y el grito. Cualquier botón la salta.
+    function cuenta(titulo, fin) {
+      var pasos = [['<div class="ban"></div><b>' + e(titulo) + "</b>", 1000], [3, 800], [2, 800], [1, 800], ['<div class="ban pin"></div><b class="ne">' + e(fin) + "</b>", 1250]], i = 0;
+      (function va() {
+        if (i >= pasos.length) { grito.innerHTML = ""; grito.className = "grito"; contando = null; late(); return; }
+        var p = pasos[i++]; grito.className = "grito on"; grito.innerHTML = (i > 1 ? '<div class="mancha m' + i + '"></div>' : "") + (typeof p[0] === "number" ? '<img class="gol" src="/tele/g' + p[0] + '.png" alt="' + p[0] + '">' : p[0]);
+        contando = setTimeout(va, p[1]);
+      })();
+      salta = function () { clearTimeout(contando); i = 9; pasos = []; grito.innerHTML = ""; grito.className = "grito"; contando = null; late(); };
+    }
+    var salta = null;
     function clase() {
-      var c = "tv" + (negro(datos, pase) ? " neg osc" : datos.oscuro ? " osc" : "") + (t() - toco < 25000 ? " mando" : "");
+      var c = "tv" + (negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (t() - toco < 25000 ? " mando" : "");
       if (caja.className !== c) caja.className = c;
       if (caja.parentNode === document.body) document.body.style.background = / osc/.test(c) ? "#0b0b0b" : "#fff";
     }
@@ -102,38 +129,52 @@
     }
     function pinta(entra) {
       if (!datos || sale) return;
-      if (pase >= cuantos(datos)) pase = 0;
-      var f = foco(), dentroF = f && caja.contains(f) && f.getAttribute("data-hacer"), h = dentro(datos, pase), i, b, x = null;
-      clase(); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], e(datos.fecha) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : "")); pon(arriba, datos.ultimo ? "" : musica(datos.musica));
+      if (pase >= cuantos(V)) pase = 0;
+      var f = foco(), dentroF = f && caja.contains(f) && f.getAttribute("data-hacer"), h = dentro(V, pase), i, b, x = null;
+      clase(); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : "")); pon(arriba, datos.ultimo ? "" : musica(datos.musica));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
-      if (datos.modo === "pases") { if (entra || barra._n !== datos.pases.length + "/" + pase) { barra._n = datos.pases.length + "/" + pase; barra.innerHTML = lista(datos.pases, function (q, k) { return '<i style="width:' + (90 / datos.pases.length) + '%"><b class="' + (k < pase ? "ya" : k === pase ? "va" : "") + '"></b></i>'; }); } } else { barra.innerHTML = ""; barra._n = ""; }
+      if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<i style="width:' + (90 / V.pases.length) + '%"><b class="' + (k < pase ? "ya" : k === pase ? "va" : "") + '"></b></i>'; }); } } else { barra.innerHTML = ""; barra._n = ""; }
       if (h === puesto && !entra) return;
-      puesto = h; cuerpo.className = "cuerpo " + (datos.modo === "pases" ? datos.pases[pase].t : datos.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; desde = t();
+      puesto = h; if (V.modo !== "pases") indice = -1; cuerpo.className = "cuerpo " + (V.modo === "pases" ? V.pases[pase].t : V.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; desde = t();
       if (entra) { traza(); mide(); var va = barra.querySelector(".va"); if (va) { va.style.webkitAnimationDuration = va.style.animationDuration = dura + "ms"; } } else mide();
       late();
-      b = botones(); if (dentroF) { for (i = 0; i < b.length; i++) if (b[i].getAttribute("data-hacer") === dentroF) x = b[i]; if (!x && indice >= 0 && datos.modo === "pases") x = b[Math.min(indice, b.length - 1)]; }
+      b = botones(); if (dentroF) { for (i = 0; i < b.length; i++) if (b[i].getAttribute("data-hacer") === dentroF) x = b[i]; if (!x && indice >= 0 && V.modo === "pases") x = b[Math.min(indice, b.length - 1)]; }
       if (!x) x = cuerpo.querySelector("[data-primero]");
-      if (x) x.focus(); caja.scrollTop = 0; cuerpo.scrollTop = 0;
+      if (!x && V.curso && V === datos && t() - toco > 25000) x = cab.querySelector("button"); if (x) x.focus(); caja.scrollTop = 0; cuerpo.scrollTop = 0;
     }
     function a(k) { // cambia de pantalla
       if (sale || !datos) return; sale = true; cuerpo.className += " fuera"; 
-      setTimeout(function () { sale = false; pase = (k + cuantos(datos)) % cuantos(datos); cambio = t(); indice = -1; if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }, 380);
+      setTimeout(function () { sale = false; pase = (k + cuantos(V)) % cuantos(V); cambio = t(); indice = -1; if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }, 380);
     }
     function botones() { return caja.getElementsByTagName("button"); }
     function late() {
-      var s = (t() - desde) / 1000, i, l = caja.querySelectorAll("[data-fig]"), uno = n % 22 < 10, x, r, fin = false;
+      var s = (t() - desde) / 1000, pasa = (t() - llego) / 1000, i, l = caja.querySelectorAll("[data-fig]"), uno = n % 22 < 10, x, r, fin = false;
       for (i = 0; i < l.length; i++) { x = l[i].childNodes; if (x[0].style.visibility !== (uno ? "visible" : "hidden")) { x[0].style.visibility = uno ? "visible" : "hidden"; x[1].style.visibility = uno ? "hidden" : "visible"; } }
-      l = caja.querySelectorAll("[data-resta]"); for (i = 0; i < l.length; i++) { r = l[i].getAttribute("data-resta") - Math.floor(s); x = reloj(r); if (l[i].innerHTML !== x) l[i].innerHTML = x; if (l[i].className.indexOf("crono") >= 0 && (r <= 3) !== / ya/.test(l[i].className)) l[i].className = l[i].className.replace(" ya", "") + (r <= 3 ? " ya" : ""); if (r <= 0) fin = true; }
-      l = caja.querySelectorAll("[data-aro]"); for (i = 0; i < l.length; i++) { r = Math.max(0, Math.min(1, (l[i].getAttribute("data-aro") - s) / l[i].getAttribute("data-total"))); l[i].style.strokeDasharray = "829.4 829.4"; l[i].style.strokeDashoffset = 829.4 * (1 - r); }
+      l = caja.querySelectorAll("[data-resta]");
+      for (i = 0; i < l.length; i++) {
+        r = Math.ceil(V[l[i].getAttribute("data-resta")] - (l[i].getAttribute("data-quieto") ? 0 : pasa)); if (r <= 0) fin = true; r = Math.max(0, r);
+        var bri = l[i].className.indexOf("crono") >= 0, ya = bri && r <= 3 && !l[i].getAttribute("data-quieto"); x = ya ? String(r) : reloj(r);
+        if (l[i]._t === x) continue;
+        if (!bri) l[i].innerHTML = x;
+        else if (!l[i]._t || l[i]._t.length !== x.length || ya) { l[i].innerHTML = cifras(x, "r"); l[i].className = "crono cif" + (ya ? " ya" : ""); var ar = l[i].parentNode.parentNode; if (ar.className.indexOf("aro") === 0) ar.className = "aro" + (ya ? " ya" : ""); }
+        else for (var q = 0, im = l[i].firstChild.childNodes; q < x.length; q++) if (x.charAt(q) !== l[i]._t.charAt(q)) { im[q].src = nombre(x.charAt(q), "r"); im[q].className = im[q].className === "cae" ? "cae2" : "cae"; }
+        l[i]._t = x;
+      }
+      l = caja.querySelectorAll("[data-aro]"); for (i = 0; i < l.length; i++) { r = Math.max(0, Math.min(1, (V.descansa - pasa) / V.total)); l[i].style.strokeDasharray = "805 805"; l[i].style.strokeDashoffset = 805 * (1 - r); }
+      l = caja.querySelectorAll("[data-tramo]"); for (i = 0; i < l.length; i++) { r = l[i].getAttribute("data-tramo"); l[i].style.width = Math.max(0, Math.min(100, (1 - (V.quedan - (V.parado ? 0 : pasa)) / r) * 100)) + "%"; }
       l = caja.querySelectorAll("[data-rota]"); for (i = 0; i < l.length; i++) { x = l[i].childNodes; r = Math.floor(s / 3.4) % x.length; if (l[i]._r !== r) { l[i]._r = r; for (var k = 0; k < x.length; k++) x[k].className = k === r ? "on" : k === (r - 1 + x.length) % x.length && s > 3 ? "ido" : ""; } }
       if (t() - toco > 25000) { l = caja.querySelectorAll("[data-ventana]"); for (i = 0; i < l.length; i++) if (l[i]._resto) l[i].scrollTop = Math.min(l[i]._resto, Math.max(0, s - 3.5) * caja.offsetWidth / 1280 * 26); }
       return fin;
     }
     function pulsa(b) {
       var h = b.getAttribute("data-hacer"); if (!h) return; toco = t(); clase();
-      var l = botones(), i; for (i = 0; i < l.length; i++) if (l[i] === b) indice = i;
+      var o = JSON.parse(h), l = botones(), i;
+      if (o.que === "abre" || o.que === "cierra") return abre(o.que === "abre");
+      if (o.que === "empezar" || o.que === "cinta") { abierto = true; habia = false; grita = 1; }
+      if (o.que === "calentado" || o.que === "asalto" && o.ult) grita = 2;
+      for (i = 0; i < l.length; i++) if (l[i] === b) indice = i;
       if (/ lin|^lin/.test(b.className)) b.className += " hecho"; else b.className += " dado";
-      manda(JSON.parse(h));
+      manda(o);
     }
     function busca(k) { // el botón más cercano hacia ese lado
       var b = botones(), f = foco(), o, r, i, dx, dy, mejor = null, m = 1e9, c; if (!b.length) return null;
@@ -144,21 +185,29 @@
     }
     function tecla(k) {
       if (!datos || k < 37 || k > 40) return false;
+      if (contando) { salta(); return true; }
       toco = t(); cambio = t(); clase(); var b = busca(k);
-      if (b) { b.focus(); if (b.scrollIntoViewIfNeeded) b.scrollIntoViewIfNeeded(); caja.scrollTop = 0; } else if (datos.modo === "pases" && (k === 37 || k === 39)) a(pase + (k === 39 ? 1 : -1));
+      if (b) { b.focus(); if (b.scrollIntoViewIfNeeded) b.scrollIntoViewIfNeeded(); caja.scrollTop = 0; } else if (V.modo === "pases" && (k === 37 || k === 39)) a(pase + (k === 39 ? 1 : -1));
       return true;
     }
     var tic = setInterval(function () {
       if (!datos) return; n++; var fin = late();
       if (n % 8 === 0) clase();
-      if (datos.modo === "pases" && t() - toco > 25000 && t() - cambio > dura) a(pase + 1);
-      if (fin && t() - aviso > 2500) { aviso = t(); manda(null); }
+      if (V.modo === "pases" && t() - toco > 25000 && t() - cambio > dura) a(pase + 1);
+      if (contando || t() - aviso < 2500) return;
+      if (V.paso === "calienta" && (V.quieto || fin)) { aviso = t(); if (!V.quieto && V.ultimo) grita = 2; manda(V.quieto ? { que: "asaltos" } : { que: "asalto", i: V.i }); }
+      else if (fin) { aviso = t(); manda(null); }
     }, 130);
     aviso = 0;
-    caja.onclick = function (ev) { var x = ev.target; while (x && x !== caja) { if (x.getAttribute && x.getAttribute("data-hacer")) return pulsa(x); x = x.parentNode; } };
+    caja.onclick = function (ev) { if (contando) return salta(); var x = ev.target; while (x && x !== caja) { if (x.getAttribute && x.getAttribute("data-hacer")) return pulsa(x); x = x.parentNode; } };
     return {
-      recibe: function (j) { var antes = datos && datos.modo; datos = j; if (antes !== j.modo) { pase = 0; cambio = t(); sale = false; pinta(true); } else pinta(false); },
-      tecla: tecla, a: a, pase: function () { return pase; }, roto: function (x) { pon(roto, x || ""); }, para: function () { clearInterval(tic); caja.onclick = null; }
+      recibe: function (j) {
+        var antes = V && V.modo + (V.paso || ""), g; datos = j; llego = t();
+        if (j.curso) habia = true; else if (abierto && habia) { abierto = false; habia = false; }
+        junta(); if (grita && abierto && j.curso) { g = grita; grita = null; if (g === 1 && j.curso.nueva) cuenta(j.curso.sesion || "Cinta", j.curso.sesion ? "¡Calienta!" : "¡En marcha!"); if (g === 2) cuenta(j.curso.n, "¡Dale!"); }
+        if (antes !== V.modo + (V.paso || "")) { pase = 0; cambio = t(); sale = false; pinta(true); } else pinta(false);
+      },
+      tecla: tecla, a: a, pase: function () { return pase; }, viva: function () { return V && V.modo !== "pases"; }, roto: function (x) { pon(roto, x || ""); }, para: function () { clearInterval(tic); caja.onclick = null; }
     };
   }
   g.PintaTele = { dibujos: function (r) { raiz = r; }, cuantos: cuantos, html: dentro, monta: monta };
