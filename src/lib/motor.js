@@ -261,7 +261,7 @@ export const porCocinar = (R, hoy, prev = prever(R, hoy)) => [...necesidades(R, 
 export function compra(R, hoy) {
   const auto = Object.values(necesidades(R, hoy)).map((x) => {
     const a = ALIMENTOS[x.id], falta = x.g - despensa(R, x.id);
-    if (falta < Math.max(8, x.g * 0.06)) return null; // unos gramos no son un viaje al súper
+    if (falta < Math.max(Math.min(8, x.g / 2), x.g * 0.06)) return null; // unos gramos no son un viaje al súper, salvo una especia que se ha acabado
     const env = Math.ceil(falta / a.env.g);
     return { ...x, clave: "a:" + x.id, n: a.n, pasillo: a.pasillo, falta, env, texto: env > 1 ? `${env} × ${a.env.n}` : a.env.n, euros: env * val(R, "precio/" + x.id, a.precio), color: a.color };
   }).filter(Boolean);

@@ -19,6 +19,7 @@ export const ALIMENTOS = {
   almendras: a("Almendras", 579, 21.2, 21.6, 49.9, 12.5, "Despensa", [200, "200 g"], 3.2, "#b9794a", { al: ["frutos secos"] }),
   nueces: a("Nueces", 654, 15.2, 13.7, 65.2, 6.7, "Despensa", [200, "200 g"], 3, "#a06a42", { al: ["frutos secos"] }),
   miel: a("Miel", 304, 0.3, 82.4, 0, 0, "Despensa", [500, "500 g"], 4, "#e8a21e"),
+  curry: a("Curry en polvo", 325, 14.3, 55.8, 14, 53, "Despensa", [40, "bote 40 g"], 1.2, "#d9a01f"),
   cacao: a("Cacao puro en polvo", 295, 20, 14, 11, 30, "Despensa", [250, "250 g"], 4, "#6b4226"),
   lentejas: a("Lentejas secas", 352, 24.6, 63.4, 1.1, 10.7, "Despensa", [1000, "1 kg"], 2, "#8a5a34"),
   alubias: a("Alubias secas", 333, 23.4, 60.3, 0.9, 15.2, "Despensa", [1000, "1 kg"], 2.6, "#e6d3b1"),
