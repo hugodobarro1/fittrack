@@ -166,8 +166,8 @@ describe("cinta", () => {
   const con3 = (n) => r({ "cfg/horario": { diasCinta: [1, 3, 5] }, ...Object.fromEntries(Array.from({ length: n }, (_, i) => ["cinta/" + i, { fecha: masDias("2026-11-01", i) }])) });
   it("sube de escalón por sesiones hechas, no por fechas", () => {
     expect(M.cinta(con3(0)).sub).toBe("6 veces 1 min de trote y 2 andando");
-    expect(M.cinta(con3(4)).rondas).toBe(6);
-    expect(M.cinta(con3(4)).tramos[1].s).toBe(120);
+    expect(M.cinta(con3(6)).rondas).toBe(6);
+    expect(M.cinta(con3(6)).tramos[1].s).toBe(120);
     expect(M.cinta(con3(99)).sub).toBe("20 min de trote seguidos");
   });
   it("sabe en qué tramo va, también en pausa", () => {
@@ -189,14 +189,14 @@ describe("cinta", () => {
 describe("fase que pide confirmación", () => {
   const n = (k, cfg) => r({ ...Object.fromEntries(Array.from({ length: k }, (_, i) => ["sesion/" + String(i).padStart(2, "0"), { nombre: "Pecho, dominadas y pierna", fecha: masDias("2026-11-01", i), ejercicios: [{ n: "Dominadas", series: [{ t: "normal", kg: 0, reps: 5 + i }] }] }])), ...(cfg ? { "cfg/entreno": cfg } : {}) });
   it("espera el sí y luego cuenta desde ahí", () => {
-    expect(M.planEntreno(n(16))).toMatchObject({ fase: "construir", pide: null });
-    expect(M.planEntreno(n(17))).toMatchObject({ fase: "construir", pide: "construir2" });
+    expect(M.planEntreno(n(17))).toMatchObject({ fase: "construir", pide: null });
+    expect(M.planEntreno(n(18))).toMatchObject({ fase: "construir", pide: "construir2" });
     expect(M.planEntreno(n(40))).toMatchObject({ fase: "construir", pide: "construir2" });
     expect(M.planEntreno(n(18, { luego: 20 }))).toMatchObject({ fase: "construir", pide: null });
     expect(M.planEntreno(n(20, { oks: { construir2: 20 } }))).toMatchObject({ fase: "construir2", pide: null });
     expect(M.planEntreno(n(28, { oks: { construir2: 20 } })).fase).toBe("construir2");
     expect(M.planEntreno(n(29, { oks: { construir2: 20 } })).fase).toBe("heavy");
-    expect(M.subidas(n(17))).toEqual({ de: 1, suben: 1 });
+    expect(M.subidas(n(18))).toEqual({ de: 1, suben: 1 });
   });
   it("reparte las series por orden", () => {
     const c = r({ "cfg/entreno": { fase: "construir2" } });
