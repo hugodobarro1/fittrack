@@ -5,7 +5,7 @@ import Cielo from "../ui/Cielo.jsx";
 import { di, Icono, ir, Mensaje, Plato, Tic, useAhora, Demo } from "../ui/comun.jsx";
 import { DEMO, escribe, useLocal, useR } from "../lib/store.js";
 import { api, entraEnCasa } from "../lib/sync.js";
-import { agenda, ahora, avisos, bajo, colorEj, compra, ejercicio, pauta, planEntreno, porCocinar, prever, raciones, recetas, sesiones, siguienteSesion, tandas } from "../lib/motor.js";
+import { agenda, ahora, cintas, tocaCinta, avisos, bajo, colorEj, compra, ejercicio, pauta, planEntreno, porCocinar, prever, raciones, recetas, sesiones, siguienteSesion, tandas } from "../lib/motor.js";
 import { val } from "../lib/registros.js";
 import { cantidad, objetivos } from "../lib/nutricion.js";
 import { llevas } from "../lib/motor.js";
@@ -16,6 +16,7 @@ import { hazlo, subDe } from "./Hoy.jsx";
 import { Anade, compra1 } from "./Compra.jsx";
 import { Descanso, kgs, reloj } from "./Entreno.jsx";
 import { FALLOS } from "./Ajustes.jsx";
+import CintaViva, { pita, TocaCinta } from "../ui/Cinta.jsx";
 import * as A from "../lib/acciones.js";
 
 // Mando de la tele: las flechas saltan al botón más cercano en esa dirección.
@@ -96,9 +97,6 @@ function Salon({ R, d, hoy, g }) {
   </>;
 }
 
-let audio;
-function pita() { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); [0, 0.35, 0.7].forEach((t) => { const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = 880; o.connect(v).connect(audio.destination); v.gain.setValueAtTime(0.25, audio.currentTime + t); v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.3); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.3); }); } catch { /* sin sonido */ } }
-
 function Receta({ R, x }) {
   const r = recetas(R)[x.r], n = x.n || 1, paso = Math.min(x.paso, r.pasos.length - 1), pon = (c) => escribe({ "tele/cocina": { ...x, ...c } });
   useAhora(500);
@@ -131,6 +129,8 @@ const Sube = ({ n, u, x, paso = 1, pon }) => <div className="sube"><button type=
 
 function Gimnasio({ R, hoy }) {
   const v = val(R, "vivo"), sig = siguienteSesion(R);
+  if (val(R, "corriendo")) return <CintaViva R={R} />;
+  if (!v && tocaCinta(R, hoy) && !cintas(R).some((c) => c.fecha === hoy)) return <div className="cintatoca"><TocaCinta R={R} cuando="Hoy" /></div>;
   if (!v) { const u = sesiones(R).slice(-1)[0]; return <div className="cols gin0"><section className="toca"><em>Hoy</em><strong>{sig}</strong><button type="button" className="pri" autoFocus onClick={() => A.empieza(sig)}>Empezar</button><p>{planEntreno(R).F.n}. {planEntreno(R).F.lema}</p>{u && <p>Último: {bajo(u.nombre)}, {cuando(u.fecha, hoy)}, {u.min} min</p>}</section><section><ul className="lt">{planEntreno(R).sesiones[sig].map((x) => x.n || x).map((e) => { const s = A.sugiere(R, e, 1, sig); return <li key={e}><i style={{ background: colorEj(R, e) }} /><b>{e}</b><span>{s.kg === null ? `${s.reps} repes` : kgs(s, ejercicio(R, e).bw)}</span></li>; })}</ul></section></div>; }
   const ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], L = ejercicio(R, e.n), si = e.series.findIndex((s) => !s.ok), s = e.series[si], g = si >= 0 && A.sugiere(R, e.n, si);
   const kg = s ? s.kg ?? (e.series[si - 1]?.t === s.t ? e.series[si - 1].kg : null) ?? g.kg ?? 0 : 0, re = s ? s.reps ?? g.reps : 0, sigE = v.ejercicios[ej + 1], todo = v.ejercicios.every((x) => x.series.every((y) => y.ok));

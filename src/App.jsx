@@ -42,10 +42,10 @@ export default function App() {
         {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
-      {!(ruta === "entreno" && val(R, "vivo")) && ruta !== "ajustes" && <button type="button" className="fab" aria-label="Apuntar algo" onClick={() => ponA("")}><Plus size={28} strokeWidth={2.4} /></button>}
+      {!(ruta === "entreno" && (val(R, "vivo") || val(R, "corriendo"))) && ruta !== "ajustes" && <button type="button" className="fab" aria-label="Apuntar algo" onClick={() => ponA("")}><Plus size={28} strokeWidth={2.4} /></button>}
       <nav aria-label="Secciones">{TABS.map(([id, n, I]) => {
         const on = ruta === id || (id === "hoy" && !TABS.some((t) => t[0] === ruta) && ruta !== "ajustes");
-        return <a key={id} href={"#" + id} aria-current={on ? "page" : undefined}><span><I size={22} strokeWidth={on ? 2.5 : 2} aria-hidden="true" />{id === "compra" && faltan > 0 && <i>{faltan}</i>}{id === "entreno" && val(R, "vivo") && <i className="punto" />}</span>{n}</a>;
+        return <a key={id} href={"#" + id} aria-current={on ? "page" : undefined}><span><I size={22} strokeWidth={on ? 2.5 : 2} aria-hidden="true" />{id === "compra" && faltan > 0 && <i>{faltan}</i>}{id === "entreno" && (val(R, "vivo") || val(R, "corriendo")) && <i className="punto" />}</span>{n}</a>;
       })}</nav>
       {apunta !== null && <Apuntar texto={typeof apunta === "string" ? apunta : ""} fecha={apunta.fecha} cerrar={() => ponA(null)} />}
       {cocina && <Cocinar rid={cocina.rid} inicial={cocina.n} cerrar={() => ponC(null)} mide={(x) => { ponC(null); ponM(x); }} />}

@@ -108,7 +108,7 @@ describe("una semana de casa", () => {
 it("al fallo solo donde es seguro, y el último ejercicio va más corto", () => {
   const h = r({ "cfg/entreno": { fase: "heavy" } }), c = r({ "cfg/entreno": { fase: "construir" } });
   expect(M.pauta(h, "Día A", "Dominadas").series).toEqual(["aprox", "tope", "tope"]);
-  expect(M.pauta(h, "Día A", "Press banca").series).toEqual(["aprox", "dura", "dura"]);
+  expect(M.pauta(h, "Día A", "Sentadilla búlgara").series).toEqual(["aprox", "dura", "dura"]);
   expect(M.pauta(c, "Día A", "Elevaciones laterales")).toMatchObject({ pausa: 90, reps: [12, 20], series: ["normal", "normal"] });
   expect(M.tocaEntreno(r({ "toca/2026-12-30": { on: false } }), "2026-12-30")).toBe(false);
   expect(M.tocaEntreno({}, "2026-12-30")).toBe(true);
@@ -152,5 +152,29 @@ describe("cambios que mandan los asesores", () => {
   it("rechaza lo que rompería la app", () => {
     for (const mal of [{}, { titulo: "x", recetas: { a: { n: "A", slot: "Cena", ing: { unicornio: 5 }, pasos: [] } } }, { titulo: "x", nutricion: { kcal: 400 } }, { titulo: "x", entreno: { sesiones: { A: [{ n: "B", series: ["raro"] }] } } }, { titulo: "x", entreno: { sesiones: { A: ["No existe"] } } }]) expect(revisa(mal).length, JSON.stringify(mal)).toBeGreaterThan(0);
     expect(revisa(p)).toEqual([]);
+  });
+});
+
+describe("cinta", () => {
+  const con3 = (n) => r({ "cfg/horario": { diasCinta: [1, 3, 5] }, ...Object.fromEntries(Array.from({ length: n }, (_, i) => ["cinta/" + i, { fecha: masDias("2026-11-01", i) }])) });
+  it("sube de escalón por sesiones hechas, no por fechas", () => {
+    expect(M.cinta(con3(0)).sub).toBe("6 veces 1 min de trote y 2 andando");
+    expect(M.cinta(con3(4)).rondas).toBe(6);
+    expect(M.cinta(con3(4)).tramos[1].s).toBe(120);
+    expect(M.cinta(con3(99)).sub).toBe("20 min de trote seguidos");
+  });
+  it("sabe en qué tramo va, también en pausa", () => {
+    const v = { ini: 0, tramos: M.cinta({}).tramos };
+    expect(M.tramoDe(v, 299e3)).toMatchObject({ i: 0, quedan: 1 });
+    expect(M.tramoDe(v, 300e3)).toMatchObject({ i: 1, quedan: 60 });
+    expect(M.tramoDe({ ...v, parado: 10e3 }, 9e9)).toMatchObject({ i: 0, quedan: 290 });
+    expect(M.tramoDe(v, 9e9).fin).toBe(true);
+  });
+  it("no coincide con la fuerza y respeta los días movidos", () => {
+    const R = con3(0);
+    expect(M.tocaCinta(R, "2026-12-29")).toBe(true);
+    expect(M.tocaCinta(R, "2026-12-30")).toBe(false);
+    expect(M.tocaCinta(fusiona(R, r({ "toca/2026-12-31": { on: false } })), "2026-12-31")).toBe(false);
+    expect(M.siguienteSesion(con3(5))).toBe("Día A");
   });
 });

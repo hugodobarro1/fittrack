@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, CirclePlay, Plus, Trophy } from "lucide-react";
 import { Chips, di, Hoja, Icono, Tic, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
-import { biblioteca, colorEj, ejercicio, horario, pauta, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
+import CintaViva, { TocaCinta } from "../ui/Cinta.jsx";
+import { cinta, cintas, tocaCinta, biblioteca, colorEj, ejercicio, horario, pauta, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
 import { objetivos, pesos } from "../lib/nutricion.js";
 import { cuando, deIso, lunes, masDias, MESES } from "../lib/fecha.js";
 import { COLOR_MUSCULO, COOLDOWN_STEPS, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
@@ -72,20 +73,24 @@ function Vivo({ R, v }) {
 export default function Entreno({ R, hoy }) {
   const v = val(R, "vivo"), h = sesiones(R), sig = siguienteSesion(R), [el, ponE] = useState(null), [ver, ponV] = useState("Dominadas"), [ses, ponS] = useState(null), [peso, ponP] = useState(false);
   if (v) return <Vivo R={R} v={v} />;
+  if (val(R, "corriendo")) return <CintaViva R={R} />;
+  const ci = cintas(R), hayCinta = horario(R).diasCinta.length > 0, cintaHoy = tocaCinta(R, hoy) && !ci.some((c) => c.fecha === hoy);
   const n = planEntreno(R).sesiones[el] ? el : sig, rec = A.records(R), hechos = Object.keys(rec), cual = hechos.includes(ver) ? ver : hechos[0];
   const pts = h.flatMap((s) => { const e = s.ejercicios.find((x) => x.n === cual); return e ? [{ y: Math.max(...e.series.map((x) => (ejercicio(R, cual).bw ? x.reps : x.kg))) }] : []; });
   let prox = hoy; for (let i = 0; i < 8 && (!tocaEntreno(R, prox) || h.some((s) => s.fecha === prox)); i++) prox = masDias(prox, 1);
-  const l = lunes(hoy), estas = h.filter((s) => s.fecha >= l).length, quiero = horario(R).diasEntreno.length;
+  const l = lunes(hoy), estas = [...h, ...ci].filter((s) => s.fecha >= l).length, quiero = horario(R).diasEntreno.length + horario(R).diasCinta.length;
   const vol = {}; h.filter((s) => s.fecha >= l).forEach((s) => s.ejercicios.forEach((e) => { vol[e.m] = (vol[e.m] || 0) + e.series.length; }));
   const PL = planEntreno(R), F = PL.F, fi = PL.fase;
   const pe = pesos(R), o = objetivos(R);
   return (
     <>
       <header className="cab plano"><h1>Entreno<small>{estas} de {quiero} esta semana</small></h1></header>
+      {cintaHoy && <TocaCinta R={R} cuando="Hoy toca" />}
       <section className="sesion"><em>{h.some((s) => s.fecha === hoy) ? "Hoy ya has entrenado" : `Te toca ${cuando(prox, hoy)}`}</em><strong>{n}</strong><p>{F.n}, unos {F.min} min. {F.lema}</p>
         <ul>{PL.sesiones[n].map((x) => x.n || x).map((e) => <li key={e}><i style={{ background: colorEj(R, e) }} />{e}</li>)}</ul>
         <button type="button" className="pri" onClick={() => A.empieza(n)}>Empezar</button>{prox === hoy && <button type="button" className="mueve" onClick={() => { const { d, antes } = A.mueveEntreno(hoy); di(`Lo dejamos para ${cuando(d, hoy)}`, antes); }}>Hoy no puedo, muévelo</button>}</section>
       <Chips label="Sesión" v={n} pon={ponE} ops={Object.keys(PL.sesiones).map((x) => [x, x])} />
+      {hayCinta && !cintaHoy && <section><div className="fila tit"><h2>Cinta</h2><button type="button" className="sec" onClick={A.empiezaCinta}>Empezar</button></div><p className="flojo">{cinta(R).sub}. {ci.length ? `Llevas ${ci.length}.` : "Aún no has hecho ninguna."}</p></section>}
       <section><h2>Tu plan</h2><ol className="fases">{Object.entries(PL.fases).map(([i, f]) => <li key={i}><button type="button" aria-pressed={i === fi} onClick={() => di(`Fase: ${f.n}`, escribe({ "cfg/entreno": { ...val(R, "cfg/entreno", {}), fase: i } }))}><b>{f.n}</b><small>{f.dura ? `${f.dura} sesiones. ` : ""}{f.lema}</small></button></li>)}</ol><p className="flojo">{PL.notas || "Las fases pasan solas al completar sus sesiones. Si quieres cambiar antes, toca la que quieras."}</p></section>
       {Object.keys(vol).length > 0 && <section><h2>Series por músculo esta semana</h2><ul className="vol">{Object.entries(vol).sort((a, b) => b[1] - a[1]).map(([m, x]) => <li key={m}><span>{m}</span><span><i style={{ width: `${Math.min(100, (x / 12) * 100)}%`, background: COLOR_MUSCULO[m] }} /></span><b>{x}</b></li>)}</ul></section>}
       <section><h2>Tu progreso</h2>{hechos.length ? <><label className="oculto" htmlFor="ej-ver">Ejercicio</label><select id="ej-ver" value={cual} onChange={(e) => ponV(e.target.value)}>{hechos.map((x) => <option key={x}>{x}</option>)}</select><Curva pts={pts} /><p className="flojo"><Trophy size={16} aria-hidden="true" /> Tu mejor marca: {kgs(rec[cual], ejercicio(R, cual).bw)}{ejercicio(R, cual).bw ? " repeticiones" : ""}, {cuando(rec[cual].fecha, hoy)}</p></> : <p className="flojo">Después de tu primer entreno verás aquí cuánto subes.</p>}</section>

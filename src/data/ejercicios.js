@@ -29,6 +29,8 @@ export const EXERCISE_LIBRARY = [
     cues: ["Codos fijos pegados al cuerpo", "Supinación completa al subir (gira la muñeca)", "Baja lentamente en 2-3 segundos"] },
   { name: "Press francés", muscle: "Tríceps", ytId: "d_KZxkY_0cM",
     cues: ["Codos apuntando al techo, no hacia fuera", "Solo se mueve el antebrazo", "Extiende completamente arriba"] },
+  { name: "Dominadas fáciles", muscle: "Espalda", bw: true,
+    cues: ["Las mismas dominadas, muy lejos del límite", "Cada repetición limpia y sin impulso", "Si molestan los codos o los hombros, sáltatelas"] },
   { name: "Press banca", muscle: "Pecho",
     cues: ["Pies firmes y omóplatos apretados contra el banco", "Baja la barra al centro del pecho, codos a unos 45°", "Sin compañía ni topes, nunca al fallo", "Si el banco no tiene soportes, hazlo con mancuernas"] },
   { name: "Press inclinado mancuernas", muscle: "Pecho",
@@ -89,8 +91,8 @@ export const COOLDOWN_STEPS = [
 
 // Dos sesiones de cuerpo entero que se alternan. `fallo`: ejercicios que se pueden llevar al límite a solas sin peligro.
 export const WORKOUT_TEMPLATES = {
-  "Día A": [{ n: "Press banca", reps: [8, 12] }, { n: "Dominadas", reps: [3, 8], fallo: true }, { n: "Sentadilla búlgara", reps: [8, 12], nota: "Las repeticiones son por pierna." }, { n: "Peso muerto rumano", reps: [8, 15] }, { n: "Elevaciones laterales", reps: [12, 20], fallo: true }],
-  "Día B": [{ n: "Remo con barra", reps: [8, 12] }, { n: "Press inclinado mancuernas", reps: [8, 15], fallo: true }, { n: "Sentadilla copa", reps: [10, 20] }, { n: "Press militar", reps: [8, 12], fallo: true }, { n: "Pullover mancuerna", reps: [10, 15], en: { construir: { series: ["normal", "normal"] } }, nota: "Este nunca al fallo." }, { n: "Curl mancuernas", reps: [10, 15], fallo: true }],
+  "Día A": [{ n: "Press mancuernas", reps: [8, 12], fallo: true }, { n: "Dominadas", reps: [3, 8], fallo: true }, { n: "Sentadilla búlgara", reps: [8, 12], nota: "Las repeticiones son por pierna." }, { n: "Peso muerto rumano", reps: [8, 15] }, { n: "Elevaciones laterales", reps: [12, 20], fallo: true }],
+  "Día B": [{ n: "Remo con barra", reps: [8, 12] }, { n: "Press inclinado mancuernas", reps: [8, 15], fallo: true }, { n: "Sentadilla copa", reps: [10, 20] }, { n: "Press militar", reps: [8, 12], fallo: true }, { n: "Dominadas fáciles", series: ["normal", "normal"], reps: [3, 3], fijo: true, nota: "Sin esfuerzo: son práctica, no trabajo." }, { n: "Pullover mancuerna", reps: [10, 15], en: { construir: { series: ["normal", "normal"] } }, nota: "Este nunca al fallo." }, { n: "Curl mancuernas", reps: [10, 15], fallo: true }],
 };
 
 // La vuelta va antes que el fallo: los tendones necesitan unas semanas. `ultimo` cambia el último ejercicio de la sesión.
@@ -103,6 +105,13 @@ export const FASES = {
     lema: "Una serie de aproximación y dos duras. En las que ponga al fallo, hasta que no salga otra. En el resto, guárdate una." },
 };
 export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura", tope: "Al fallo" };
+
+// Cinta: de trotar y andar a ratos a trotar seguido. `dura` = sesiones de cada escalón; tiempos en minutos.
+export const CINTA = {
+  calienta: 5, suave: 4, andar: 5.2, trotar: 7,
+  pasos: [{ dura: 4, rondas: 6, corre: 1, anda: 2 }, { dura: 6, rondas: 6, corre: 2, anda: 2 }, { dura: 6, rondas: 5, corre: 3, anda: 2 }, { dura: 6, rondas: 4, corre: 5, anda: 2 }, { dura: 6, rondas: 2, corre: 10, anda: 2 }, { rondas: 1, corre: 20, anda: 0 }],
+  extra: { construir: "2 series de 3 dominadas fáciles", heavy: "2 series de 3 dominadas fáciles" }, // según la fase de fuerza
+};
 
 export const COLOR_MUSCULO = {
   Espalda: "#2f7fd6", Pecho: "#d8432f", Hombros: "#0f9aa8", Pierna: "#3f9b52",

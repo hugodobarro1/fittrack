@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Linea, useAbrir } from "./Hoy.jsx";
 import { useLocal } from "../lib/store.js";
 import { val } from "../lib/registros.js";
-import { agenda, eventos, tareas, tocaEntreno } from "../lib/motor.js";
+import { agenda, eventos, tareas, tocaCinta, tocaEntreno } from "../lib/motor.js";
 import { deIso, difDias, iso, largo, lunes, masDias, MESES } from "../lib/fecha.js";
 
 export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
@@ -23,7 +23,7 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
         {Array.from({ length: n }, (_, i) => masDias(ini, i)).map((x) => {
           const ev = eventos(R, x, g), ta = tareas(R, x, hoy);
           return <button type="button" key={x} className={(x.slice(0, 7) !== mes ? "fuera " : "") + (x === hoy ? "hoy" : "")} aria-pressed={x === f} aria-label={`${largo(x)}, ${ev.length} eventos`} onClick={() => pon(x)}>
-            {deIso(x).getDate()}<span>{ev.slice(0, 3).map((e) => <i key={e.id} className={e.tipo} />)}{ta.some((t) => !t.hecho) && <i className="tarea" />}{tocaEntreno(R, x) && x >= hoy && <i className="entreno" />}</span></button>;
+            {deIso(x).getDate()}<span>{ev.slice(0, 3).map((e) => <i key={e.id} className={e.tipo} />)}{ta.some((t) => !t.hecho) && <i className="tarea" />}{(tocaEntreno(R, x) || tocaCinta(R, x)) && x >= hoy && <i className="entreno" />}</span></button>;
         })}
       </div>
       <p className="leyenda"><i className="evento" />Tuyo <i className="google" />Google <i className="tarea" />Tarea <i className="entreno" />Entreno</p>

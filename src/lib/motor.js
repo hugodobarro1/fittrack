@@ -3,7 +3,7 @@
 import { ALIMENTOS } from "../data/alimentos.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
-import { COLOR_MUSCULO, EXERCISE_LIBRARY, FASES, WORKOUT_TEMPLATES } from "../data/ejercicios.js";
+import { CINTA, COLOR_MUSCULO, EXERCISE_LIBRARY, FASES, WORKOUT_TEMPLATES } from "../data/ejercicios.js";
 import { val, lista } from "./registros.js";
 import { macros, suma, objetivos, tendencia, pesos } from "./nutricion.js";
 import { masDias, difDias, dow, lunes, aMin, minDe, iso, cuando, deIso } from "./fecha.js";
@@ -11,7 +11,7 @@ import { masDias, difDias, dow, lunes, aMin, minDe, iso, cuando, deIso } from ".
 export const HORARIO = {
   despertar: "07:30", dormir: "23:30",
   Desayuno: "08:30", Comida: "14:00", Merienda: "17:30", Cena: "21:00",
-  entreno: "19:00", diasEntreno: [0, 2, 4], diasCocina: [2, 6], cocina: "19:00", cocinaFinde: "11:30",
+  entreno: "19:00", diasEntreno: [0, 2, 4], diasCinta: [], diasCocina: [2, 6], cocina: "19:00", cocinaFinde: "11:30",
 };
 export const horario = (R) => ({ ...HORARIO, ...val(R, "cfg/horario", {}) });
 export const gustos = (R) => ({ no: [], alergias: [], fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) });
@@ -268,6 +268,29 @@ export function siguienteSesion(R) {
   const O = Object.keys(planEntreno(R).sesiones), h = sesiones(R).filter((s) => O.includes(s.nombre));
   return O[h.length ? (O.indexOf(h.at(-1).nombre) + 1) % O.length : 0];
 }
+// ── Cinta ───────────────────────────────────────────────────────────────────
+export const cintas = (R) => lista(R, "cinta/").sort((a, b) => a.fecha.localeCompare(b.fecha));
+export const tocaCinta = (R, f) => val(R, "toca/" + f)?.on === undefined && !tocaEntreno(R, f) && horario(R).diasCinta.includes(dow(f));
+export function cinta(R) {
+  const c = val(R, "cfg/entreno", {}), C = { ...CINTA, ...c.cinta };
+  let van = cintas(R).filter((x) => !C.desde || x.fecha >= C.desde).length;
+  const p = C.pasos.find((x) => { if (!x.dura || van < x.dura) return true; van -= x.dura; return false; }) || C.pasos.at(-1);
+  const tramos = [{ t: "calienta", s: C.calienta * 60, kmh: C.andar }];
+  for (let i = 1; i <= p.rondas; i++) {
+    tramos.push({ t: "corre", s: p.corre * 60, kmh: C.trotar, vuelta: i });
+    if (p.anda && i < p.rondas) tramos.push({ t: "anda", s: p.anda * 60, kmh: C.andar });
+  }
+  tramos.push({ t: "suave", s: C.suave * 60, kmh: C.andar });
+  return { tramos, rondas: p.rondas, extra: C.extra?.[planEntreno(R).fase], min: Math.round(tramos.reduce((a, t) => a + t.s, 0) / 60),
+    sub: p.rondas > 1 ? `${p.rondas} veces ${p.corre} min de trote y ${p.anda} andando` : `${p.corre} min de trote seguidos` };
+}
+// En qué tramo va: todo sale de la hora de inicio.
+export function tramoDe(v, ahora) {
+  const total = v.tramos.reduce((a, t) => a + t.s, 0), van = Math.min(total, Math.max(0, Math.floor(((v.parado || ahora) - v.ini) / 1000)));
+  let q = van;
+  for (let i = 0; i < v.tramos.length; i++) { if (q < v.tramos[i].s) return { i, quedan: v.tramos[i].s - q, van, total, fin: false }; q -= v.tramos[i].s; }
+  return { i: v.tramos.length - 1, quedan: 0, van, total, fin: true };
+}
 // Qué sesión caerá en un día futuro, contando los entrenos que hay de por medio.
 function sesionDe(R, f, hoy) {
   const O = Object.keys(planEntreno(R).sesiones), ya = sesiones(R).some((s) => s.fecha === hoy);
@@ -312,6 +335,8 @@ export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10
   const hechas = sesiones(R).filter((s) => s.fecha === f);
   if (hechas.length) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: hechas[0].nombre, hecho: true });
   else if (tocaEntreno(R, f)) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: sesionDe(R, f, hoy), sub: `${planEntreno(R).F.n}, ${planEntreno(R).F.min} min`, hecho: false });
+  const co = cintas(R).some((c) => c.fecha === f);
+  if (co || tocaCinta(R, f)) { const c = cinta(R); out.push({ k: "cinta", tipo: "entreno", hora: h.entreno, n: "Cinta", sub: `${c.sub}, ${c.min} min`, hecho: co }); }
   const cocina = f >= hoy ? porCocinar(R, hoy, prev) : [];
   cocina.filter((c) => c.dia === f).forEach((c) => out.push({ k: "cocinar-" + c.r, tipo: "cocinar", hora: horaCocina(h, f, c, rs[c.r]), n: "Cocinar " + bajo(rs[c.r].n), rid: c.r, min: rs[c.r].min, c, hecho: false }));
   // Lo que comes mañana del congelador, a la nevera esta noche.

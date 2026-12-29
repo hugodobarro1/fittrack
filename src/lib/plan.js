@@ -3,7 +3,7 @@
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
 import { EXERCISE_LIBRARY, TIPO_SERIE } from "../data/ejercicios.js";
-import { comidos, extras, recetas, sesiones, gustos, horario } from "./motor.js";
+import { cintas, comidos, extras, recetas, sesiones, gustos, horario } from "./motor.js";
 import { macros, objetivos, perfil, pesos, suma } from "./nutricion.js";
 import { nuevoId, val } from "./registros.js";
 import { masDias, DIAS, largo } from "./fecha.js";
@@ -62,6 +62,7 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   }
   for (const f of Object.values(T.fases || {})) mal(obj(f) && txt(f.n) && serie(f.series) && reps(f.reps) && entre(f.pausa, 10, 600) && entre(f.min, 5, 180) && txt(f.lema) && (!f.ultimo?.series || serie(f.ultimo.series)), "Hay una fase incompleta.");
   for (const [f, y] of Object.entries(T.dias || {})) mal(/^\d{4}-\d\d-\d\d$/.test(f) && typeof y === "boolean", `Día de entreno "${f}" no válido.`);
+  if (T.cinta) mal(obj(T.cinta) && (!T.cinta.pasos || (Array.isArray(T.cinta.pasos) && T.cinta.pasos.length > 0 && T.cinta.pasos.every((x) => entre(x.rondas, 1, 30) && entre(x.corre, 0.25, 180) && entre(x.anda, 0, 30)))) && ["trotar", "andar"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 1, 20)) && ["calienta", "suave"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 0, 30)), "El plan de cinta no vale.");
   if (T.fases) mal(Object.keys(T.fases).length > 0, "No hay ninguna fase.");
   return e;
 }
@@ -69,7 +70,7 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
 export function resumen(p) {
   const o = [], P = p.perfil, N = p.nutricion, T = p.entreno;
   if (P) o.push("Tus datos: " + Object.entries(P).map(([k, v]) => `${{ meta: "objetivo", altura: "altura", peso: "peso de partida" }[k] || k} ${v}`).join(", "));
-  if (p.horario) o.push("Tu horario: " + Object.entries(p.horario).map(([k, v]) => `${{ despertar: "te levantas", dormir: "te acuestas", entreno: "entrenas", cocina: "cocinas", cocinaFinde: "cocinas en fin de semana", diasEntreno: "días de entreno", diasCocina: "días de cocina" }[k] || k.toLowerCase()} ${Array.isArray(v) ? v.map((d) => DIAS[d].toLowerCase()).join(" y ") : v}`).join(", "));
+  if (p.horario) o.push("Tu horario: " + Object.entries(p.horario).map(([k, v]) => `${{ despertar: "te levantas", dormir: "te acuestas", entreno: "entrenas", cocina: "cocinas", cocinaFinde: "cocinas en fin de semana", diasEntreno: "días de fuerza", diasCinta: "días de cinta", diasCocina: "días de cocina" }[k] || k.toLowerCase()} ${Array.isArray(v) ? v.map((d) => DIAS[d].toLowerCase()).join(", ") : v}`).join(", "));
   if (N?.kcal) o.push(`${N.kcal} kcal al día`);
   if (N?.prot) o.push(`${N.prot} g de proteína al día`);
   (N?.metas || []).forEach((m) => o.push(`${m.n}: ${m.min !== undefined ? `${m.min} o más` : `${m.max} como mucho`} a la semana`));
@@ -81,6 +82,7 @@ export function resumen(p) {
   for (const [s, l] of Object.entries(T?.sesiones || {})) o.push(`${s}: ${l.map((x) => x.n || x).join(", ")}`);
   for (const f of Object.values(T?.fases || {})) o.push(`Fase ${f.n}${f.dura ? `, ${f.dura} sesiones` : ""}: ${f.lema}`);
   for (const [f, y] of Object.entries(T?.dias || {})) o.push(`${y ? "Entrenas" : "No entrenas"} el ${largo(f).toLowerCase()}`);
+  if (T?.cinta?.pasos) o.push("Cinta: " + T.cinta.pasos.map((x) => `${x.rondas} × ${x.corre} min de trote${x.anda ? ` y ${x.anda} andando` : ""}`).join(", luego "));
   if (T?.fase) o.push("Te cambia de fase");
   for (const [id, s] of Object.entries(p.suplementos || {})) o.push(`${s.on ? "Tomar" : "Dejar"} ${id}`);
   return o;
@@ -96,6 +98,7 @@ export function aRegistros(p, R, hoy) {
   if (p.entreno) {
     const { dias, ...T } = p.entreno;
     if (Object.keys(T).length) mezcla("cfg/entreno", { ...(T.fases ? { desde: hoy, fase: undefined } : {}), ...T });
+    if (T.cinta?.pasos) c["cfg/entreno"].cinta = { ...T.cinta, desde: hoy };
     for (const f in dias) c["toca/" + f] = { on: dias[f] };
   }
   for (const [id, r] of Object.entries(p.recetas || {})) c["receta/" + id] = r;
@@ -117,7 +120,9 @@ export function informe(R, hoy) {
   if (dias.length) L.push("Platos: " + Object.entries(pl).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(", "));
   const ex = dias.flatMap((x) => x.e.map((y) => `${x.f} ${y.n} (${y.kcal} kcal)`)); if (ex.length) L.push("Fuera del menú: " + ex.join("; "));
   L.push("Le encanta: " + (g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"), "Descartado: " + ([...g.vetadas.map((i) => rs[i]?.n || i), ...g.no.map((i) => ALIMENTOS[i].n)].join(", ") || "nada"));
-  L.push(`Entreno previsto: ${h.diasEntreno.length} días por semana a las ${h.entreno}.`);
+  L.push(`Entreno previsto: ${h.diasEntreno.length} días de fuerza y ${h.diasCinta.length} de cinta por semana a las ${h.entreno}.`);
+  const ci = cintas(R).filter((x) => x.fecha >= d0);
+  L.push(`Cintas hechas: ${ci.length}. ` + ci.map((x) => `${x.fecha} ${x.plan} min, ${x.min} min${x.entera ? "" : " (cortada)"}`).join("; "));
   const ses = sesiones(R).filter((s) => s.fecha >= d0);
   L.push(`Sesiones hechas: ${ses.length}.`, ...ses.map((s) => `${s.fecha} ${s.nombre}, ${s.min} min: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg ? n(x.kg) + "x" : ""}${x.reps}${x.t === "tope" ? "F" : x.t === "aprox" ? "a" : ""}${x.rir === undefined ? "" : `(quedaban ${x.rir}${x.rir === 3 ? "+" : ""})`}`).join(" ")}`).join("; ")}`));
   return L.join("\n");

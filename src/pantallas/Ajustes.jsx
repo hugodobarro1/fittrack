@@ -113,7 +113,7 @@ export default function Ajustes() {
         {g.vetadas.length > 0 && <button type="button" className="enlace" onClick={() => escribe({ "cfg/gustos": { ...g, vetadas: [] } })}>Recuperar {g.vetadas.length} platos descartados</button>}
         <p className="flojo chico">Si tienes una alergia seria, revisa siempre las etiquetas: aquí no se controlan las trazas.</p></section>
       <section><h2>Tu horario</h2><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div>
-        <h3>Días de entreno</h3>{dias("diasEntreno")}<h3>Días de cocina</h3>{dias("diasCocina")}
+        <h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}
         {primer && <a className="enlace" target="_blank" rel="noreferrer" href={enlaceGoogle({ n: "Entreno", fecha: primer, hora: h.entreno, rep: "semana" }).replace("FREQ%3DWEEKLY", "FREQ%3DWEEKLY%3BBYDAY%3D" + h.diasEntreno.map((d) => ["MO", "TU", "WE", "TH", "FR", "SA", "SU"][d]).join("%2C"))}>Poner los entrenos en Google Calendar</a>}</section>
       <section><h2>Suplementos</h2>{Object.entries(SUPLEMENTOS).map(([id, s]) => { const on = act.find((a) => a.id === id); return (
         <div className="supl" key={id}><div className="fila"><span><b>{s.n}</b><small>{s.nivel === "si" ? "Merece la pena para ti" : "Solo en algunos casos"}. {s.dosis}</small></span><button type="button" role="switch" aria-checked={!!on} aria-label={s.n} className="inter" onClick={() => escribe({ "cfg/suplementos": { ...sup, [id]: { ...sup[id], on: !on, stock: sup[id]?.stock ?? null } } })} /></div>

@@ -1,7 +1,7 @@
 // Lo que haces en la app. Cada acción toca todo lo que arrastra y devuelve cómo deshacerlo.
 import { escribe, estado } from "./store.js";
 import { lista, nuevoId, val } from "./registros.js";
-import { despensa, ejercicio, pauta, planEntreno, prever, tocaEntreno, raciones, recetas, suplementosActivos, tandas, menu } from "./motor.js";
+import { cinta, tramoDe, despensa, ejercicio, pauta, planEntreno, prever, tocaEntreno, raciones, recetas, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { iso, masDias } from "./fecha.js";
 import { perfil } from "./nutricion.js";
@@ -83,6 +83,7 @@ export function sugiere(R, ej, i, sesion = val(R, "vivo")?.nombre) {
   const u = ultimaVez(R, ej)?.filter((x) => x.t !== "aprox");
   if (!u?.length) return { kg: bw ? 0 : null, reps: t === "aprox" ? 6 : min };
   const s = u[Math.min(i, u.length - 1)], sube = !bw && u.every((x) => x.reps >= max), kg = sube ? s.kg + (P.sube || 2) : s.kg;
+  if (P.fijo) return { kg: s.kg, reps: min };
   if (t === "aprox") return { kg: bw ? 0 : Math.round(kg * 0.6), reps: 6, sube };
   return { kg, reps: bw ? s.reps + 1 : sube ? min : Math.max(min, Math.min(max, s.reps + 1)), sube };
 }
@@ -113,6 +114,14 @@ export function records(R, menos) {
   const o = {};
   for (const s of lista(R, "sesion/")) if (s.id !== menos) for (const e of s.ejercicios) for (const x of e.series) if (x.t !== "aprox" && mejor(x, o[e.n])) o[e.n] = { ...x, fecha: s.fecha };
   return o;
+}
+export const empiezaCinta = () => { const { tramos, rondas, extra } = cinta(estado()); return escribe({ corriendo: { ini: Date.now(), tramos, rondas, extra } }); };
+export const pausaCinta = () => { const v = val(estado(), "corriendo"); return escribe({ corriendo: v.parado ? { ...v, ini: v.ini + Date.now() - v.parado, parado: null } : { ...v, parado: Date.now() } }); };
+export const saltaTramo = () => { const v = val(estado(), "corriendo"); return escribe({ corriendo: { ...v, ini: v.ini - tramoDe(v, Date.now()).quedan * 1000 } }); };
+export const dejaCinta = () => escribe({ corriendo: null });
+export function acabaCinta() {
+  const v = val(estado(), "corriendo"), x = tramoDe(v, Date.now());
+  return escribe({ corriendo: null, ["cinta/" + nuevoId()]: { fecha: iso(new Date(v.ini)), min: Math.round(x.van / 60), entera: x.fin, plan: `${v.rondas}×${v.tramos.find((t) => t.t === "corre").s / 60}` } });
 }
 // Hoy no puedo: pasa al primer día libre, sin tocar los días fijos.
 export function mueveEntreno(f) {
