@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import Red from "./ui/Red.jsx";
 import { Dumbbell, Plus, ShoppingBasket, Sun, Utensils } from "lucide-react";
 import { estado, seGuarda, siembra, useR } from "./lib/store.js";
 import { compra, menuQueFalta } from "./lib/motor.js";
 import { ordenaMemoria } from "./lib/charla.js";
+import { aspecto } from "./lib/aspecto.js";
 import { val } from "./lib/registros.js";
 import { iso } from "./lib/fecha.js";
 import { fluido, ir, Mensaje, useAhora } from "./ui/comun.jsx";
@@ -38,7 +39,13 @@ export default function App() {
   useEffect(() => { siembra(menuQueFalta(estado(), hoy, 3)); }, [hoy, R]);
 
   const pelea = ruta === "entreno";
-  useEffect(() => { document.documentElement.classList.toggle("pelea", pelea); document.querySelector("meta[name=theme-color]")?.setAttribute("content", pelea ? "#0b0b0b" : "#ffffff"); }, [pelea]);
+  const como = aspecto(R).movil;
+  useLayoutEffect(() => {
+    const q = matchMedia("(prefers-color-scheme:dark)"), H = document.documentElement;
+    const f = () => { const o = como === "oscuro" || (como === "movil" && q.matches); H.classList.toggle("pelea", pelea); H.classList.toggle("oscuro", o); document.querySelector("meta[name=theme-color]")?.setAttribute("content", pelea || o ? "#0b0b0b" : "#ffffff"); };
+    try { localStorage.setItem("aspecto", como); } catch {}
+    f(); q.addEventListener("change", f); return () => q.removeEventListener("change", f);
+  }, [pelea, como]);
   if (ruta.startsWith("tele")) return <Tele />;
   const p = { R, d, hoy, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
   const faltan = compra(R, hoy).length;

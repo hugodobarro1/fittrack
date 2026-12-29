@@ -5,6 +5,7 @@ import { ALIMENTOS } from "../data/alimentos.js";
 import { cual, D } from "./dibujos.js";
 import { cual as figura } from "./figuras.js";
 import { enPausa, vuelta } from "./pausa.js";
+import { teleOscura } from "./aspecto.js";
 import { val } from "./registros.js";
 import { dibujoDe } from "./objetos.js";
 import { cocinar } from "./hacer.js";
@@ -16,7 +17,7 @@ const peso = (s, bw) => (bw ? `${s.reps} repes` : s.kg === null ? `${s.reps} rep
 const sub = (i) => (i.tipo === "comida" ? `${i.slot}, ${Math.round(i.rac.m.kcal)} kcal${{ congelador: ". Está en el congelador", nevera: ". Está en la nevera", cocinar: ". Hay que cocinarlo" }[i.de] || ""}` : i.tipo === "entreno" || i.tipo === "cocinar" ? i.sub || (i.min ? `${i.min} min` : "") : i.lugar || i.dosis || "");
 
 export function datosTele(R, d, google = []) {
-  const hoy = iso(d), base = { fecha: largo(hoy), hora: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
+  const hoy = iso(d), base = { oscuro: teleOscura(R, d), fecha: largo(hoy), hora: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
   const v = val(R, "vivo"), c = val(R, "corriendo"), t = val(R, "tele/cocina"), rs = recetas(R);
   if (c) return { ...base, modo: "cinta", ...cintaVa(c, +d) };
   if (v) return { ...base, modo: "vivo", ...vivoVa(R, v, +d) };

@@ -307,3 +307,11 @@ describe("El peso de la siguiente serie, con la regla del entrenador", () => {
     expect(d("Sentadilla búlgara", [{ kg: 0, reps: 12 }, { kg: 0, reps: 12 }])).toMatchObject({ kg: 2, reps: 8 });
   });
 });
+
+import { teleOscura } from "../src/lib/aspecto.js";
+import { expect as espera, it as prueba } from "vitest";
+prueba("la tele va en claro si no se toca y, de noche, solo desde las 20", () => {
+  const R = (teles) => ({ "cfg/aspecto": { v: { teles }, t: 1 } }), a = (h) => new Date(2027, 0, 5, h);
+  espera(teleOscura({}, a(23))).toBe(false); espera(teleOscura(R("oscuro"), a(12))).toBe(true);
+  espera([7, 8, 19, 20].map((h) => teleOscura(R("noche"), a(h)))).toEqual([true, false, false, true]);
+});

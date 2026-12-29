@@ -20,5 +20,5 @@ export default function Tele() {
   }, []);
   useEffect(() => { if (vivo) return; const t = setTimeout(() => pon(i + 1), 14000); return () => clearTimeout(t); }, [i, vivo]);
   const toca = (e) => { const b = e.target.closest("[data-hacer]"); if (!b) return !vivo && pon(i + 1); const c = haceTele(R, JSON.parse(b.dataset.hacer)); if (c) escribe(c); };
-  return <div className="mira-tele"><div className="marco"><div className="tv" ref={caja} onClick={toca} dangerouslySetInnerHTML={{ __html: html.replace(/fig:\/\/([\w-]+)\.svg/g, (_, k) => FIG(k)) }} /></div><a className="pil" href="#ajustes">Volver al móvil</a></div>;
+  return <div className="mira-tele"><div className="marco"><div className={datos.oscuro ? "tv osc" : "tv"} ref={caja} onClick={toca} dangerouslySetInnerHTML={{ __html: html.replace(/fig:\/\/([\w-]+)\.svg/g, (_, k) => FIG(k)) }} /></div><a className="pil" href="#ajustes">Volver al móvil</a></div>;
 }

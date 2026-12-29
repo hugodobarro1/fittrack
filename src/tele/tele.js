@@ -24,6 +24,7 @@
   function pinta() {
     var f = document.activeElement, q = f && f.getAttribute && f.getAttribute("data-hacer");
     if (pase >= PintaTele.cuantos(datos)) pase = 0;
+    raiz.className = datos.oscuro ? "tv osc" : "tv"; document.body.style.background = datos.oscuro ? "#0b0b0b" : "#fff";
     raiz.innerHTML = PintaTele.html(datos, pase) + (fallos > 2 ? '<div class="roto">Sin conexión. Enseño lo último que sé</div>' : "");
     var b = raiz.getElementsByTagName("button"), i, pon = null;
     for (i = 0; i < b.length; i++) { if (q && b[i].getAttribute("data-hacer") === q) { pon = b[i]; break; } if (b[i].getAttribute("data-primero") !== null) pon = pon || b[i]; }
