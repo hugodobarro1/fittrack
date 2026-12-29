@@ -1,10 +1,12 @@
 // Notificaciones en el móvil. Las claves se crean solas la primera vez y viven en el almacén; cada móvil se apunta con su dirección.
 import * as webPush from "web-push";
-import { huellaDe, leeCasa } from "./servidor-casa.js";
+import { escribeCasa, huellaDe, leeCasa } from "./servidor-casa.js";
 import { eventosDe } from "./servidor-google.js";
-import { tocan } from "./recordatorios.js";
+import { delDia, tocan } from "./recordatorios.js";
+import { botones, responde } from "./responde.js";
+import { val } from "./registros.js";
 import { iso } from "./fecha.js";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const wp = webPush.default?.sendNotification ? webPush.default : webPush;
 export async function claves(redis) {
@@ -25,14 +27,53 @@ export async function apunta(redis, casa, s) {
 }
 export const quita = (redis, casa, s) => redis.hdel("subs:" + huellaDe(casa), idSub(s));
 
+const pares = (x) => (Array.isArray(x) ? x.flatMap((y, i) => (i % 2 ? [[x[i - 1], y]] : [])) : Object.entries(x || {}));
 export async function manda(redis, casa, aviso, envia = wp.sendNotification.bind(wp)) {
-  const k = "subs:" + huellaDe(casa), v = await claves(redis), x = (await redis.hgetall(k)) || {}, subs = Array.isArray(x) ? x.flatMap((y, i) => (i % 2 ? [[x[i - 1], y]] : [])) : Object.entries(x);
+  const k = "subs:" + huellaDe(casa), v = await claves(redis), x = (await redis.hgetall(k)) || {}, subs = pares(x);
   let bien = 0;
   await Promise.all(subs.map(async ([id, s]) => {
     try { await envia(typeof s === "string" ? JSON.parse(s) : s, JSON.stringify(aviso), { TTL: 3600, urgency: "high", vapidDetails: { subject: "https://github.com/hugodobarro1/fittrack", publicKey: v.publicKey, privateKey: v.privateKey } }); bien++; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await redis.hdel(k, id); else console.error("aviso", e.statusCode || e.message); }
   }));
   return bien;
+}
+
+// Cada aviso con botones lleva un vale: sirve solo para contestar ese aviso, y caduca. La llave de la casa nunca viaja en él.
+const VALE = /^[a-f0-9]{32}$/, DURA = 30 * 3600;
+async function conBotones(redis, casa, x, f) {
+  const a = { titulo: x.titulo, texto: x.texto, ir: x.ir, k: x.k }, b = botones(x.k);
+  if (!b.length) return a;
+  const vale = randomBytes(16).toString("hex");
+  await redis.set("vale:" + vale, JSON.stringify({ casa: huellaDe(casa), k: x.k, f, ir: x.ir }), { ex: DURA });
+  return { ...a, botones: b, vale };
+}
+const PAUSA = 60; // minutos hasta que vuelve un «más tarde»
+export async function contesta(redis, vale, que, casaDe, ahora = Date.now()) {
+  if (!VALE.test(vale)) return null;
+  const v = JSON.parse((await redis.get("vale:" + vale)) || "null");
+  if (!v) return null;
+  const casa = casaDe(v.casa), guarda = (x) => redis.set("vale:" + vale, JSON.stringify({ ...v, ...x }), { ex: DURA });
+  if (que === "luego") {
+    await redis.hset("luego:" + v.casa, { [v.k]: JSON.stringify({ min: ahora + (v.k === "noche" ? 30 : PAUSA) * 60e3, f: v.f }) });
+    await redis.expire("luego:" + v.casa, 86400);
+    return { dicho: v.k === "noche" ? "Te lo recuerdo en media hora" : "Te lo recuerdo en una hora" };
+  }
+  const R = await leeCasa(redis, casa);
+  if (!R) return null;
+  if (que === "deshaz") {
+    // Solo vuelve atrás lo que nadie ha tocado después.
+    const c = Object.fromEntries(Object.entries(v.antes || {}).filter(([k]) => R[k]?.t === v.t));
+    if (!Object.keys(c).length) return { dicho: "Ya no se puede deshacer" };
+    await escribeCasa(redis, casa, c, R, ahora); await guarda({ antes: null });
+    return { dicho: "Deshecho" };
+  }
+  if (v.antes) return { dicho: "Ya estaba hecho", deshacer: true };
+  const { cambios, dicho } = responde(R, v.k, que, v.f, await eventosDe(redis, casa, R));
+  if (!cambios) return { dicho };
+  const t = Math.max(ahora, ...Object.keys(cambios).map((k) => (R[k]?.t || 0) + 1));
+  await guarda({ t, antes: Object.fromEntries(Object.keys(cambios).map((k) => [k, val(R, k) ?? null])) });
+  await escribeCasa(redis, casa, cambios, R, t);
+  return { dicho, deshacer: true };
 }
 
 // Una pasada del reloj. Cada aviso sale una vez al día aunque el reloj pase dos veces.
@@ -42,8 +83,17 @@ export async function pasada(redis, casa, ahora = () => new Date(), envia) {
   const google = await eventosDe(redis, casa, R), d = ahora(), hechos = `avisado:${huellaDe(casa)}:${iso(d)}`, van = [];
   for (const x of tocan(R, d, google)) {
     if (!(await redis.hsetnx(hechos, x.k, "1"))) continue;
-    const n = await manda(redis, casa, { titulo: x.titulo, texto: x.texto, ir: x.ir, k: x.k }, envia);
+    const n = await manda(redis, casa, await conBotones(redis, casa, x, iso(d)), envia);
     if (n) van.push(x.k); else await redis.hdel(hechos, x.k);
+  }
+  // Los que dejaste para más tarde, si siguen sin hacer.
+  const kl = "luego:" + huellaDe(casa), l = pares(await redis.hgetall(kl));
+  for (const [k, v] of l) {
+    const { min, f } = JSON.parse(v);
+    if (f === iso(d) && min > +d + 7 * 60e3) continue;
+    const x = f === iso(d) && delDia(R, d, google).find((y) => y.k === k);
+    if (!x || (await manda(redis, casa, await conBotones(redis, casa, x, f), envia))) await redis.hdel(kl, k);
+    if (x) van.push("luego " + k);
   }
   await redis.expire(hechos, 2 * 86400);
   return van;
