@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Red from "./ui/Red.jsx";
 import { Dumbbell, Plus, ShoppingBasket, Sun, Utensils } from "lucide-react";
 import { estado, seGuarda, siembra, useR } from "./lib/store.js";
@@ -9,6 +9,7 @@ import { val } from "./lib/registros.js";
 import { iso } from "./lib/fecha.js";
 import { fluido, ir, Mensaje, useAhora } from "./ui/comun.jsx";
 import { Apuntar, Cocinar } from "./ui/hojas.jsx";
+import { dibuja, vida } from "./ui/vida.js";
 import MiPlato from "./ui/MiPlato.jsx";
 import Hoy from "./pantallas/Hoy.jsx";
 import Agenda from "./pantallas/Agenda.jsx";
@@ -38,7 +39,8 @@ export default function App() {
   useEffect(() => { const f = () => { if (document.visibilityState === "visible") ordenaMemoria(); }, t = setTimeout(f, 4000), c = setInterval(f, 5 * 60e3); document.addEventListener("visibilitychange", f); return () => { clearTimeout(t); clearInterval(c); document.removeEventListener("visibilitychange", f); }; }, []);
   useEffect(() => { siembra(menuQueFalta(estado(), hoy, 3)); }, [hoy, R]);
 
-  const pelea = ruta === "entreno";
+  const pelea = ruta === "entreno", hoja = useRef(null);
+  useLayoutEffect(() => { dibuja(document.querySelector("nav a[aria-current] svg"), { dura: 700 }); return pelea ? undefined : vida(hoja.current); }, [ruta]);
   const como = aspecto(R).movil;
   useLayoutEffect(() => {
     const q = matchMedia("(prefers-color-scheme:dark)"), H = document.documentElement;
@@ -53,7 +55,7 @@ export default function App() {
   if (charla) return <div className="movil envivo"><main><Charla R={R} hoy={hoy} ruta={ruta} /></main><Mensaje /></div>;
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
-      <main>
+      <main ref={hoja}>
         <Red ruta={ruta}>{ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}</Red>
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
