@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { mancha, pinta, quieto, TONOS, trazos } from "../lib/brocha.js";
+import { llena, mancha, quieto, TONOS, vierte } from "../lib/brocha.js";
 
-// Todo lo que rodea a los números del entreno, con la misma brocha: bandas, botones, aros, fondo y letras gastadas.
-export const HUESO = ["#8d877e", "#d6cfc3", "#f3eee4", "#ffffff"], SOMBRA = ["#170a0b", "#260c0f", "#350f13", "#431318"], GRIS = ["#1b1b1b", "#262626", "#303030", "#3b3b3b"];
-const COLOR = { rojo: TONOS, hueso: HUESO, sombra: SOMBRA, gris: GRIS };
+// Todo lo que rodea a los números del entreno, a brocha llena: bandas, botones, aros, fondo y letras gastadas.
+export const HUESO = ["#cfc8bb", "#ece6da", "#f3eee4", "#ffffff"];
+const PLANO = { rojo: "#e8322b", hueso: "#f3eee4", sombra: "#2b0d10", gris: "#2a2a2a" };
 const hechas = new Map();
 // Los trazos cuestan: se guardan por tamaño, y como mucho unos cuantos.
 function guarda(k, f) { let v = hechas.get(k); if (!v) { v = f(); hechas.set(k, v); if (hechas.size > 40) hechas.delete(hechas.keys().next().value); } return v; }
@@ -11,15 +11,15 @@ const escala = () => Math.min(2, devicePixelRatio || 1);
 function lienzo(c) { const d = escala(), w = c.clientWidth, h = c.clientHeight, W = Math.round(w * d), H = Math.round(h * d); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return { x, w, h }; }
 
 // Una pasada de brocha de lado a lado de su caja. Entra pintándose.
-export function Banda({ color = "rojo", semilla = 3, sube = 0.06, className = "" }) {
+export function Banda({ color = "rojo", semilla = 3, sube = 0.02, className = "" }) {
   const c = useRef(null);
   useEffect(() => {
     const k = c.current; let id, visto = false;
     const f = () => {
       cancelAnimationFrame(id); const { x, w, h } = lienzo(k); if (!w || !h) return;
-      const e = h / 31, W = w / e, tr = guarda(`b${semilla}|${Math.round(W / 4)}|${sube}`, () => trazos("-", semilla, [[[1, 15.5 + W * sube * 0.12], [W * 0.35, 15], [W * 0.7, 16], [W - 9, 15.5 - W * sube * 0.12]]]));
+      const a = h * 0.42, tr = guarda(`b${semilla}|${Math.round(w)}|${Math.round(h)}|${sube}`, () => llena(Array.from({ length: 90 }, (_, i) => { const t = i / 89; return [2 + t * (w - 4), h / 2 + (0.5 - t) * w * sube + Math.sin(t * 3.1) * h * 0.025]; }), a, semilla));
       const t0 = performance.now(), ya = visto || quieto(); visto = true;
-      const paso = () => { const p = ya ? 1 : Math.min(1, (performance.now() - t0) / 240); const z = p < 1 ? p ** 0.8 : 1.01; x.clearRect(0, 0, w, h); pinta(x, tr, 0, e * 0.9, e, [COLOR[color][0], COLOR[color][1], COLOR[color][1], COLOR[color][1]], 0, z); pinta(x, tr, 0, 0, e, COLOR[color], 0, z); if (p < 1) id = requestAnimationFrame(paso); };
+      const paso = () => { const p = ya ? 1 : Math.min(1, (performance.now() - t0) / 240); x.clearRect(0, 0, w, h); x.save(); if (p < 1) { const q = p ** 0.8 * (w + h); x.beginPath(); x.moveTo(-9, 0); x.lineTo(q, 0); x.lineTo(q - h * 0.6, h); x.lineTo(-9, h); x.clip(); } vierte(x, tr, PLANO[color]); x.restore(); if (p < 1) id = requestAnimationFrame(paso); };
       paso();
     };
     const o = new ResizeObserver(f); o.observe(k); return () => { o.disconnect(); cancelAnimationFrame(id); };
@@ -29,15 +29,15 @@ export function Banda({ color = "rojo", semilla = 3, sube = 0.06, className = ""
 export const Bot = ({ children, className = "pri", color = className === "sec" ? "gris" : "rojo", semilla, ...x }) => <button type="button" className={className + " bot"} {...x}><Banda color={color} semilla={semilla} /><span>{children}</span></button>;
 export const Tira = ({ children, className = "", ...x }) => <span className={"tira " + className} {...x}><Banda /><span>{children}</span></span>;
 
-const giro = (a) => [150 + Math.cos(a) * 126, 150 + Math.sin(a) * 126];
-const aro = (s) => guarda("aro" + s, () => trazos("o", s, [Array.from({ length: 30 }, (_, i) => giro(-1.62 + (i / 29) * 6.36))]));
-export const calienta = () => (window.requestIdleCallback || setTimeout)(() => aro(5));
+const circulo = (s, r, a, de = -1.62) => guarda(`o${s}|${r}|${a}`, () => llena(Array.from({ length: 150 }, (_, i) => { const g = de + (i / 149) * 6.42, q = r * (1 + 0.012 * Math.sin(g * 2 + s)); return [150 + Math.cos(g) * q, 150 + Math.sin(g) * q]; }), a, s, { largo: 3, huecos: 2 }));
+const aro = () => circulo(5, 128, 10.5);
+export const calienta = () => (window.requestIdleCallback || setTimeout)(aro);
 // El reloj del descanso: un círculo de una sola pincelada que se va gastando.
 export function Aro({ parte, ya }) {
   const c = useRef(null), va = useRef({ p: parte });
   useEffect(() => {
     const { x, w } = lienzo(c.current), e = w / 300, V = va.current; let id;
-    if (V.w !== w || V.ya !== ya) { const h = document.createElement("canvas"), d = escala(); h.width = h.height = Math.round(w * d); const y = h.getContext("2d"); y.setTransform(d, 0, 0, d, 0, 0); pinta(y, aro(5), 0, 0, e, ya ? TONOS : HUESO, 0, 1.01); Object.assign(V, { hoja: h, w, ya, dientes: Array.from({ length: 26 }, () => Math.random()) }); }
+    if (V.w !== w || V.ya !== ya) { const h = document.createElement("canvas"), d = escala(); h.width = h.height = Math.round(w * d); const y = h.getContext("2d"); y.setTransform(d, 0, 0, d, 0, 0); y.scale(e, e); vierte(y, aro(), ya ? "#ff4433" : PLANO.hueso); Object.assign(V, { hoja: h, w, ya, dientes: Array.from({ length: 26 }, () => Math.random()) }); }
     const de = V.p, t0 = performance.now();
     const f = () => {
       const k = quieto() ? 1 : Math.min(1, (performance.now() - t0) / 250), p = de + (parte - de) * k; V.p = p;
@@ -55,8 +55,7 @@ export function Punto({ on, semilla = 1 }) {
   useEffect(() => {
     const { x, w } = lienzo(c.current); x.clearRect(0, 0, w, w);
     if (on) { mancha(x, w / 2, w / 2, w * 0.42, TONOS[1]); x.beginPath(); x.fillStyle = TONOS[1]; x.arc(w / 2, w / 2, w * 0.33, 0, 7); x.fill(); }
-    const e = w / 100, tr = guarda("p" + semilla, () => trazos("o", semilla, [Array.from({ length: 16 }, (_, i) => { const a = semilla * 1.3 + (i / 15) * 6.1; return [150 + Math.cos(a) * 118, 150 + Math.sin(a) * 118]; })]));
-    if (!on) pinta(x, tr, 4, 4, e * 0.307, HUESO, 0, 1.01);
+    if (!on) { x.save(); x.scale(w / 300, w / 300); vierte(x, circulo(semilla, 122, 9, semilla * 1.3), PLANO.hueso); x.restore(); }
   }, [on, semilla]);
   return <canvas ref={c} className="punto" aria-hidden="true" />;
 }
@@ -64,9 +63,9 @@ export function Punto({ on, semilla = 1 }) {
 export function Fondo() {
   const c = useRef(null);
   useEffect(() => {
-    const { x, w, h } = lienzo(c.current), e = w / 60;
-    x.save(); x.translate(w / 2, h / 2); x.rotate(-0.5); x.translate(-w * 0.9, 0); const W = (w * 1.8) / e, tr = guarda("fondo" + Math.round(W), () => trazos("-", 11, [[[0, 0], [W * 0.5, -3], [W, 2]]]));
-    [[-0.3, "#120d0d,#151010,#181112,#1b1213"], [0.22, "#110d0d,#141010,#171011,#1a1213"]].forEach(([y, t]) => pinta(x, tr, 0, h * y, e, t.split(","), 0, 1.01)); x.restore();
+    const { x, w, h } = lienzo(c.current), W = Math.hypot(w, h);
+    x.translate(w / 2, h / 2); x.rotate(-0.5);
+    [[-0.27, 11], [0.25, 7]].forEach(([y, s]) => { x.save(); x.translate(-W * 0.62, h * y); vierte(x, guarda(`f${s}|${Math.round(W)}`, () => llena(Array.from({ length: 90 }, (_, i) => [(i / 89) * W * 1.24, Math.sin(i / 30) * 6]), h * 0.085, s, { largo: 1.6 })), "#130f0f"); x.restore(); });
   }, []);
   return <><canvas ref={c} className="fondo-tinta" aria-hidden="true" /><svg className="oculto" aria-hidden="true"><filter id="solo-trazo" colorInterpolationFilters="sRGB"><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -.36 -.36 -.36 1.05 0" /></filter></svg></>;
 }

@@ -16,8 +16,8 @@ export const CIFRAS = {
 };
 export const ANCHO = (c) => (c === ":" ? 50 : 100);
 // El latigazo: rápido y casi seco. El de la banda ancha es el mismo gesto con una brocha de pared.
-const TRAZO = { w: 11, n: 54, seco: 1.12, giro: 1.5, fijo: 0.15, gordo: 0.95, pre: 1.5, cola: 0.45, roce: 0.8, gotas: 9 }, BANDA = { ...TRAZO, w: 13.5, n: 150, seco: 0.42, gordo: 0.6, pre: 0.5, gotas: 0 };
-export const TONOS = ["#7a1016", "#d42a26", "#ff4433", "#ff9a7c"];
+const TRAZO = { w: 11, n: 54, seco: 0.86, giro: 1.5, fijo: 0.15, gordo: 1.35, pre: 1.5, cola: 0.45, roce: 0.8, gotas: 9 }, BANDA = { ...TRAZO, w: 13.5, n: 150, seco: 0.42, gordo: 0.6, pre: 0.5, gotas: 0 };
+export const TONOS = ["#b3201f", "#e03029", "#ff4433", "#ff6f58"];
 const azar = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const mezcla = (a, b, k) => a + (b - a) * k;
 function curva(P) { const r = []; for (let i = 0; i < P.length - 1; i++) { const a = P[i - 1] || P[i], b = P[i], c = P[i + 1], d = P[i + 2] || c, n = Math.max(2, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 0.9)); for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; r.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } r.push(P[P.length - 1]); let s = r; for (let v = 0; v < 2; v++) s = s.map((_, i) => { const w = Math.min(9, i, s.length - 1 - i); let x = 0, y = 0; for (let k = -w; k <= w; k++) { x += s[i + k][0]; y += s[i + k][1]; } return [x / (2 * w + 1), y / (2 * w + 1)]; }); return s; }
@@ -84,3 +84,27 @@ export function mancha(x, X, Y, r, c = TONOS[1 + ((Math.random() * 2) | 0)]) {
   if (r > 7 && R() < 0.6) { const l = r * (0.9 + R() * 2.4), o = X + (R() - 0.5) * r; x.lineWidth = Math.max(1.5, r * 0.13); x.beginPath(); x.moveTo(o, Y); x.lineTo(o, Y + l); x.stroke(); x.beginPath(); x.arc(o, Y + l, x.lineWidth * 0.8, 0, 7); x.fill(); }
 }
 export const quieto = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Pintura llena: un solo color, sin hebras. Lo que la hace brocha es el canto irregular, el final en lenguas y algún hueco seco junto al final.
+// `P`: el recorrido. `a`: medio ancho. Devuelve contornos cerrados: los que se pintan (`pon`) y los que se vacían (`quita`).
+export function llena(P, a, semilla = 1, { largo = 1, huecos = 3 } = {}) {
+  const R = azar(semilla * 7919 + 13), N = P.length, f = R() * 9; let T = 0; for (let i = 1; i < N; i++) T += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+  const u = (a / T) * largo, no = P.map((_, i) => { const p = P[Math.max(0, i - 1)], q = P[Math.min(N - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]; });
+  const en = (t, o) => { const x = Math.max(0, Math.min(1, t)) * (N - 1), i = Math.min(N - 2, Math.floor(x)), k = x - i; return [0, 1].map((j) => mezcla(P[i][j], P[i + 1][j], k) + mezcla(no[i][j], no[i + 1][j], k) * o * a); };
+  const canto = (t, s) => { const q = (t * T) / a; return s * (0.9 + 0.05 * Math.sin(q * 0.9 + f * s) + 0.03 * Math.sin(q * 2.3 + f * 2 * s) + 0.018 * Math.sin(q * 6.1 + f * 3)); };
+  // Un extremo: lenguas afiladas de distinto largo. `d`: 1 al final, -1 al principio
+  const punta = (d, lejos, hondo) => { const m = 5, r = [], b = d > 0 ? 1 : 0; let o = -0.86; const v = () => en(b - d * u * (lejos + hondo * (0.5 + R() * 0.5)), o); for (let k = 0; k < m; k++) { const an = 1.72 / m * (0.7 + R() * 0.6), fin = k === m - 1 ? 0.86 : Math.min(0.8, o + an), pt = b - d * u * lejos * R() * 0.9, c = o + (fin - o) * (0.35 + R() * 0.3); r.push(en(pt - d * u * 0.12, c - (fin - o) * 0.2), en(pt, c), en(pt - d * u * 0.12, c + (fin - o) * 0.2)); o = fin; if (k < m - 1) r.push(v()); } return r; };
+  const de = u * 0.5, a1 = 1 - u * 1.25, pasos = Math.max(24, Math.round(T / a * 5)), pon = [], quita = [], c = [];
+  for (let i = 0; i <= pasos; i++) { const t = mezcla(de, a1, i / pasos); c.push(en(t, canto(t, -1))); }
+  c.push(...punta(1, 0.8, 0.9));
+  for (let i = pasos; i >= 0; i--) { const t = mezcla(de, a1, i / pasos); c.push(en(t, canto(t, 1))); }
+  c.push(...punta(-1, 0.3, 0.35).reverse()); pon.push(c);
+  const lasca = (t, o, l, g) => { const r = []; for (let i = 0; i <= 12; i++) { const k = i / 12; r.push(en(t + l * k, o - g * Math.sin(k ** 1.5 * 3.14))); } for (let i = 11; i > 0; i--) { const k = i / 12; r.push(en(t + l * k, o + g * 0.7 * Math.sin(k ** 1.5 * 3.14))); } return r; };
+  for (let k = 0; k < huecos; k++) quita.push(lasca(1 - u * (2.6 + R() * 1.1), -0.62 + (k / Math.max(1, huecos - 1)) * 1.24 + (R() - 0.5) * 0.2, u * (1.5 + R()), 0.025 + R() * 0.035));
+  pon.push(lasca(0.1 + R() * 0.3, -1.02, u * (2 + R() * 2.5), 0.03), lasca(0.35 + R() * 0.3, 1.02, u * (2 + R() * 2.5), 0.03));
+  return { pon, quita };
+}
+export function vierte(x, { pon, quita }, color) {
+  const v = (l) => { x.beginPath(); for (const r of l) { r.forEach((p, i) => x[i ? "lineTo" : "moveTo"](p[0], p[1])); x.closePath(); } x.fill(); };
+  x.save(); x.fillStyle = color; v(pon); x.globalCompositeOperation = "destination-out"; v(quita); x.restore();
+}
