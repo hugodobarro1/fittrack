@@ -53,11 +53,10 @@ function paseDia(R, d, hoy, google) {
   return { t: "dia", kcal: Math.round(l.kcal), meta: o.kcal, prot: Math.round(l.p), metaProt: Math.round(o.prot), ahora: X(minDe(d)), esc,
     l: items.filter((i) => i.hora && i.tipo !== "google").map((i) => ({ hora: i.hora, n: i.n, ok: !!i.hecho, hacer: i.tipo === "entreno" ? null : hacerDe(i) })).sort((a, b) => a.ok - b.ok) };
 }
-const POR = 8;
 function paseCompra(R, hoy) {
   const l = compra(R, hoy), urge = (x) => x.para && x.para <= masDias(hoy, 1), pocos = l.filter(urge).length <= 6;
-  const o = [...l].sort((a, b) => !!urge(b) - !!urge(a)).map((x) => ({ n: x.n, texto: x.texto || "", ya: !!(pocos && urge(x)), dib: dibujoDe(x), hacer: { que: "comprado", clave: x.clave } })), de = Math.max(1, Math.ceil(o.length / POR));
-  return Array.from({ length: de }, (_, i) => ({ t: "compra", total: l.length, pag: i + 1, de, l: o.slice(i * POR, (i + 1) * POR) }));
+  const o = [...l].sort((a, b) => !!urge(b) - !!urge(a)).map((x) => ({ n: x.n, texto: x.texto || "", ya: !!(pocos && urge(x)), dib: dibujoDe(x), hacer: { que: "comprado", clave: x.clave } }));
+  return [{ t: "compra", total: l.length, l: o }];
 }
 function paseCalendario(R, hoy, google) {
   return { t: "calendario", dias: Array.from({ length: 5 }, (_, i) => masDias(hoy, i)).map((f, i) => {
