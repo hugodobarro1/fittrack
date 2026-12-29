@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { enPausa } from "../lib/pausa.js";
 import { CalendarDays, ChevronRight, CookingPot, Plus, RefreshCw } from "lucide-react";
-import { Contador, di, fluido, Hoja, vt } from "../ui/comun.jsx";
+import { Contador, Corre, di, fluido, Hoja, Titulo, vt } from "../ui/comun.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Congelador from "../ui/Congelador.jsx";
 import { Comida as HojaComida } from "../ui/hojas.jsx";
@@ -48,10 +48,10 @@ export default function Comida({ R, hoy, cocina, mide }) {
   const pc1 = pc.filter((c) => difDias(hoy, c.dia) <= 7).slice(0, 4);
   return (
     <>
-      <header className="cab plano"><h1>Comida{enPausa(R, hoy) && <small>En pausa</small>}</h1></header>
+      <header className="cab plano"><Titulo sub={enPausa(R, hoy) && "En pausa"}>Comida</Titulo><span className="viva"><Dibujo de="olla" size={62} grueso={1.5} vivo /></span></header>
       <div className="subs">{[[0, "Esta semana"], [1, "La que viene"]].map(([i, n]) => <button type="button" key={i} aria-pressed={sem === i} onClick={() => fluido(() => { ponS(i); ponF(i ? masDias(lunes(hoy), 7) : hoy); })}>{n}</button>)}</div>
-      <div className="semana">{Array.from({ length: 7 }, (_, i) => masDias(l, i)).map((x) => <button type="button" key={x} aria-pressed={x === f} aria-label={`${DIAS[dow(x)]} ${deIso(x).getDate()}`} className={(x < hoy ? "pasado " : "") + (x === hoy ? "hoy" : "")} onClick={() => fluido(() => ponF(x), "paso")}><span>{DIAS[dow(x)][0]}</span><b>{deIso(x).getDate()}</b></button>)}</div>
-      <section className="junto dia1"><p className="total"><b>{Math.round(t.kcal).toLocaleString("es-ES")}</b> kcal<span><b>{Math.round(t.p)}</b> g de proteína</span></p>
+      <div className="semana">{Array.from({ length: 7 }, (_, i) => masDias(l, i)).map((x) => <button type="button" key={x} aria-pressed={x === f} aria-label={`${DIAS[dow(x)]} ${deIso(x).getDate()}`} className={(x < hoy ? "pasado " : "") + (x === hoy ? "hoy" : "")} onClick={() => fluido(() => ponF(x), "paso", x < f ? "izquierda" : "derecha")}><span>{DIAS[dow(x)][0]}</span><b>{deIso(x).getDate()}</b></button>)}</div>
+      <section className="junto dia1"><p className="total"><b><Corre v={Math.round(t.kcal)} /></b> kcal<span><b><Corre v={Math.round(t.p)} /></b> g de proteína</span></p>
         <ul className="platos">{SLOTS.map((s) => { const x = rac[s], de = prev.plan[f]?.[s]?.de; return (
         <li key={s}><button type="button" onClick={() => ponAb(s)} className={ya[s] ? "hecho" : ""}><Dibujo key={x?.id} de={cual(x?.r)} size={54} grueso={1.8} /><span><small>{s}</small><b>{x ? x.r.n : "Sin plato"}</b>{x && <small className={de === "cocinar" ? "ojo" : ""}>{Math.round(x.m.kcal)} kcal{de === "congelador" ? ", en el congelador" : de === "nevera" ? ", en la nevera" : de === "cocinar" ? ", por cocinar" : ""}</small>}</span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>); })}</ul>
         <button type="button" className="sec ancho" onClick={() => ponT(true)}><CalendarDays size={18} strokeWidth={1.7} />Ver la semana entera</button><button type="button" className="sec ancho" onClick={() => ponO(true)}><RefreshCw size={18} strokeWidth={1.7} />Ver otro menú para {sem ? "la semana que viene" : "esta semana"}</button></section>

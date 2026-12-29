@@ -167,7 +167,7 @@ export default function Ajustes() {
   const Hora = (k, n) => <label key={k}>{n}<input id={"h-" + k} type="time" value={h[k]} onChange={(e) => e.target.value && H(k)(e.target.value)} /></label>;
   return (
     <>
-      <header className="cab plano"><h1>Ajustes</h1></header>
+      <header className="cab plano"><h1><span className="pluma">Ajustes</span></h1></header>
       <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
       <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro.</p></section>
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>

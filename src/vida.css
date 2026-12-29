@@ -1,0 +1,61 @@
+/* ── Movimiento ── Pluma y papel: una línea que se pinta, un papel que pasa, una mano que tiembla un poco.
+   Normas: entra en menos de medio segundo, sale más deprisa de lo que entra, y solo se mueve sin parar lo que está vivo (un dibujo, el vapor). */
+:root{--trazo1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 9' preserveAspectRatio='none'%3E%3Cpath d='M1 5.600C22 3.200 48 2.600 74 3.700S126 5.200 150 3.400 186 1.800 199 2.600C187 3.600 172 4.900 151 6S102 6.800 74 6 20 6 1 5.600Z'/%3E%3C/svg%3E");
+--aro1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23000' stroke-width='1.700' stroke-linecap='round'%3E%3Cpath d='M25 3.500C14 .5 3 8 3 20.500S13 37.500 21.500 37 37 29 36.800 18.500 28 2.500 18 4'/%3E%3C/svg%3E");
+--borde1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H214L214 0.0L276 0.1Q283 1.1 277 2.1L228 2.7L269 2.8Q276 3.8 270 4.8L228 5.2L252 5.2Q259 6.8 253 8.3L217 8.9L234 9.0Q241 9.5 235 10.0L222 10.1L273 10.2Q280 11.7 274 13.2L215 13.5L245 13.6Q252 15.1 246 16.6L220 16.7L233 16.8Q240 17.1 234 17.5L223 17.8L235 17.9Q242 18.6 236 19.3L219 19.4L266 19.6Q273 19.9 267 20.2L217 20.8L240 20.9Q247 21.3 241 21.6L214 22.2L261 22.3Q268 23.3 262 24.3L223 24.7L253 24.8Q260 26.3 254 27.8L222 28.4L247 28.5Q254 29.0 248 29.5L216 30.1L273 30.2Q280 30.5 274 30.9L223 31.5L247 31.6Q254 31.9 248 32.3L217 32.4L242 32.5Q249 32.8 243 33.2L224 33.3L250 33.4Q257 33.9 251 34.4L223 35.0L231 35.1Q238 35.4 232 35.8L224 36.1L238 36.2Q245 36.9 239 37.6L221 38.0L224 38.1Q231 39.6 225 41.1L215 41.2L215 41.3Q222 42.8 216 44.3L221 44.4L216 44.5Q223 45.2 217 45.9L224 46.2L219 46.4Q226 46.7 220 47.0L220 47.6L224 47.8Q231 48.1 225 48.4L221 48.8L254 48.9Q261 49.6 255 50.3L227 50.6L232 50.8Q239 52.2 233 53.8L216 53.9L260 54.0Q267 54.7 261 55.4L223 55.7L227 55.8Q234 56.3 228 56.8L215 57.4L230 57.5Q237 58.2 231 58.9L227 59.0L213 59.1Q220 59.5 214 59.8L215 60.4L231 60.5Q238 60.9 232 61.2L217 61.6L213 61.7Q220 62.0 214 62.4L218 62.7L203 62.8Q210 63.8 204 64.8L228 64.9L213 65.0Q220 65.4 214 65.7L216 66.3L202 66.4Q209 66.8 203 67.1L219 67.2L211 67.3Q218 67.8 212 68.3L221 68.4L228 68.5Q235 69.5 229 70.5L222 70.9L249 71.0Q256 72.0 250 73.0L221 73.3L253 73.4Q260 73.8 254 74.1L218 74.7L227 74.8Q234 75.3 228 75.8L222 76.4L227 76.5Q234 77.2 228 77.9L215 78.3L230 78.4Q237 78.7 231 79.1L216 79.4L236 79.5Q243 80.2 237 80.9L220 81.0L233 81.1Q240 82.1 234 83.1L215 83.2L238 83.3Q245 83.8 239 84.3L224 84.4L268 84.5Q275 84.9 269 85.2L227 85.3L231 85.4Q238 85.8 232 86.1L215 86.5L234 86.6Q241 87.6 235 88.6L215 88.7L237 88.8Q244 90.3 238 91.8L227 91.9L259 92.0Q266 93.0 260 94.0L221 94.6L232 94.7Q239 95.2 233 95.7L223 96.3L235 96.4Q242 96.9 236 97.4L214 97.7L246 97.8Q253 98.8 247 99.8L215 99.9L243 100.0Q250 100.0 244 99.9L214 100H0ZM262 11.3q8 -0.38 15 0q-8 0.38 -15 0ZM273 91.6q8 -0.44 16 0q-8 0.44 -16 0ZM268 53.0q9 -0.37 17 0q-9 0.37 -17 0ZM257 8.6q13 -0.30 25 0q-13 0.30 -25 0ZM272 76.4q8 -0.61 17 0q-8 0.61 -17 0ZM259 36.1q10 -0.46 19 0q-10 0.46 -19 0ZM264 73.9q12 -0.45 25 0q-12 0.45 -25 0ZM266 23.7q6 -0.50 13 0q-6 0.50 -13 0ZM274 78.8q6 -0.34 12 0q-6 0.34 -12 0ZM278 21.5q6 -0.30 12 0q-6 0.30 -12 0ZM277 34.4q4 -0.28 9 0q-4 0.28 -9 0ZM276 96.1q5 -0.44 10 0q-5 0.44 -10 0ZM276 90.7q7 -0.46 15 0q-7 0.46 -15 0ZM273 65.9q12 -0.50 23 0q-12 0.50 -23 0ZM276 31.4q7 -0.49 13 0q-7 0.49 -13 0ZM263 66.5q7 -0.51 14 0q-7 0.51 -14 0Z'/%3E%3C/svg%3E")}
+
+/* El trazo a pluma debajo de cada título y de lo que está elegido */
+.pluma{position:relative;display:inline-block}
+.pluma::after,.subs [aria-pressed=true]::after,nav[aria-label=Secciones] a[aria-current]::before{background:var(--tinta);-webkit-mask:var(--trazo1) 0 0/100% 100% no-repeat;mask:var(--trazo1) 0 0/100% 100% no-repeat;border-radius:0}
+.pluma::after{content:"";position:absolute;left:-2px;right:-8px;bottom:-9px;height:8px;animation:pinta1 .55s .3s cubic-bezier(.5,0,.15,1) backwards}
+@keyframes pinta1{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.subs [aria-pressed=true]::after{height:7px;bottom:-4px;left:-2px;right:-4px}
+nav[aria-label=Secciones] a[aria-current]::before{height:7px;top:-8px;width:42px}
+.pelea .pluma::after{display:none}
+.cab h1 small{margin-top:14px}
+
+/* El día de hoy, rodeado a mano; el elegido, una gota de tinta */
+.semana .hoy b,.mes .hoy::before{box-shadow:none}.semana b{position:relative;isolation:isolate}
+.semana .hoy:not([aria-pressed=true]) b::after{content:"";position:absolute;inset:-1px;background:var(--tinta);-webkit-mask:var(--aro1) 0 0/100% 100%;mask:var(--aro1) 0 0/100% 100%}
+.mes .hoy:not([aria-pressed=true])::before{background:var(--tinta);-webkit-mask:var(--aro1) 0 0/100% 100%;mask:var(--aro1) 0 0/100% 100%}
+.semana [aria-pressed=true] b{background:none}.semana [aria-pressed=true] b::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--tinta);border-radius:50%}
+.semana [aria-pressed=true] b::before,.mes [aria-pressed=true]::before{animation:gota1 .36s cubic-bezier(.2,1.4,.4,1)}@keyframes gota1{from{transform:scale(.35);border-radius:38% 62% 55% 45%}}
+
+/* Dibujos vivos */
+.viva{flex:none;margin:-8px 0 -14px}
+.pulso{animation:pulso .84s steps(1) infinite}@keyframes pulso{0%{filter:url(#pulso0)}33%{filter:url(#pulso1)}66%{filter:url(#pulso2)}100%{filter:url(#pulso0)}}
+.pieza{transform-box:fill-box;transform-origin:10% 100%;animation:pieza 5.2s 2s ease-in-out infinite}@keyframes pieza{0%,58%,100%{transform:none}68%{transform:translateY(-3.500px) rotate(-3deg)}78%{transform:translateY(-3px) rotate(-1.500deg)}88%{transform:translateY(.4px)}}
+
+/* La cesta */
+.cesta1{position:relative;flex:none;width:68px;height:52px;display:grid;align-items:end;margin:-6px 0 -8px;transform-origin:50% 100%}
+.cesta1:has(.objeto){animation:cesta1 .5s cubic-bezier(.2,1.3,.4,1)}.cesta1:has(.objeto) .dibujo path{animation:none}@keyframes cesta1{0%{transform:scale(1.1,.84)}45%{transform:scale(.96,1.08)}}
+.cesta1>*{grid-area:1/1}.cesta1 .dibujo{fill:var(--fondo);position:relative}
+.asoma1{display:flex;justify-content:center;align-self:end;margin-bottom:27px}.asoma1>*{margin:0 -4px;width:27px;height:27px}.asoma1>:nth-child(1){rotate:-11deg}.asoma1>:nth-child(2){translate:0 -4px}.asoma1>:nth-child(3){rotate:12deg}
+.compra li{transition:opacity .3s .12s}.compra li .que b{background:linear-gradient(currentColor,currentColor) 0 58%/0 1.5px no-repeat;transition:background-size .3s cubic-bezier(.5,0,.2,1)}
+.compra .ida2 .que b{background-size:100% 1.5px}.compra .ida2{opacity:.5}.compra .ida2 :is(.objeto,.dibujo){visibility:hidden}
+
+/* Listas: cada fila se desliza a su sitio nuevo; la que se va, se borra hacia la derecha */
+[data-va=lista] [style*="--vt"]{view-transition-name:var(--vt);view-transition-class:fila}
+::view-transition-old(.fila):only-child{animation:borra1 .13s ease-in both}@keyframes borra1{to{opacity:0;transform:translateX(26px)}}
+[data-va=lista]::view-transition-group(.fila){animation-delay:.1s;animation-fill-mode:both}
+::view-transition-new(.fila):only-child{animation:dentro .36s .08s var(--sale,ease-out) both}
+
+/* De una pantalla a otra: el papel pasa hacia su lado y lo nuevo se escribe encima */
+:is([data-va=pagina],[data-va=brocha]) :is(.dia1,.propuesta,.cuerpo){view-transition-name:none}
+:is([data-va=pagina],[data-va=brocha]) .subs [aria-pressed=true]::after{view-transition-name:none}
+[data-va=pagina]{--va1:-34px;--viene1:46px}[data-va=pagina][data-lado=izquierda]{--va1:34px;--viene1:-46px}
+[data-va=pagina]::view-transition-old(root){animation:pasa1 .17s ease-in both}@keyframes pasa1{to{opacity:0;transform:translateX(var(--va1))}}
+[data-va=pagina]::view-transition-new(root){animation:llega1 .38s .1s cubic-bezier(.16,.9,.25,1) both}@keyframes llega1{from{opacity:0;transform:translateX(var(--viene1))}}
+
+/* Al entreno, y de vuelta: un brochazo cruza la pantalla */
+[data-va=brocha]::view-transition-old(root){animation:quieta1 .56s both}@keyframes quieta1{from{opacity:1}to{opacity:1}}
+[data-va=brocha]::view-transition-image-pair(root){isolation:auto}
+[data-va=brocha]::view-transition-new(root){mix-blend-mode:normal;-webkit-mask:var(--borde1) 100% 0/330% 100% no-repeat;mask:var(--borde1) 100% 0/330% 100% no-repeat;animation:brocha1 .56s cubic-bezier(.55,.05,.25,1) both}
+@keyframes brocha1{from{-webkit-mask-position:150% 0;mask-position:150% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+
+/* De un día a otro: lo viejo se aparta antes de que entre lo nuevo, y hacia el lado que toca */
+[data-va=paso]{--va1:-30px;--viene1:42px}[data-va=paso][data-lado=izquierda]{--va1:30px;--viene1:-42px}
+[data-va=paso]::view-transition-old(paso){animation:pasa1 .13s ease-in both}[data-va=paso]::view-transition-new(paso){animation:llega1 .34s .1s cubic-bezier(.16,.9,.25,1) both}
+.asoma1>*{stroke-width:2.4}
+.mensaje{view-transition-name:mensaje}
+.velo{animation:velo1 .2s backwards}@keyframes velo1{from{background-color:#0000}}

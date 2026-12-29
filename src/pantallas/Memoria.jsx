@@ -12,7 +12,7 @@ export default function Memoria({ R, hoy }) {
   const l = memoria(R), re = val(R, "hilo/resumen"), [e, pon] = useState(null);
   const guarda = () => { const t = e.t.trim(); if (t) di("Guardado", escribe({ ["memoria/" + (e.id || nuevoId())]: { t, fecha: hoy, de: e.de, mio: true } })); pon(null); };
   return <>
-    <header className="cab plano"><h1>Lo que sé de ti</h1><a href="#ajustes" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
+    <header className="cab plano"><h1><span className="pluma">Lo que sé de ti</span></h1><a href="#ajustes" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
     <p className="flojo cuantos">Tu equipo lo lee antes de contestarte y lo pone al día solo. Toca algo para corregirlo. Lo que escribas tú no lo cambia nadie sin que se lo pidas.</p>
     {!l.length && <p className="cuantos">Todavía nada. Se irá llenando cuando habléis.</p>}
     {Object.entries(DUENOS).map(([k, n]) => { const x = l.filter((m) => m.de === k); return x.length > 0 && <section className="recuerdos" key={k}><h2>{n}</h2><ul>{x.map((m) => <li key={m.id}><button type="button" onClick={() => pon(m)}><span>{m.t}</span><small>{m.fijo ? "Del plan de tus asesores" : m.mio ? "Escrito por ti" : cuando(m.fecha, hoy)}</small></button></li>)}</ul></section>; })}

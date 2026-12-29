@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { enPausa } from "../lib/pausa.js";
 import { Camera, Plus } from "lucide-react";
-import { Chips, di, Hoja, Tic } from "../ui/comun.jsx";
+import { Chips, di, fluido, Hoja, Tic, Titulo, vt } from "../ui/comun.jsx";
 import { compra, bajo, despensa } from "../lib/motor.js";
 import { ALIMENTOS, PASILLOS } from "../data/alimentos.js";
 import { cantidad } from "../lib/nutricion.js";
 import { cuando, difDias } from "../lib/fecha.js";
 import { interpreta } from "../lib/captura.js";
 import Objeto, { guardaFoto } from "../ui/Objeto.jsx";
+import { salta } from "../ui/vida.js";
 import { claveFoto } from "../lib/objetos.js";
 import { val } from "../lib/registros.js";
 import * as A from "../lib/acciones.js";
@@ -38,17 +39,30 @@ function Detalle({ R, x, cerrar }) {
     <button type="button" className="sec" onClick={() => { di(`${x.n}: ya tenías`, escribe({ ["despensa/" + x.id]: { g: x.g } })); cerrar(); }}>Ya tengo suficiente en casa</button></Hoja>;
 }
 
+// La cesta de arriba: lo que vas comprando salta dentro y se queda asomando.
+function Cesta({ R, dentro, sitio }) {
+  return <span className="cesta1" key={dentro.length} ref={sitio}>
+    <span className="asoma1">{dentro.slice(-3).map((x) => <Objeto key={x.clave} R={R} x={x} size={27} />)}</span>
+    <svg className="dibujo" viewBox="0 0 64 40" width="68" height="42" strokeWidth="1.5" aria-hidden="true"><path pathLength="1" d="M4 7H60L54 34C53.500 36.500 52 38 49.500 38H14.500C12 38 10.500 36.500 10 34Z" /><path pathLength="1" d="M21 14 23 31M32 14V31M43 14 41 31" /></svg></span>;
+}
+
 export default function Compra({ R, hoy }) {
+  const [dentro, ponDentro] = useState([]), [idas, ponI] = useState([]), cesta = useRef(null);
+  const coge = (x, ev) => {
+    if (idas.includes(x.clave)) return;
+    ponI((i) => [...i, x.clave]);
+    salta(ev.currentTarget.closest("li").querySelector(".objeto,.dibujo"), cesta.current).then(() => fluido(() => { compra1(x); ponDentro((d) => [...d, x]); ponI((i) => i.filter((k) => k !== x.clave)); }));
+  };
   const l = compra(R, hoy), [por, ponP] = useState("pasillo"), [d, ponD] = useState(null), euros = l.reduce((a, x) => a + x.euros, 0), P = enPausa(R, hoy);
   const grupos = por === "pasillo" ? PASILLOS.map((p) => [p, l.filter((x) => x.pasillo === p)]) : [["Para hoy y mañana", l.filter((x) => x.para && difDias(hoy, x.para) <= 1)], ["Para esta semana", l.filter((x) => x.para && difDias(hoy, x.para) > 1)], ["Apuntado por ti", l.filter((x) => !x.para)]];
   return (
     <>
-      <header className="cab plano"><h1>Compra<small>{l.length ? `${l.length} cosas, unos ${Math.round(euros)} €` : ""}</small></h1></header>
+      <header className="cab plano"><Titulo sub={l.length ? `${l.length} ${l.length === 1 ? "cosa" : "cosas"}, unos ${Math.round(euros)} €` : ""}>Compra</Titulo><Cesta R={R} dentro={dentro} sitio={cesta} /></header>
       <section className="junto"><Anade /></section>
       {l.length > 0 && <Chips label="Ordenar" v={por} pon={ponP} ops={[["pasillo", "Por pasillo"], ["prisa", "Por prisa"]]} />}
       {!l.length && <p className="vacio"><b>{P ? "Nada que comprar." : "No te falta nada."}</b>{P ? "El plan está en pausa: aquí solo sale lo que apuntes tú." : "Con lo que hay en casa llegas a los próximos 7 días."}</p>}
-      {grupos.filter((g) => g[1].length).map(([n, xs]) => <section key={n}><h2>{n}</h2><ul className="compra">{xs.map((x) => (
-        <li key={x.clave}><Tic label={`Comprado: ${x.n}`} onClick={() => compra1(x)} /><button type="button" className="que" onClick={() => ponD(x)}><Objeto R={R} x={x} size={46} /><span><b>{x.n}</b>{(x.texto || x.para) && <small>{[x.texto, x.para && difDias(hoy, x.para) <= 1 && por === "pasillo" ? `lo usas ${cuando(x.para, hoy)}` : ""].filter(Boolean).join(", ")}</small>}</span></button></li>))}</ul></section>)}
+      {grupos.filter((g) => g[1].length).map(([n, xs]) => <section key={n}><h2 style={vt("g" + n)}>{n}</h2><ul className="compra">{xs.map((x) => (
+        <li key={x.clave} style={vt("c" + x.clave)} className={idas.includes(x.clave) ? "ida2" : ""}><Tic ok={idas.includes(x.clave)} label={`Comprado: ${x.n}`} onClick={(ev) => coge(x, ev)} /><button type="button" className="que" onClick={() => ponD(x)}><Objeto R={R} x={x} size={46} /><span><b>{x.n}</b>{(x.texto || x.para) && <small>{[x.texto, x.para && difDias(hoy, x.para) <= 1 && por === "pasillo" ? `lo usas ${cuando(x.para, hoy)}` : ""].filter(Boolean).join(", ")}</small>}</span></button></li>))}</ul></section>)}
       {l.length > 0 && <p className="flojo chico">La lista sale de tu menú de 7 días menos lo que ya hay en casa. Si algo lo tienes, tócalo y dímelo. Los precios son aproximados y puedes cambiarlos.</p>}
       {d && <Detalle R={R} x={d} cerrar={() => ponD(null)} />}
     </>

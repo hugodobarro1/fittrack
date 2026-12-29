@@ -5,6 +5,7 @@ import "./estilos.css";
 import "./trazo.css";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./pelea.css";
+import "./vida.css";
 import App from "./App.jsx";
 import Red from "./ui/Red.jsx";
 import "./musica.css";

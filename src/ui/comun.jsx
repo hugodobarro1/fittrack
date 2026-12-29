@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Apple, CalendarDays, ChefHat, CookingPot, Droplets, Dumbbell, Moon, Pill, Refrigerator, Scale, ShoppingBasket, Snowflake, Square, Utensils, X } from "lucide-react";
 import { deshaz, DEMO } from "../lib/store.js";
-import { gota, vida } from "./vida.js";
+import { gota, vida, vete } from "./vida.js";
 
 export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, remojo: Droplets, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, noche: Moon, semana: CalendarDays, tarea: Square, fruta: Apple, chef: ChefHat };
 export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return <I aria-hidden="true" size={20} strokeWidth={1.7} {...p} />; };
@@ -14,7 +14,7 @@ export function useAhora(ms = 20000) {
 }
 
 export const Tic = ({ ok, onClick, label, className = "" }) => (
-  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); if (!ok) gota(e.currentTarget); onClick(); }}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg></button>
+  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); if (!ok) gota(e.currentTarget); onClick(e); }}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg></button>
 );
 
 export function Barra({ v, max, texto, unidad }) {
@@ -27,33 +27,53 @@ export function Barra({ v, max, texto, unidad }) {
 }
 
 // Cambia algo y deja que lo que se mueve en la pantalla se deslice hasta su sitio.
-export function fluido(f, clase) {
+let turno = 0;
+export function fluido(f, clase = "lista", lado) {
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) return f();
   const de = document.documentElement;
-  if (clase) de.dataset.va = clase;
+  const yo = ++turno;
+  de.dataset.va = clase;
+  if (lado) de.dataset.lado = lado; else delete de.dataset.lado;
   const t = document.startViewTransition(() => flushSync(f));
-  t.finished.finally(() => { delete de.dataset.va; });
+  t.finished.finally(() => { if (yo === turno) { delete de.dataset.va; delete de.dataset.lado; } });
   t.ready.catch(() => {});
 }
-export const vt = (k) => ({ viewTransitionName: "v-" + String(k).replace(/[^a-zA-Z0-9]/g, "-") });
+// El nombre solo cuenta al cambiar una lista (vida.css): si no, al pasar de pantalla cada fila iría por su lado.
+export const vt = (k) => ({ "--vt": "v-" + String(k).replace(/[^a-zA-Z0-9]/g, "-") });
+
+// Un título con su trazo a pluma debajo, que se pinta al entrar
+export const Titulo = ({ children, sub }) => <h1><span className="pluma">{children}</span>{sub && <small>{sub}</small>}</h1>;
+
+// Un número que corre hasta su valor nuevo
+export function Corre({ v }) {
+  const [n, pon] = useState(v), de = useRef(v);
+  useEffect(() => {
+    const a = de.current, t0 = performance.now(); let id; de.current = v;
+    if (a === v || matchMedia("(prefers-reduced-motion:reduce)").matches) { pon(v); return; }
+    const f = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 520)); pon(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(f); };
+    id = requestAnimationFrame(f); return () => cancelAnimationFrame(id);
+  }, [v]);
+  return Math.round(n).toLocaleString("es-ES");
+}
 
 // Una frase que entra palabra a palabra, cada una desde debajo de su línea
 export const Frase = ({ de }) => <span key={de} className="frase">{String(de).split(" ").map((p, i) => <span key={i}><i style={{ "--i": i }}>{p}</i>{" "}</span>)}</span>;
 
 // ── Hoja inferior ───────────────────────────────────────────────────────────
 export function Hoja({ titulo, cerrar, children, pie, entera }) {
-  const ref = useRef(null);
+  const ref = useRef(null), velo = useRef(null);
+  useLayoutEffect(() => { const v = velo.current; return () => vete(v); }, []);
   useEffect(() => {
     const antes = document.activeElement;
     ref.current?.focus();
-    const fin = vida(ref.current, 120);
+    const fin = vida(ref.current, 90, true);
     const f = (e) => { if (e.key === "Escape") cerrar(); };
     addEventListener("keydown", f);
     document.documentElement.classList.add("quieto");
     return () => { fin(); removeEventListener("keydown", f); document.documentElement.classList.remove("quieto"); antes?.focus?.(); };
   }, []);
   return (
-    <div className="velo" onClick={cerrar}>
+    <div className="velo" onClick={cerrar} ref={velo}>
       <section className={"hoja" + (entera ? " entera" : "")} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
         <header><h2>{titulo}</h2><button type="button" className="redondo" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></header>
         <div className="dentro">{children}</div>

@@ -29,7 +29,9 @@ export default function App() {
   const R = useR(), d = useAhora(), hoy = iso(d);
   const [ruta, pon] = useState(lee), [apunta, ponA] = useState(null), [cocina, ponC] = useState(null), [mide, ponM] = useState(null);
   useEffect(() => {
-    const f = () => fluido(() => { pon(lee()); scrollTo(0, 0); }, "pagina");
+    // Cada pantalla entra por el lado en el que está en el menú. Al entreno se entra, y se sale, de un brochazo.
+    let de = lee(); const sitio = (r) => { const i = TABS.findIndex((t) => t[0] === r); return i < 0 ? 0.5 : i; };
+    const f = () => { const a = lee(), antes = de; de = a; fluido(() => { pon(a); scrollTo(0, 0); }, (a === "entreno") !== (antes === "entreno") ? "brocha" : "pagina", sitio(a) < sitio(antes) ? "izquierda" : "derecha"); };
     addEventListener("hashchange", f);
     const t = new URLSearchParams(location.search).get("texto"); // compartir desde otra app de Android
     if (t) { ponA(t); history.replaceState(null, "", location.pathname + location.hash); }
