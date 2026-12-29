@@ -10,7 +10,7 @@ import { agenda, ahora, avisos, extras, llevas, planEntreno, subidas } from "../
 import { objetivos } from "../lib/nutricion.js";
 import { aMin, deIso, DIAS, dow, MESES, minDe } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
-import { escribe, estado } from "../lib/store.js";
+import { DEMO, escribe, estado } from "../lib/store.js";
 import { val } from "../lib/registros.js";
 
 export const DE = { congelador: "Del congelador", nevera: "En la nevera", tanda: "De lo que cocines", cocinar: "Hay que cocinarlo", fresco: "Se hace al momento" };
@@ -66,7 +66,7 @@ function Fase({ id, cerrar }) {
 }
 
 export default function Hoy({ R, d, hoy, cocina, mide }) {
-  const g = useLocal().google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
+  const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false);
   const o = objetivos(R), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
@@ -90,6 +90,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
       </section>
       <div className="cuenta1"><a href="#charla">Cuéntame o pregunta</a><a href="#charla-voz" className="redondo cierra" aria-label="Hablar"><Mic size={20} strokeWidth={1.7} /></a></div>
       <Demo />
+      {!DEMO && !L.listo && <a className="sec empieza" href="#empezar">{L.casa ? "Seguir preparando la app" : "Preparar la app, paso a paso"}<ChevronRight size={18} /></a>}
       {av.length > 0 && <section><h2>Que no se te pase</h2>
         <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p} style={vt("av" + a.k)}><button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul>
         {av.length > 3 && <button type="button" className="enlace" onClick={() => fluido(() => ponT(!todos))}>{todos ? "Ver menos" : `Ver ${av.length - 3} más`}</button>}</section>}

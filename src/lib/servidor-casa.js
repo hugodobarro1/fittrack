@@ -53,6 +53,7 @@ export async function atiende(redis, b, ahora = Date.now()) {
   };
 
   switch (b?.accion) {
+    case "hola": return { status: 200, body: { claude: !!process.env.ANTHROPIC_API_KEY, casas: await redis.scard("casas") } };
     case "crear": {
       if ((await redis.scard("casas")) >= MAX_CASAS) return mal("no-caben-mas-casas", 403);
       const casa = randomBytes(16).toString("hex");

@@ -12,6 +12,7 @@ import Agenda from "./pantallas/Agenda.jsx";
 import Comida from "./pantallas/Comida.jsx";
 import Charla from "./pantallas/Charla.jsx";
 import Compra from "./pantallas/Compra.jsx";
+import Empezar from "./pantallas/Empezar.jsx";
 import Entreno from "./pantallas/Entreno.jsx";
 import Ajustes, { Acceso, PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
 import Tele from "./pantallas/Tele.jsx";
@@ -40,7 +41,7 @@ export default function App() {
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main>
-        {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
+        {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
       {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {

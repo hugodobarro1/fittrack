@@ -6,6 +6,7 @@ import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
+import { enlaces } from "../lib/copia-github.js";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
 import { abre, aplica, cierra, informe, resumen, revisa } from "../lib/plan.js";
@@ -35,13 +36,13 @@ function Num({ id, n, v, pon, u }) {
   return <label>{n}<input id={id} key={v} inputMode="decimal" defaultValue={String(v).replace(".", ",")} onBlur={(e) => { const x = parseFloat(e.target.value.replace(",", ".")); if (x > 0 && x !== v) pon(x); }} />{u}</label>;
 }
 
-function Pantallas({ R }) {
+export function Pantallas({ R }) {
   const L = useLocal(), [cod, ponC] = useState(""), [esp, ponE] = useState(false);
   const con = async (f) => { ponE(true); try { await f(); } catch (e) { if (e.codigo === "falta-almacen") ponLocal({ sync: e.codigo }); fallo(e); } ponE(false); };
   if (DEMO) return <><p className="flojo">La tele abre una página propia, se une con un código de 6 cifras y va pasando sola lo de hoy, la compra, el calendario y el entreno.</p><Ver /></>;
   if (!L.casa) return <>
     <p>Crea tu casa y todo lo que apuntes aparecerá en el móvil, la tele y la cocina.</p>
-    {L.sync === "falta-almacen" && <ol className="pasos"><li>Abre tu proyecto en <a href="https://vercel.com/marketplace/upstash/upstash-kv" target="_blank" rel="noreferrer">Vercel, Upstash Redis</a> y pulsa Install. El plan gratis vale.</li><li>Conéctalo al proyecto fittrack.</li><li>Vuelve a desplegar y pulsa otra vez el botón de abajo.</li></ol>}
+    {L.sync === "falta-almacen" && <p className="ojo">Falta el almacén de datos. <a href="#empezar">Ver los pasos</a></p>}
     <button type="button" className="pri" disabled={esp} onClick={() => con(async () => { await creaCasa(); di("Casa creada"); })}>{esp ? "Creando…" : "Crear mi casa"}</button>
     <Ver /></>;
   return <>
@@ -51,7 +52,7 @@ function Pantallas({ R }) {
 }
 const Ver = () => <a className="sec" href="#tele"><Tv size={20} />Ver cómo queda en la tele</a>;
 
-function Avisos({ R }) {
+export function Avisos({ R }) {
   const L = useLocal(), q = quiere(R), [esp, ponE] = useState(false), con = async (f, t) => { ponE(true); try { await f(); if (t) di(t); } catch (e) { fallo(e); } ponE(false); };
   if (!DEMO && !L.casa) return <p className="flojo">Primero crea tu casa, aquí arriba.</p>;
   return <>
@@ -67,14 +68,15 @@ function Claude() {
   return <><p className="cuenta"><b>{usd(g.mes)} $</b> este mes, de un tope de {usd(g.topeMes)} $</p><div className="barra"><i style={{ width: `${Math.min(100, (g.mes / g.topeMes) * 100)}%` }} /></div><p className="flojo chico">Es mi cálculo. La cuenta exacta está en la consola de Claude.</p></>;
 }
 const ACCESO = "acceso-";
-function Copias() {
+export function Copias() {
   const L = useLocal(), [u, pon] = useState(undefined);
   useEffect(() => { if (!DEMO && L.casa) api("copia", { casa: L.casa }).then((x) => pon(x.ultima), () => {}); }, [L.casa]);
   if (DEMO || !L.casa) return null;
   const copia = async (f, t) => { try { await navigator.clipboard.writeText(await f()); di(t); } catch (e) { e.codigo ? fallo(e) : di("No se ha podido copiar"); } };
+  const G = enlaces(location.origin), llave = <button type="button" className="enlace" onClick={() => copia(async () => (await api("copia", { casa: L.casa, que: "llave" })).llave, "Copiada. Ahora pégala en GitHub")}><Copy size={18} />Copia la llave</button>;
   return <>
-    <p className={u ? "bien" : "flojo"}>{u ? <><CircleCheck size={18} /> Última copia en GitHub: {cuando(iso(new Date(u)), iso(new Date()))}</> : "Aún no se ha hecho ninguna copia en GitHub."}</p>
-    <button type="button" className="enlace" onClick={() => copia(async () => (await api("copia", { casa: L.casa, que: "llave" })).llave, "Copiada. Pégala en GitHub")}><Copy size={18} />{u ? "Cambiar la llave de las copias" : "Copiar la llave para GitHub"}</button>
+    <p className={u ? "bien" : "flojo"}>{u ? <><CircleCheck size={18} /> Última copia en GitHub: {cuando(iso(new Date(u)), iso(new Date()))}</> : "Aún no se ha hecho ninguna copia en GitHub. Se prepara una vez:"}</p>
+    {u === null && <ol className="pasos"><li><a href={G.crear} target="_blank" rel="noreferrer">Crea el repositorio privado</a>. Marca "Add README" y pulsa Create.</li><li>{llave}</li><li><a href={G.secreto} target="_blank" rel="noreferrer">Guárdala en GitHub</a>. En Name escribe LLAVE, y en Secret pega lo copiado.</li><li><a href={G.tarea} target="_blank" rel="noreferrer">Añade la tarea diaria</a>. Ya viene escrita: solo pulsa Commit changes. La primera copia se hace en un minuto.</li></ol>}
     <button type="button" className="enlace" onClick={() => copia(async () => `${location.origin}/#${ACCESO}${L.casa}`, "Copiado. Guárdalo donde tengas tus contraseñas")}><Copy size={18} />Copiar mi enlace de acceso</button>
     <p className="flojo chico">Ese enlace abre tu casa en un móvil nuevo. Quien lo tenga puede verlo todo.</p></>;
 }
@@ -90,13 +92,13 @@ export function UnirPantalla({ codigo }) {
     <p className="codigo">{ok ? codigo : "Código no válido"}</p><p>{L.casa ? "Comprueba que es el mismo número que ves en la pantalla. Podrá ver y cambiar todo lo de tu casa." : "Primero crea tu casa en Ajustes, desde este móvil."}</p></Hoja>;
 }
 
-function Google({ R }) {
+export function Google({ R }) {
   const L = useLocal(), cfg = val(R, "cfg/google", {}), [t, pon] = useState(""), [esp, ponE] = useState(false), clave = useRef(null);
   clave.current ||= [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
   if (DEMO) return <p className="flojo">En tu app, lo que pongas aquí aparece en Google Calendar, y al revés, sin que tengas que confirmar nada. Los eventos de Google que ves ahora son de ejemplo.</p>;
   if (!L.casa) return <p className="flojo">Primero crea tu casa, aquí arriba.</p>;
   if (cfg.clave) return <><p className={L.googleError ? "ojo" : "bien"}>{L.googleError ? FALLOS[L.googleError] || "No se ha podido leer." : <><CircleCheck size={18} /> Conectado en los dos sentidos</>}</p><div className="dos"><button type="button" className="sec" onClick={() => leeGoogle(true).then(() => di("Calendario actualizado"), fallo)}><RefreshCw size={18} />Actualizar</button><button type="button" className="sec" onClick={() => { escribe({ "cfg/google": null }); ponLocal({ google: null, googleError: null }); }}>Quitar</button></div></>;
-  return <><ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(guion(clave.current)).then(() => di("Copiado"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia este texto</button></li><li>Abre <a href="https://script.google.com/create" target="_blank" rel="noreferrer">script.google.com</a>, borra lo que haya, pégalo y guarda.</li><li>Pulsa Implementar, Nueva implementación, tipo Aplicación web. En "Ejecutar como", tú. En "Quién tiene acceso", Cualquier usuario.</li><li>Acepta los permisos y pega aquí la dirección que te da, la que acaba en /exec.</li></ol>
+  return <><ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(guion(clave.current)).then(() => di("Copiado"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia este texto</button></li><li>Abre <a href="https://script.google.com/create" target="_blank" rel="noreferrer">script.google.com</a>, borra lo que haya, pégalo y guarda.</li><li>Pulsa Implementar, Nueva implementación, tipo Aplicación web. En "Ejecutar como", tú. En "Quién tiene acceso", Cualquier usuario.</li><li>Acepta los permisos. Google dirá que no ha verificado la app: es la tuya, así que pulsa Configuración avanzada y continúa.</li><li>Pega aquí la dirección que te da, la que acaba en /exec.</li></ol>
     <form className="apunta" onSubmit={async (e) => { e.preventDefault(); ponE(true); const antes = escribe({ "cfg/google": { url: t.trim(), clave: clave.current } }); try { await sincroniza(); await leeGoogle(true); di("Google Calendar conectado"); } catch (x) { escribe(antes); ponLocal({ googleError: null }); fallo(x); } ponE(false); }}><input id="guion" value={t} onChange={(e) => pon(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" aria-label="Dirección de tu guion de Google" autoComplete="off" /><button type="submit" className="pri" disabled={!t.trim() || esp}>{esp ? "Probando…" : "Conectar"}</button></form>
     <p className="flojo chico">Sin la clave que lleva dentro, esa dirección no contesta. No la compartas.</p></>;
 }
@@ -121,6 +123,7 @@ export default function Ajustes() {
   return (
     <>
       <header className="cab plano"><h1>Ajustes</h1></header>
+      {!DEMO && <a className="sec" href="#empezar">Puesta en marcha, paso a paso</a>}
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
       <section><h2>Claude</h2><Claude /></section>

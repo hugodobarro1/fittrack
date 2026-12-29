@@ -1,20 +1,35 @@
 # Hoy
 
-Asistente para el día a día: qué comes, qué cocinas, qué falta comprar, qué entrenas y qué tienes en la agenda. Móvil para llevarlo todo y tres vistas de tele (`#tele`): salón, cocina y gimnasio.
+La app de cada día de una sola persona: qué toca hoy, comida, congelador, cocina, compra, entreno y agenda. En el móvil está todo; en la tele, un pase sencillo de pantallas. Claude está dentro y puede cambiar cualquier cosa.
 
-## Puesta en marcha (una vez)
+**Este repositorio es público: aquí no van datos ni planes personales.** Viven en el almacén y en una copia diaria en un repositorio privado.
 
-1. En Vercel, en el proyecto: Storage, Create Database, Upstash for Redis, y conectarla al proyecto. Vuelve a desplegar.
-2. En el móvil: Ajustes, Crear mi casa. En Chrome, menú, Añadir a pantalla de inicio.
-3. En cada tele: abre la web con `#tele` y apunta con el móvil al código.
-4. Google Calendar: Ajustes de Google Calendar, tu calendario, Integrar el calendario, Dirección secreta en formato iCal. Pégala en Ajustes.
+## Cómo está hecha
 
-Sin el paso 1 la app funciona igual, pero solo en ese dispositivo.
+- React y Vite, sin servidor propio: ficheros estáticos y unas funciones en `api/`, en Vercel.
+- El estado es un mapa plano `clave → { v, t }`; gana la escritura más reciente. Funciona sin conexión y se sincroniza (`src/lib/sync.js`, `api/casa.js`) con Redis de Upstash.
+- `src/lib/motor.js` lo calcula todo a partir de ese mapa: menú, raciones, qué cocinar, qué comprar, agenda y avisos. `hacer.js` y `entreno.js` son las acciones, sin pantalla ni red: las usan la app y el servidor.
+- `api/claude.js`: la conversación. Las herramientas (`src/lib/claude-casa.js`) devuelven cambios y es la app quien los guarda, así que siempre se pueden deshacer.
+- `api/reloj.js`: cada 15 minutos manda las notificaciones que toquen (`src/lib/recordatorios.js`).
+- `api/google.js`: Google Calendar en los dos sentidos, con un guion en la cuenta de su dueño (`src/lib/guion-google.js`).
+- `api/copia.js`: los datos, para la copia diaria (`src/lib/copia-github.js`).
+- `src/tele/`: la página `/tv`, en JavaScript antiguo para que abra en televisiones de hace diez años.
 
 ## Desarrollo
 
-`npm run dev`, `npm test`, `npm run build`. `npm run demo` crea un solo HTML con datos inventados.
+```
+npm install
+npm run dev      # http://localhost:5173/?demo con datos inventados
+npm test
+npm run demo     # la demo en un solo fichero, dist-demo/index.html
+```
 
-El motor (`src/lib/motor.js`) son funciones puras: el menú gasta el congelador, eso genera qué cocinar, y eso la compra. Los planes de nutrición y entreno se cambian sin tocar código: ver [docs/plan.md](docs/plan.md).
+| Variable | Para qué |
+|---|---|
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Almacén. Las pone la integración de Upstash |
+| `ANTHROPIC_API_KEY` | Claude |
+| `CLAUDE_TOPE_MES`, `CLAUDE_TOPE_DIA` | Tope de gasto en dólares. Si faltan, 12 y 2 |
 
-Los datos personales viven en el dispositivo y en la base de datos, nunca en este repositorio.
+La puesta en marcha, paso a paso, está dentro de la app: `/#empezar`. El formato de los planes, en [docs/plan.md](docs/plan.md).
+
+Dibujos de ejercicios: Everkinetic. Dibujos de productos: OpenMoji. Los dos CC BY-SA 4.0, adaptados (`src/figuras/LICENCIA.md`).
