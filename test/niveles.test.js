@@ -1,0 +1,53 @@
+import { describe, it, expect } from "vitest";
+import { animo, dominadas, nivel, semana, semanasNuevas } from "../src/lib/niveles.js";
+import { SLOTS } from "../src/data/recetas.js";
+import { masDias } from "../src/lib/fecha.js";
+
+const LUN = "2027-02-01"; // lunes
+const H = { "cfg/horario": { diasEntreno: [0, 2, 4], diasCinta: [1, 3, 5] } }, r = (o) => Object.fromEntries(Object.entries({ ...H, ...o }).map(([k, v]) => [k, { v, t: 5 }]));
+const come = (o, f, n = SLOTS.length) => SLOTS.slice(0, n).forEach((s) => { o[`comido/${f}/${s}`] = { m: { kcal: 500, p: 30, c: 50, g: 10 } }; });
+const entrena = (o, f, series = [{ kg: 0, reps: 6 }]) => { o["sesion/" + f] = { id: f, fecha: f, nombre: "x", ejercicios: [{ n: "Dominadas", series }] }; };
+function buena(o, lun, falta = 0) { for (let i = 0; i < 7; i++) { const f = masDias(lun, i); come(o, f); if (i < 6 - falta) entrena(o, f); } }
+const sem = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ["nivel/semana/" + masDias("2027-01-04", 7 * i), { ok: true }]));
+
+describe("niveles del guerrero", () => {
+  it("una semana vale con 5 de 6 entrenos, no con 4", () => {
+    const a = {}, b = {}; buena(a, LUN, 1); buena(b, LUN, 2);
+    expect(semana(r(a), LUN).ok).toBe(true); expect(semana(r(b), LUN).ok).toBe(false);
+  });
+  it("sin las comidas, la semana no vale", () => {
+    const a = {}; for (let i = 0; i < 6; i++) entrena(a, masDias(LUN, i));
+    expect(semana(r(a), LUN).ok).toBe(false);
+  });
+  it("solo apunta semanas cerradas y una vez", () => {
+    const a = {}; buena(a, LUN);
+    expect(semanasNuevas(r(a), masDias(LUN, 6))).toEqual({});
+    const n = semanasNuevas(r(a), masDias(LUN, 7)); expect(Object.keys(n)).toEqual(["nivel/semana/" + LUN]);
+    expect(semanasNuevas(r({ ...a, ...n }), masDias(LUN, 7))).toEqual({});
+  });
+  it("una pausa no estropea la semana, y si la ocupa casi entera no cuenta", () => {
+    const a = { "cfg/pausa": { on: false, hist: [[masDias(LUN, 5), masDias(LUN, 7)]] } }; for (let i = 0; i < 5; i++) { come(a, masDias(LUN, i)); entrena(a, masDias(LUN, i)); }
+    expect(semana(r(a), LUN).ok).toBe(true);
+    a["cfg/pausa"].hist = [[masDias(LUN, 2), masDias(LUN, 7)]]; expect(semana(r(a), LUN)).toMatchObject({ ok: false, neutra: true });
+  });
+  it("pide semanas y dominadas a la vez", () => {
+    const con = (n, s) => { const o = sem(n); entrena(o, LUN, [s]); return nivel(r(o)).nombre; };
+    expect(con(5, { kg: 0, reps: 30 })).toBe("Novato"); expect(con(6, { kg: 0, reps: 3 })).toBe("Aprendiz");
+    expect(con(48, { kg: 0, reps: 9 })).toBe("Aprendiz"); expect(con(48, { kg: 0, reps: 19 })).toBe("Maestro"); expect(con(48, { kg: 0, reps: 20 })).toBe("Leyenda");
+    expect(con(47, { kg: 0, reps: 25 })).toBe("Maestro");
+  });
+  it("con lastre también, si son cinco", () => {
+    const o = sem(48); entrena(o, LUN, [{ kg: 0, reps: 10 }, { kg: 35, reps: 5 }]); expect(nivel(r(o)).nombre).toBe("Leyenda");
+    entrena(o, LUN, [{ kg: 0, reps: 10 }, { kg: 35, reps: 4 }]); expect(dominadas(r(o)).lastre).toBe(0); expect(nivel(r(o)).nombre).toBe("Guerrero");
+  });
+  it("lo ganado no se pierde", () => { expect(nivel(r({ "nivel/alto": { n: 3 } }))).toMatchObject({ n: 3, sube: false }); });
+  it("se cansa si ayer falló y se recupera con lo primero que hace", () => {
+    const o = {}; entrena(o, LUN); come(o, LUN); const hoy = masDias(LUN, 2);
+    expect(animo(r(o), hoy)).toBe("cansado"); come(o, hoy, 1); expect(animo(r(o), hoy)).toBe("bien");
+    expect(animo(r({ ...o, "cfg/pausa": { on: true, desde: hoy } }), masDias(hoy, 3))).toBe("bien"); expect(animo({}, hoy)).toBe("bien");
+  });
+  it("el día completo carga ki, y en descanso basta con comer", () => {
+    const o = {}; come(o, LUN); expect(animo(r(o), LUN)).toBe("bien"); entrena(o, LUN); expect(animo(r(o), LUN)).toBe("lleno");
+    const d = masDias(LUN, 6); come(o, d); expect(animo(r(o), d)).toBe("lleno");
+  });
+});

@@ -1,0 +1,15 @@
+.guerrero{position:fixed;z-index:4;left:50%;translate:-50%;bottom:calc(61px + env(safe-area-inset-bottom,0px));width:100%;max-width:620px;height:96px;pointer-events:none;view-transition-name:guerrero}
+::view-transition-group(guerrero){z-index:3;animation:none}
+::view-transition-old(guerrero){display:none}
+::view-transition-new(guerrero){animation:none}
+.retrato{display:block;width:280px;height:215px;margin:0 auto}
+.rango{font:italic 900 40px/1 "Barlow Condensed",sans-serif!important;text-transform:uppercase;text-align:center;margin:10px 0 14px!important}
+.paso-nivel{margin:12px 0}.paso-nivel p{margin:0 0 6px}.paso-nivel>i{display:block;height:3px;background:var(--borde)}.paso-nivel>i>b{display:block;height:100%;background:var(--tinta);transition:width .5s}
+.niveles summary{cursor:pointer;padding:12px 0}.niveles ol{list-style:none;padding:0;margin:0}.niveles li{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--borde);color:var(--flojo)}.niveles li b{color:var(--tinta);font-weight:500}.niveles li span{text-align:right}.niveles li.va b{font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.sube-nivel{position:fixed;z-index:40;left:0;right:0;bottom:200px;margin:0;text-align:center;pointer-events:none;font:italic 900 64px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff;-webkit-text-stroke:8px #0b0b0b;paint-order:stroke fill;animation:sube-nivel 4.2s both}.sube-nivel small{display:block;color:#fff;font-size:24px;margin-bottom:6px;-webkit-text-stroke-width:6px}
+@keyframes sube-nivel{0%{opacity:0;transform:scale(1.9)}7%{opacity:1;transform:scale(.96)}10%,86%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
+@media(prefers-reduced-motion:reduce){.sube-nivel{animation:none}}
+/* En la charla pisa la línea de los nombres; entrenando se queda en la esquina de abajo a la izquierda, que está libre (RANGO) */
+.guerrero.en-charla{bottom:calc(120px + env(safe-area-inset-bottom,0px));height:80px}
+.guerrero.en-vivo{bottom:env(safe-area-inset-bottom,0px);height:92px}
+.envivo:has(.guerrero) .vecinos>:first-child{margin-left:76px}
