@@ -45,7 +45,7 @@
     },
     compra: function (p) {
       if (!p.total) return '<div class="solo"><h2 class="g' + en(1) + '">No te falta nada</h2></div>';
-      return '<h2 class="' + en(1) + '">Compra <small>' + p.total + (p.total === 1 ? " cosa" : " cosas") + (p.de > 1 ? ", " + p.pag + " de " + p.de : "") + '</small></h2><div class="gr">' + lista(p.l, function (x, k) { return '<div class="cel' + en(k + 2) + '">' + linea(x, '<svg viewBox="6 6 60 60">' + (x.dib || "") + "</svg><b" + (x.ya ? ' class="marca"' : "") + ">" + e(x.n) + "</b><small>" + e(x.texto) + "</small>", "") + "</div>"; }) + "</div>";
+      return '<h2 class="' + en(1) + '">Compra <small>' + p.total + (p.total === 1 ? " cosa" : " cosas") + '</small></h2>' + ventana('<div class="gr">' + lista(p.l, function (x, k) { return '<div class="cel' + en(k + 2) + '">' + linea(x, '<svg viewBox="6 6 60 60">' + (x.dib || "") + "</svg><b" + (x.ya ? ' class="marca"' : "") + ">" + e(x.n) + "</b><small>" + e(x.texto) + "</small>", "") + "</div>"; }) + "</div>", "cesta");
     },
     calendario: function (p) {
       return '<div class="dias">' + lista(p.dias, function (d, i) { return '<div class="dia' + en(i + 1) + '"><p' + (i ? "" : ' class="marca"') + ">" + e(d.n) + '</p><p class="num">' + d.d + "</p>" + ventana(lista(d.l, function (x) { return '<div class="cita"><i>' + e(x.hora || "Todo el día") + "</i><b" + (x.ev ? "" : ' class="fl"') + ">" + e(x.n) + "</b></div>"; }) || '<div class="cita fl">Libre</div>') + "</div>"; }) + "</div>";
@@ -119,23 +119,27 @@
     }
     var salta = null;
     function clase() {
-      var c = "tv" + (negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (t() - toco < 25000 ? " mando" : "");
+      var c = "tv" + (negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (t() - toco < 25000 || t() - raton < 12000 ? " mando" : "");
       if (caja.className !== c) caja.className = c;
       if (caja.parentNode === document.body) document.body.style.background = / osc/.test(c) ? "#0b0b0b" : "#fff";
     }
+    // La letra sale del hueco que haya, a lo ancho y a lo alto: con la barra del navegador o con otro zoom, cabe igual
+    var talla = 0;
+    function ajusta() { var w = caja.offsetWidth, h = caja.offsetHeight, k = Math.round(Math.min(w / 80, h / 45) * 100) / 100; if (!w || !h || k === talla) return; talla = k; caja.style.fontSize = k + "px"; if (puesto) mide(); }
     function mide() { // cuánto dura: lo que tarde en enseñarse entera
       var v = caja.querySelectorAll("[data-ventana]"), i, m = 0; for (i = 0; i < v.length; i++) { v[i]._resto = Math.max(0, v[i].firstChild.offsetHeight - v[i].clientHeight); if (v[i]._resto < 6) v[i]._resto = 0; m = Math.max(m, v[i]._resto); }
-      dura = Math.max(15000, m ? 7000 + m / (caja.offsetWidth / 1280 * 26) * 1000 : 0);
+      dura = Math.max(15000, m ? 7500 + m / (talla * 1.7) * 1000 : 0);
     }
     function pinta(entra) {
       if (!datos || sale) return;
       if (pase >= cuantos(V)) pase = 0;
       var f = foco(), dentroF = f && caja.contains(f) && f.getAttribute("data-hacer"), h = dentro(V, pase), i, b, x = null;
-      clase(); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : "")); pon(arriba, datos.ultimo ? "" : musica(datos.musica));
+      ajusta(); clase(); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : "")); pon(arriba, datos.ultimo ? "" : musica(datos.musica));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
       if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<i style="width:' + (90 / V.pases.length) + '%"><b class="' + (k < pase ? "ya" : k === pase ? "va" : "") + '"></b></i>'; }); } } else { barra.innerHTML = ""; barra._n = ""; }
       if (h === puesto && !entra) return;
-      puesto = h; if (V.modo !== "pases") indice = -1; cuerpo.className = "cuerpo " + (V.modo === "pases" ? V.pases[pase].t : V.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; desde = t();
+      var sitio = [], ve = cuerpo.querySelectorAll("[data-ventana]"); if (!entra) for (i = 0; i < ve.length; i++) sitio.push(ve[i].scrollTop);
+      puesto = h; if (V.modo !== "pases") indice = -1; cuerpo.className = "cuerpo " + (V.modo === "pases" ? V.pases[pase].t : V.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; if (entra) desde = t(); ve = cuerpo.querySelectorAll("[data-ventana]"); for (i = 0; i < sitio.length && i < ve.length; i++) ve[i].scrollTop = sitio[i];
       if (entra) { traza(); mide(); var va = barra.querySelector(".va"); if (va) { va.style.webkitAnimationDuration = va.style.animationDuration = dura + "ms"; } } else mide();
       late();
       b = botones(); if (dentroF) { for (i = 0; i < b.length; i++) if (b[i].getAttribute("data-hacer") === dentroF) x = b[i]; if (!x && indice >= 0 && V.modo === "pases") x = b[Math.min(indice, b.length - 1)]; }
@@ -163,8 +167,30 @@
       l = caja.querySelectorAll("[data-aro]"); for (i = 0; i < l.length; i++) { r = Math.max(0, Math.min(1, (V.descansa - pasa) / V.total)); l[i].style.strokeDasharray = "805 805"; l[i].style.strokeDashoffset = 805 * (1 - r); }
       l = caja.querySelectorAll("[data-tramo]"); for (i = 0; i < l.length; i++) { r = l[i].getAttribute("data-tramo"); l[i].style.width = Math.max(0, Math.min(100, (1 - (V.quedan - (V.parado ? 0 : pasa)) / r) * 100)) + "%"; }
       l = caja.querySelectorAll("[data-rota]"); for (i = 0; i < l.length; i++) { x = l[i].childNodes; r = Math.floor(s / 3.4) % x.length; if (l[i]._r !== r) { l[i]._r = r; for (var k = 0; k < x.length; k++) x[k].className = k === r ? "on" : k === (r - 1 + x.length) % x.length && s > 3 ? "ido" : ""; } }
-      if (t() - toco > 25000) { l = caja.querySelectorAll("[data-ventana]"); for (i = 0; i < l.length; i++) if (l[i]._resto) l[i].scrollTop = Math.min(l[i]._resto, Math.max(0, s - 3.5) * caja.offsetWidth / 1280 * 26); }
       return fin;
+    }
+    // Las listas largas bajan solas, seguidas y despacio. Si se toca el mando o la rueda, paran y luego siguen desde donde estén.
+    var antes = 0, sigue = window.requestAnimationFrame || function (f) { return setTimeout(f, 33); };
+    function baja() {
+      if (!vivo) return; sigue(baja);
+      var h = t(), d = Math.min(100, h - antes), v, i; antes = h;
+      if (!datos || sale || h - desde < 3500 || h - toco < 12000 || h - raton < 2500) return;
+      v = cuerpo.querySelectorAll("[data-ventana]");
+      for (i = 0; i < v.length; i++) if (v[i]._resto) { if (v[i]._va === undefined || Math.abs(v[i]._va - v[i].scrollTop) > 3) v[i]._va = v[i].scrollTop; v[i]._va = Math.min(v[i]._resto, v[i]._va + d / 1000 * talla * 1.7); v[i].scrollTop = v[i]._va; if (v[i]._va < v[i]._resto) cambio = Math.max(cambio, h - dura + 3000); }
+    }
+    function rueda(ev) {
+      var v = cuerpo.querySelectorAll("[data-ventana]"), i, d = ev.deltaY || -ev.wheelDelta || 0; if (!d) return;
+      toco = cambio = t(); for (i = 0; i < v.length; i++) if (v[i]._resto) v[i].scrollTop += (d > 0 ? 1 : -1) * talla * 7;
+      if (ev.preventDefault) ev.preventDefault();
+    }
+    // El puntero de la tele vale lo mismo que las flechas: al pasar por encima, el botón queda elegido
+    var raton = 0, rx = -1, ry = -1;
+    function mueve(ev) {
+      if (ev.clientX === rx && ev.clientY === ry) return; // la pantalla se mueve sola debajo del puntero
+      var x = ev.target, f; rx = ev.clientX; ry = ev.clientY; raton = t(); clase();
+      while (x && x !== caja && x.tagName !== "BUTTON") x = x.parentNode;
+      if (x && x !== caja) { if (foco() !== x) { var z = cuerpo.scrollTop; try { x.focus({ preventScroll: true }); } catch (er) { x.focus(); } cuerpo.scrollTop = z; } }
+      else { f = foco(); if (f && caja.contains(f) && !f.getAttribute("data-primero")) f.blur(); }
     }
     function pulsa(b) {
       var h = b.getAttribute("data-hacer"); if (!h) return; toco = t(); clase();
@@ -192,13 +218,13 @@
     }
     var tic = setInterval(function () {
       if (!datos) return; n++; var fin = late();
-      if (n % 8 === 0) clase();
-      if (V.modo === "pases" && t() - toco > 25000 && t() - cambio > dura) a(pase + 1);
+      if (n % 8 === 0) { clase(); ajusta(); }
+      if (V.modo === "pases" && t() - toco > 25000 && t() - raton > 6000 && t() - cambio > dura) a(pase + 1);
       if (contando || t() - aviso < 2500) return;
       if (V.paso === "calienta" && (V.quieto || fin)) { aviso = t(); if (!V.quieto && V.ultimo) grita = 2; manda(V.quieto ? { que: "asaltos" } : { que: "asalto", i: V.i }); }
       else if (fin) { aviso = t(); manda(null); }
     }, 130);
-    aviso = 0;
+    aviso = 0; baja(); if (caja.addEventListener) { caja.addEventListener("wheel", rueda, false); caja.addEventListener("mousemove", mueve, false); }
     caja.onclick = function (ev) { if (contando) return salta(); var x = ev.target; while (x && x !== caja) { if (x.getAttribute && x.getAttribute("data-hacer")) return pulsa(x); x = x.parentNode; } };
     return {
       recibe: function (j) {
@@ -207,7 +233,7 @@
         junta(); if (grita && abierto && j.curso) { g = grita; grita = null; if (g === 1 && j.curso.nueva) cuenta(j.curso.sesion || "Cinta", j.curso.sesion ? "¡Calienta!" : "¡En marcha!"); if (g === 2) cuenta(j.curso.n, "¡Dale!"); }
         if (antes !== V.modo + (V.paso || "")) { pase = 0; cambio = t(); sale = false; pinta(true); } else pinta(false);
       },
-      tecla: tecla, a: a, pase: function () { return pase; }, viva: function () { return V && V.modo !== "pases"; }, roto: function (x) { pon(roto, x || ""); }, para: function () { clearInterval(tic); caja.onclick = null; }
+      tecla: tecla, a: a, pase: function () { return pase; }, viva: function () { return V && V.modo !== "pases"; }, roto: function (x) { pon(roto, x || ""); }, para: function () { vivo = false; clearInterval(tic); if (caja.removeEventListener) caja.removeEventListener("wheel", rueda, false); caja.onclick = null; }
     };
   }
   g.PintaTele = { dibujos: function (r) { raiz = r; }, cuantos: cuantos, html: dentro, monta: monta };
