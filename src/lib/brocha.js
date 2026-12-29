@@ -1,4 +1,4 @@
-// Números a brochazos, solo para los contadores del entreno. Cifras pintadas: una brocha de cerdas recorre cada trazo. Cada cerda lleva su tinta, se seca, salta y se abre en los giros.
+// La brocha del entreno. Cifras pintadas: una brocha de cerdas recorre cada trazo. Cada cerda lleva su tinta, se seca, salta y se abre en los giros.
 const arco = (cx, cy, rx, ry, a, z, n) => Array.from({ length: n + 1 }, (_, i) => { const g = ((a + ((z - a) * i) / n) * Math.PI) / 180; return [cx + Math.cos(g) * rx, cy + Math.sin(g) * ry]; });
 export const CIFRAS = {
   0: [[...arco(50, 69, 33, 58, -62, -420, 16)]],
@@ -11,11 +11,12 @@ export const CIFRAS = {
   7: [[[10, 20], [46, 20], [90, 12]], [[90, 10], [66, 52], [48, 92], [38, 138]]],
   8: [[[80, 34], [68, 14], ...arco(50, 36, 25, 26, -80, -190, 6), [38, 58], [58, 72], ...arco(50, 99, 32, 30, -30, 175, 9), [28, 78], [48, 64], [70, 48], [78, 30], [66, 12]]],
   9: [[[80, 36], ...arco(50, 41, 29, 30, -40, -360, 13)], [[82, 14], [78, 66], [58, 138]]],
+  ",": [[[27, 122], [20, 146]]],
   ":": [[[24, 48], [30, 54]], [[21, 98], [27, 104]]],
 };
 export const ANCHO = (c) => (c === ":" ? 50 : 100);
 // El latigazo: rápido y casi seco. El de la banda ancha es el mismo gesto con una brocha de pared.
-const TRAZO = { w: 11, n: 54, seco: 1.12, giro: 1.5, fijo: 0.15, gordo: 0.95, pre: 1.5, cola: 0.45, roce: 0.8, gotas: 9 }, BANDA = { ...TRAZO, w: 13.5, n: 150, seco: 0.6, gordo: 0.5, gotas: 0 };
+const TRAZO = { w: 11, n: 54, seco: 1.12, giro: 1.5, fijo: 0.15, gordo: 0.95, pre: 1.5, cola: 0.45, roce: 0.8, gotas: 9 }, BANDA = { ...TRAZO, w: 13.5, n: 150, seco: 0.42, gordo: 0.6, pre: 0.5, gotas: 0 };
 export const TONOS = ["#7a1016", "#d42a26", "#ff4433", "#ff9a7c"];
 const azar = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const mezcla = (a, b, k) => a + (b - a) * k;
@@ -26,7 +27,7 @@ const giraA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export function trazos(cifra, semilla = 1, camino) {
   const E = camino ? BANDA : TRAZO, out = []; let largo = 0; const cs = (camino || CIFRAS[cifra]).map(curva); cs.forEach((c) => (largo += c.length + 14)); let van = 0;
   cs.forEach((P, si) => {
-    const R = azar(semilla * 977 + si * 131 + String(cifra).charCodeAt(0) * 17), N = P.length, corto = cifra === ":";
+    const R = azar(semilla * 977 + si * 131 + String(cifra).charCodeAt(0) * 17), N = P.length, corto = cifra === ":" || cifra === ",";
     const dir = P.map((_, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(N - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); });
     // La brocha gira con retraso respecto al trazo: por eso en las curvas se retuerce y se abre
     let ang = dir[0]; const th = dir.map((d) => { ang += giraA(ang, d) * 0.16; return ang; });
