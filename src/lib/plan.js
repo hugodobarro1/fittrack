@@ -181,6 +181,6 @@ export function informe(R, hoy) {
   const di = lista(R, "diario/").filter((x) => x.id >= d0).sort((a, b) => a.id.localeCompare(b.id));
   if (di.length) L.push("Cómo se ha encontrado: " + di.map((x) => `${x.id}: ${["animo", "sueno", "comida", "entreno", "molestias", "texto"].filter((k) => x[k]).map((k) => `${{ animo: "energía de 1 a 5", sueno: "horas de sueño" }[k] || k} ${x[k]}`).join(", ")}`).join("; "));
   const ses = sesiones(R).filter((s) => s.fecha >= d0);
-  L.push(`Sesiones hechas: ${ses.length}.`, ...ses.map((s) => `${s.fecha} ${s.nombre}, ${s.min} min: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg ? n(x.kg) + "x" : ""}${x.reps}${x.t === "tope" ? "F" : x.t === "aprox" ? "a" : ""}${x.rir === undefined ? "" : `(quedaban ${x.rir}${x.rir === 3 ? "+" : ""})`}`).join(" ")}`).join("; ")}`));
+  L.push(`Sesiones hechas: ${ses.length}.`, ...ses.map((s) => `${s.fecha} ${s.nombre}, ${s.min} min: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg ? n(x.kg) + "x" : ""}${x.reps}${x.t === "tope" ? "F" : x.t === "aprox" ? "a" : ""}${x.rir === undefined ? "" : `(quedaban ${x.rir}${x.rir === 4 ? "+" : ""})`}`).join(" ")}`).join("; ")}`));
   return L.join("\n");
 }

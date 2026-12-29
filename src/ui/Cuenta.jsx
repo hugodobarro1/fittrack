@@ -83,5 +83,5 @@ export default function Cuenta({ titulo, grito, fin }) {
     f(); return () => cancelAnimationFrame(id);
   }, [va]);
   const tx = va ? grito : titulo;
-  return createPortal(<button type="button" className="cuenta" aria-label="Saltar la cuenta atrás" onClick={fin}>{va && !quieto() ? <canvas ref={lienzo} /> : <><i aria-hidden="true" /><b style={{ fontSize: `min(30dvh,${Math.max(13, Math.min(34, 185 / Math.max(...tx.split(" ").map((x) => x.length), 5)))}vw)` }}>{tx}</b></>}</button>, document.body);
+  return createPortal(<button type="button" className="cuenta-atras" aria-label="Saltar la cuenta atrás" onClick={fin}>{va && !quieto() ? <canvas ref={lienzo} /> : <><i aria-hidden="true" /><b style={{ fontSize: `min(30dvh,${Math.max(13, Math.min(34, 185 / Math.max(...tx.split(" ").map((x) => x.length), 5)))}vw)` }}>{tx}</b></>}</button>, document.body);
 }
