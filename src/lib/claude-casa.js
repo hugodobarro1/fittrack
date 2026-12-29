@@ -4,10 +4,11 @@ import * as H from "./hacer.js";
 import { agenda, avisos, biblioteca, cinta, comidos, compra, congelador, cajones, ejercicio, extras, gustos, horario, llevas, menu, opciones, pauta, planEntreno, quedan, raciones, recetas, sesiones, siguienteSesion, tandas, tocaEntreno } from "./motor.js";
 import { macros, objetivos, perfil, pesos } from "./nutricion.js";
 import { aplica, informe, resumen, revisa } from "./plan.js";
-import { lista, nuevoId, val } from "./registros.js";
+import { fusiona, lista, nuevoId, val } from "./registros.js";
 import { mejor, records } from "./entreno.js";
 import { ALIMENTOS, PASILLOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
+import { AGENTES, DUENOS, llano } from "./agentes.js";
 import { aMin, cuando, iso, largo, lunes, masDias, minDe, aHora } from "./fecha.js";
 
 const FECHA = { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "AAAA-MM-DD" }, HORA = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", description: "HH:MM" };
@@ -15,7 +16,7 @@ const T = (description, x = {}) => ({ type: "string", description, ...x }), N = 
 const h = (name, description, properties, required = []) => ({ name, description, input_schema: { type: "object", properties, required, additionalProperties: false } });
 
 export const HERRAMIENTAS = [
-  h("mira", "Lee datos que no estén ya en el contexto. dia: agenda y comidas de una fecha. plato: ingredientes, pasos y macros. alimentos: busca en la tabla de alimentos (devuelve sus id). informe: peso, comidas, entrenos y cómo se ha encontrado en las últimas 4 semanas. entreno: el plan de entreno completo.", { que: T("Qué mirar", { enum: ["dia", "plato", "alimentos", "informe", "entreno"] }), fecha: FECHA, id: T("Id del plato"), busca: T("Texto a buscar") }, ["que"]),
+  h("mira", "Lee datos que no estén ya en el contexto. dia: agenda y comidas de una fecha. plato: ingredientes, pasos y macros. alimentos: busca en la tabla de alimentos (devuelve sus id). platos: todos los platos con su id. compra: la lista entera. informe: peso, comidas, entrenos y cómo se ha encontrado en las últimas 4 semanas. entreno: el plan de entreno completo.", { que: T("Qué mirar", { enum: ["dia", "plato", "platos", "alimentos", "compra", "informe", "entreno"] }), fecha: FECHA, id: T("Id del plato"), busca: T("Texto a buscar") }, ["que"]),
   h("apunta_comida", "Apunta algo que ha comido o bebido fuera del menú, con tu estimación de calorías y macros. Si sustituye a una comida del menú, di cuál en en_lugar_de.", { fecha: FECHA, nombre: T("Corto y claro, sin calorías"), kcal: N(0, 5000), p: N(0, 400, "g de proteína"), c: N(0, 800, "g de hidratos"), g: N(0, 400, "g de grasa"), en_lugar_de: S }, ["fecha", "nombre", "kcal", "p", "c", "g"]),
   h("marca", "Marca o desmarca algo del día. id: para comida, el momento (Desayuno, Comida, Merienda, Cena); para tarea y suplemento, su id.", { que: T("Qué es", { enum: ["comida", "tarea", "suplemento"] }), fecha: FECHA, id: T("Id"), hecho: { type: "boolean" } }, ["que", "fecha", "id", "hecho"]),
   h("cambia_plato", "Cambia el plato de un momento del menú en una fecha. El plato es un id del catálogo y tiene que ser de ese momento.", { fecha: FECHA, momento: S, plato: T("Id del plato") }, ["fecha", "momento", "plato"]),
@@ -29,7 +30,9 @@ export const HERRAMIENTAS = [
   h("mueve_entreno", "Hoy u otro día no puede hacer fuerza: pasa la sesión al primer día sin fuerza.", { fecha: FECHA }, ["fecha"]),
   h("etiqueta", "Guarda los valores de un producto leídos de su etiqueta, por 100 g o 100 ml. Si es un alimento de la tabla, usa su id para corregirlo; si es nuevo, no pongas id. Solo valores que se lean de verdad.", { id: T("Id de la tabla"), n: T("Nombre con marca"), kcal: N(0, 950), p: N(0, 100), c: N(0, 100), g: N(0, 100), fib: N(0, 100), envase_g: N(1, 20000, "Contenido del envase en g o ml"), pasillo: { type: "string", enum: PASILLOS } }, ["n", "kcal", "p", "c", "g"]),
   h("plan", "Cambia el plan de fondo: calorías, menú fijo, platos nuevos o modificados, gustos, horario, objetivo o entreno. Mismo formato que un plan (abajo, en las instrucciones). Incluye solo lo que cambia. Se comprueba antes de guardarlo; si hay errores, corrígelos y repite.", { plan: { type: "object", description: "El plan, con titulo" } }, ["plan"]),
-  h("recuerda", "Guarda algo duradero sobre él que servirá en otras conversaciones, o borra algo que ya no vale. No guardes lo que ya está en sus datos.", { texto: T("Una frase"), olvida: T("Id de lo que ya no vale") }),
+  h("recuerda", "Guarda algo duradero sobre él que servirá en otras conversaciones, o borra algo que ya no vale. Para corregir un recuerdo, manda el texto nuevo y el id del viejo en olvida. No guardes lo que ya está en sus datos.", { texto: T("Una frase corta"), olvida: T("Id de lo que ya no vale"), para: T("Quién lo necesita. Por defecto, todos", { enum: Object.keys(DUENOS) }) }),
+  h("peticion", "Apunta un cambio o un fallo de la app para quien la programa, o amplía uno que ya está si pones su id.", { id: T("Id, si ya existe"), n: T("Título corto"), detalle: T("Qué quiere, dónde y para qué. En un fallo: qué esperaba y qué pasó"), tipo: T("Qué es", { enum: ["idea", "fallo"] }) }, ["n", "detalle", "tipo"]),
+  h("pasa", `Pasa este mensaje a otro del equipo, que contestará en tu lugar. Úsala antes de escribir nada, y solo si de verdad le toca a otro. ${Object.entries(AGENTES).map(([k, a]) => `${k}: ${a.para}`).join(". ")}.`, { a: T("A quién", { enum: Object.keys(AGENTES) }), nota: T("Lo que tiene que saber y no está en la conversación") }, ["a"]),
 ];
 
 // Comprobación mínima del esquema: lo que manda un modelo no se da por bueno.
@@ -56,8 +59,10 @@ const HAZ = {
     if (x.que === "informe") return { texto: informe(R, hoy) };
     if (x.que === "entreno") return { texto: JSON.stringify({ ...val(R, "cfg/entreno", {}), sesiones: planEntreno(R).sesiones, fases: planEntreno(R).fases, disponibles: biblioteca(R).map((e) => e.name) }) };
     if (x.que === "dia") return x.fecha ? { texto: textoDia(R, x.fecha, hoy, google) } : no("Falta la fecha.");
+    if (x.que === "platos") return { texto: catalogo(R) };
+    if (x.que === "compra") return { texto: textoCompra(R, hoy) || "Vacía." };
     if (x.que === "alimentos") {
-      const llano = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), q = llano(x.busca || "").split(/\s+/).filter(Boolean);
+      const q = llano(x.busca || "").split(/\s+/).filter(Boolean);
       const l = Object.entries(ALIMENTOS).filter(([i, a]) => q.length === 0 || q.some((w) => llano(i + " " + a.n).includes(w)));
       return { texto: l.slice(0, q.length ? 40 : 200).map(([i, a]) => `${i}: ${a.n}${q.length ? `, por 100 g ${a.kcal} kcal, P ${a.p}, H ${a.c}, G ${a.g}` : ""}`).join("\n") || "Nada con ese nombre." };
     }
@@ -171,9 +176,19 @@ const HAZ = {
   },
   recuerda(R, x, { hoy }) {
     if (!x.texto && !x.olvida) return no("No has dicho qué.");
-    if (x.olvida && !val(R, "memoria/" + x.olvida)) return no("No existe ese recuerdo.");
-    return { cambios: { ...(x.olvida ? { ["memoria/" + x.olvida]: null } : {}), ...(x.texto ? { ["memoria/" + nuevoId()]: { t: x.texto.slice(0, 300), fecha: hoy } } : {}) }, dicho: x.texto ? `Me lo apunto: ${x.texto}` : "Olvidado" };
+    const viejo = x.olvida && val(R, "memoria/" + x.olvida);
+    if (x.olvida && !viejo) return no("No existe ese recuerdo.");
+    const de = x.para || viejo?.de || "todos", c = {};
+    if (x.texto && !viejo && memoria(R).length >= TOPE_MEMORIA) return no("La memoria está llena: sustituye un recuerdo que ya no haga falta.");
+    if (viejo) c["memoria/" + x.olvida] = null;
+    if (x.texto) c["memoria/" + (x.olvida || nuevoId())] = { t: x.texto.slice(0, 240), fecha: hoy, de };
+    return { cambios: c, dicho: x.texto ? `Me lo apunto: ${x.texto}` : "Olvidado" };
   },
+  peticion(R, x, { hoy }) {
+    if (x.id && !val(R, "peticion/" + x.id)) return no("No existe esa petición.");
+    return { cambios: { ["peticion/" + (x.id || nuevoId())]: { ...val(R, "peticion/" + x.id, { fecha: hoy }), n: x.n, detalle: x.detalle, tipo: x.tipo } }, dicho: `Para mejorar la app: ${x.n}` };
+  },
+  pasa: () => ({ texto: "Pasado." }),
 };
 
 export function usa(nombre, entrada, R, ctx) {
@@ -190,26 +205,49 @@ function textoDia(R, f, hoy, google) {
   return [`${largo(f)} (${f})`, ...agenda(R, f, hoy, google).map((i) => `- ${i.hora || "sin hora"} ${i.tipo === "comida" ? `${i.slot}: ${i.n} [${i.rid || "otra cosa"}], ${r0((comidos(R, f)[i.slot]?.m || i.rac.m).kcal)} kcal` : `${i.tipo}: ${i.n}`}${["evento", "google", "tarea"].includes(i.tipo) ? ` [id ${i.id}]` : i.sid ? ` [id ${i.sid}]` : ""}${i.fin ? ` hasta ${i.fin}` : ""}${i.rep ? `, se repite: ${i.rep}` : ""}${i.hecho ? " HECHO" : ""}`),
     ...ex.map((e) => `- Además: ${e.n}, ${mac(e)}`), `Lleva ${mac(m)}.`].join("\n");
 }
-export function contexto(R, d, google = []) {
-  const hoy = iso(d), P = perfil(R), o = objetivos(R), g = gustos(R), hr = horario(R), rs = recetas(R), pe = pesos(R), PL = planEntreno(R), sig = siguienteSesion(R), L = [];
+export const TOPE_MEMORIA = 40;
+export const memoria = (R) => lista(R, "memoria/").map((m) => ({ ...m, de: m.de in DUENOS ? m.de : "todos" })).sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "") || a.id.localeCompare(b.id));
+const textoCompra = (R, hoy) => compra(R, hoy).slice(0, 60).map((x) => `- ${x.n}${x.texto ? `, ${x.texto}` : ""} [${x.clave}]`).join("\n");
+export const TODO = ["memoria", "cuerpo", "hoy", "ayer", "proximos", "casa", "compra", "avisos", "entreno", "diario", "peticiones"];
+// Solo las partes que pide cada uno: lo que no lee no se paga.
+export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
+  const hoy = iso(d), P = perfil(R), hr = horario(R), rs = recetas(R), L = [];
   const pon = (t, x) => { const y = [x].flat().filter(Boolean); if (y.length) L.push(`## ${t}\n${y.join("\n")}`); };
+  const nota = (m) => `- ${m.t} [id ${m.id}${m.fijo ? ", de sus asesores" : ""}]`, resto = (f, tipos) => agenda(R, f, hoy, google).filter((i) => tipos(i.tipo)).map((i) => `${i.hora || ""} ${i.n}${i.id ? ` [id ${i.id}]` : ""}`.trim()).join("; ");
+  const semana = Array.from({ length: 6 }, (_, i) => masDias(hoy, i + 1));
+  const partes = {
+    memoria() {
+      pon("Lo que sabes de él", memoria(R).filter((m) => m.de === "todos" || !de || de === "plan" || m.de === de).map(nota));
+      pon("De qué veníais hablando", val(R, "hilo/resumen")?.t);
+    },
+    cuerpo() {
+      const o = objetivos(R), g = gustos(R), pe = pesos(R);
+      pon("Cuerpo y objetivo", [`${P.edad} años, ${P.altura} cm. Empezó en ${P.peso} kg y quiere llegar a ${P.meta} en ${P.semanas} semanas. ${pe.length ? `Últimos pesos: ${pe.slice(-4).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura})` : ""}`).join(", ")}` : "Aún no se ha pesado."}`, `Objetivo diario: ${o.kcal} kcal, ${o.prot} g de proteína, ${o.carb} g de hidratos, ${o.grasa} g de grasa.`,
+        `No come: ${[...g.no.map((i) => ALIMENTOS[i]?.n || i), ...g.vetadas.map((i) => rs[i]?.n || i)].join(", ") || "nada descartado"}. Alergias: ${g.alergias.join(", ") || "ninguna"}. Le encanta: ${g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"}.`]);
+    },
+    hoy: () => pon("Hoy", textoDia(R, hoy, hoy, google)),
+    ayer: () => pon("Ayer", `Comió ${mac(llevas(R, masDias(hoy, -1)))} (lo marcado).`),
+    proximos: () => pon("Próximos días", semana.map((f) => { const m = menu(R, f), a = resto(f, (t) => !["comida", "suplemento", "preparar", "descongelar"].includes(t)); return `- ${largo(f)} (${f}): ${["Comida", "Cena"].map((s) => `${s.toLowerCase()} ${rs[m[s]]?.n || m[s]}`).join(", ")}${a ? `. ${a}` : ""}`; })),
+    entrenos: () => pon("Próximos días", semana.map((f) => { const a = resto(f, (t) => ["entreno", "cinta", "evento", "google"].includes(t)); return `- ${largo(f)} (${f}): ${a || "libre"}`; })),
+    casa: () => pon("Congelador y nevera", [...congelador(R).map((t) => `- cajón ${t.nivel + 1}: ${rs[t.r]?.n || t.r} [${t.r}] ×${t.quedan}, del ${t.fecha}`), ...tandas(R).filter((t) => t.sitio === "nevera").map((t) => `- nevera: ${rs[t.r]?.n || t.r} [${t.r}] ×${t.quedan}, del ${t.fecha}`)]),
+    compra: () => pon("Compra", textoCompra(R, hoy)),
+    avisos: () => pon("Avisos que está viendo", avisos(R, d, google).slice(0, 6).map((a) => `- ${a.n}: ${a.sub}`)),
+    entreno() {
+      const PL = planEntreno(R), sig = siguienteSesion(R);
+      pon("Entreno", [`Fase: ${PL.F.n}. ${PL.F.lema}`, `Siguiente sesión, ${sig}: ${PL.sesiones[sig].map((e) => { const p = pauta(R, sig, e.n || e); return `${p.n} ${p.series.length}×${p.reps.join("-")}`; }).join("; ")}`, `Cinta: ${cinta(R).sub}.`,
+        ...sesiones(R).slice(-3).map((s) => `- ${s.fecha} ${s.nombre}: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg || ""}${x.kg ? "x" : ""}${x.reps}`).join(" ")}`).join("; ")}`)]);
+    },
+    diario: () => pon("Cómo se ha encontrado", lista(R, "diario/").sort((a, b) => a.id.localeCompare(b.id)).slice(-5).map(({ id, ...x }) => `- ${id}: ${JSON.stringify(x)}`)),
+    platos: () => pon("Platos", catalogo(R)),
+    informe: () => pon("Informe de 4 semanas", informe(R, hoy)),
+    peticiones: () => pon("Peticiones apuntadas", lista(R, "peticion/").filter((p) => !p.hecha).map((p) => `- ${p.n}: ${p.detalle} [id ${p.id}]`)),
+  };
   pon("Ahora", `${largo(hoy)} de ${hoy.slice(0, 4)} (${hoy}), ${aHora(minDe(d))}`);
-  pon("Él", [`${P.edad} años, ${P.altura} cm. Empezó en ${P.peso} kg y quiere llegar a ${P.meta} en ${P.semanas} semanas. ${pe.length ? `Últimos pesos: ${pe.slice(-4).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura})` : ""}`).join(", ")}` : "Aún no se ha pesado."}`, `Objetivo diario: ${o.kcal} kcal, ${o.prot} g de proteína, ${o.carb} g de hidratos, ${o.grasa} g de grasa.`,
-    `Horario: se levanta ${hr.despertar}, ${SLOTS.map((s) => `${s.toLowerCase()} ${hr[s]}`).join(", ")}, entrena ${hr.entreno}, se acuesta ${hr.dormir}. Fuerza los días ${hr.diasEntreno.join(",")}, cinta ${hr.diasCinta.join(",") || "ninguno"}, cocina ${hr.diasCocina.join(",")} (0 = lunes).`,
-    `No come: ${[...g.no.map((i) => ALIMENTOS[i]?.n || i), ...g.vetadas.map((i) => rs[i]?.n || i)].join(", ") || "nada descartado"}. Alergias: ${g.alergias.join(", ") || "ninguna"}. Le encanta: ${g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"}.`]);
-  pon("Lo que te ha contado y sigue valiendo", lista(R, "memoria/").slice(-60).map((m) => `- ${m.t} [id ${m.id}, ${m.fecha}]`));
-  pon("Hoy", textoDia(R, hoy, hoy, google));
-  pon("Ayer", `Comió ${mac(llevas(R, masDias(hoy, -1)))} (lo marcado).`);
-  pon("Próximos días", Array.from({ length: 6 }, (_, i) => masDias(hoy, i + 1)).map((f) => { const m = menu(R, f), a = agenda(R, f, hoy, google).filter((i) => !["comida", "suplemento", "preparar", "descongelar"].includes(i.tipo)); return `- ${largo(f)} (${f}): ${SLOTS.map((s) => `${s} ${m[s]}`).join(", ")}${a.length ? `. ${a.map((i) => `${i.hora || ""} ${i.n}${i.id ? ` [id ${i.id}]` : ""}`.trim()).join("; ")}` : ""}`; }));
-  pon("Congelador y nevera", [...congelador(R).map((t) => `- cajón ${t.nivel + 1}: ${rs[t.r]?.n || t.r} [${t.r}] ×${t.quedan}, del ${t.fecha}`), ...tandas(R).filter((t) => t.sitio === "nevera").map((t) => `- nevera: ${rs[t.r]?.n || t.r} [${t.r}] ×${t.quedan}, del ${t.fecha}`)]);
-  pon("Compra", compra(R, hoy).slice(0, 40).map((x) => `- ${x.n}${x.texto ? `, ${x.texto}` : ""} [${x.clave}]`));
-  pon("Avisos que está viendo", avisos(R, d, google).slice(0, 8).map((a) => `- ${a.n}: ${a.sub}`));
-  pon("Entreno", [`Fase: ${PL.F.n}. ${PL.F.lema}`, `Siguiente sesión, ${sig}: ${PL.sesiones[sig].map((e) => { const p = pauta(R, sig, e.n || e); return `${p.n} ${p.series.length}×${p.reps.join("-")}`; }).join("; ")}`, `Cinta: ${cinta(R).sub}.`,
-    ...sesiones(R).slice(-3).map((s) => `- ${s.fecha} ${s.nombre}: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg || ""}${x.kg ? "x" : ""}${x.reps}`).join(" ")}`).join("; ")}`)]);
-  pon("Cómo se ha encontrado", lista(R, "diario/").sort((a, b) => a.id.localeCompare(b.id)).slice(-7).map(({ id, ...x }) => `- ${id}: ${JSON.stringify(x)}`));
+  pon("Su horario", `Se levanta ${hr.despertar}, ${SLOTS.map((s) => `${s.toLowerCase()} ${hr[s]}`).join(", ")}, entrena ${hr.entreno}, se acuesta ${hr.dormir}. Fuerza los días ${hr.diasEntreno.join(",")}, cinta ${hr.diasCinta.join(",") || "ninguno"}, cocina ${hr.diasCocina.join(",")} (0 = lunes).`);
+  ve.forEach((k) => partes[k]());
   return L.join("\n\n");
 }
-export const catalogo = (R) => "Platos (id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar):\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${r0(m.p)} g${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
+export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${r0(m.p)} g${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
 
 // Lo que ha pasado hoy, para que la pregunta de la noche no sea la misma para todos los días.
 export function preguntaNoche(R, d) {
@@ -220,3 +258,32 @@ export function preguntaNoche(R, d) {
 }
 export const quedaRepaso = (R, hoy) => !lista(R, "charla/").some((m) => m.modo === "semana" && m.fecha >= lunes(hoy));
 export { quedan };
+
+// ── Lo que ordena la memoria ────────────────────────────────────────────────
+const NOTA = { type: "string", description: "Una frase corta" };
+export const ORDENA = h("ordena", "Guarda la memoria ordenada.", { resumen: T("Para seguir otro día"), anade: { type: "array", items: { type: "object", additionalProperties: false, required: ["t", "de"], properties: { t: NOTA, de: T("Quién lo necesita", { enum: Object.keys(DUENOS) }) } } }, cambia: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "t"], properties: { id: T("Id"), t: NOTA } } }, borra: { type: "array", items: T("Id") } }, ["resumen", "anade", "cambia", "borra"]);
+export function aplicaOrden(R, x, { hoy, hasta }) {
+  if (comprueba(ORDENA.input_schema, x).length) return null;
+  const toca = (id) => { const m = val(R, "memoria/" + id); return m && !m.fijo && !m.mio ? m : null; }, c = { "hilo/resumen": { t: x.resumen.slice(0, 900), hasta } }; // lo tuyo y lo de tus asesores no se toca
+  for (const id of x.borra) if (toca(id)) c["memoria/" + id] = null;
+  for (const { id, t } of x.cambia) if (toca(id)) c["memoria/" + id] = { ...toca(id), t: t.slice(0, 240), fecha: hoy };
+  const ya = new Set(memoria(R).map((m) => llano(m.t))), quedan = memoria(R).length - x.borra.filter(toca).length;
+  x.anade.filter((n) => n.t.trim() && !ya.has(llano(n.t))).slice(0, Math.max(0, Math.min(5, TOPE_MEMORIA - quedan))).forEach((n) => { c["memoria/" + nuevoId()] = { t: n.t.slice(0, 240), fecha: hoy, de: n.de }; });
+  return c;
+}
+
+// ── Lo que la app contesta sola, sin llamar a nadie ─────────────────────────
+// Solo frases que no dejan dudas. Ante cualquier matiz, null y contesta el equipo.
+const COMI = { desayunado: "Desayuno", comido: "Comida", merendado: "Merienda", cenado: "Cena" }, TOCA = { desayuno: "Desayuno", como: "Comida", comer: "Comida", meriendo: "Merienda", merendar: "Merienda", ceno: "Cena", cenar: "Cena", desayunar: "Desayuno" };
+export function atajo(texto, R, d, google = []) {
+  const crudo = texto.trim().replace(/^[¿¡]+|[.!?]+$/g, "").trim(), t = llano(crudo), hoy = iso(d); let m;
+  const haz = (n, x, di) => { const r = usa(n, x, R, { hoy, google }); return r.error ? null : { cambios: r.cambios, dicho: r.dicho, t: typeof di === "function" ? di(fusiona(R, Object.fromEntries(Object.entries(r.cambios || {}).map(([k, v]) => [k, { v, t: Infinity }])))) : di }; };
+  const lleva = (Q) => { const l = llevas(Q, hoy), o = objetivos(Q); return `Llevas ${r0(l.kcal).toLocaleString("es-ES")} de ${r0(o.kcal).toLocaleString("es-ES")} kcal y ${r0(l.p)} de ${r0(o.prot)} g de proteína.`; };
+  if ((m = t.match(/^(?:hoy )?(?:peso|he pesado) (\d{2,3}(?:[.,]\d{1,2})?)(?: ?(?:kg|kilos))?$/))) return haz("peso", { kg: +m[1].replace(",", ".") }, "Apuntado.");
+  if ((m = t.match(/^ya he (desayunado|comido|merendado|cenado)$|^he (desayunado|comido|merendado|cenado) lo (?:del menu|que tocaba)$/))) return haz("marca", { que: "comida", fecha: hoy, id: COMI[m[1] || m[2]], hecho: true }, lleva);
+  if ((m = t.match(/^que (?:toca |hay para )?(desayuno|como|ceno|meriendo|desayunar|comer|cenar|merendar)(?: hoy)?$/))) { const s = TOCA[m[1]], x = raciones(R, hoy)[s], n = recetas(R)[menu(R, hoy)[s]]?.n; return x && n && !val(R, `comido/${hoy}/${s}`) ? { t: `${n}, ${r0(x.m.kcal)} kcal.` } : null; }
+  if (/^(?:cuantas (?:kcal|calorias) llevo|cuanto llevo)(?: hoy)?$/.test(t)) return { t: lleva(R) };
+  if (/^que (?:me )?toca entrenar(?: hoy)?$|^que entreno(?: hoy)?$/.test(t)) { const e = agenda(R, hoy, hoy, google).filter((i) => ["entreno", "cinta"].includes(i.tipo)); return { t: e.length ? e.map((i) => `${i.n}${i.sub ? `, ${i.sub.charAt(0).toLowerCase()}${i.sub.slice(1)}` : ""}${i.hecho ? ". Ya está hecho" : ""}.`).join(" ") : "Hoy descansas." }; }
+  if ((m = crudo.match(/^(?:añade|anade|apunta|pon|mete)(?:me)? (.{2,120}?) (?:a|en) la (?:lista(?: de la compra)?|compra)$/i))) { const l = m[1].split(/\s*,\s*|\s+y\s+/).map((x) => may(x.trim())).filter(Boolean); return l.length <= 8 && l.every((x) => x.length <= 30) ? haz("compra", { anade: l }, "Hecho.") : null; }
+  return null;
+}

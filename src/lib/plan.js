@@ -1,6 +1,7 @@
 // Cambios que mandan la nutricionista y el entrenador. Viajan en el propio enlace
 // (#plan-...), que el navegador nunca envía al servidor. Formato en docs/plan.md.
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
+import { DUENOS } from "./agentes.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
 import { EXERCISE_LIBRARY, TIPO_SERIE } from "../data/ejercicios.js";
 import { cintas, comidos, extras, generaSemana, menu, recetas, sesiones, gustos, horario } from "./motor.js";
@@ -17,7 +18,7 @@ export const abre = (c) => JSON.parse(new TextDecoder().decode(Uint8Array.from(a
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/, obj = (x) => x && typeof x === "object" && !Array.isArray(x), txt = (x) => typeof x === "string" && x.trim().length > 0;
 const entre = (x, a, b) => typeof x === "number" && x >= a && x <= b;
-const CLAVES = ["de", "titulo", "porque", "perfil", "horario", "gustos", "nutricion", "recetas", "menu", "entreno", "suplementos", "nota"];
+const CLAVES = ["de", "titulo", "porque", "perfil", "horario", "gustos", "nutricion", "recetas", "menu", "entreno", "suplementos", "memoria", "nota"];
 
 // Devuelve la lista de problemas; vacía = se puede aplicar.
 export function revisa(p, conoce = []) { // conoce: platos propios que ya están en la casa
@@ -66,6 +67,7 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   for (const [f, y] of Object.entries(T.dias || {})) mal(/^\d{4}-\d\d-\d\d$/.test(f) && typeof y === "boolean", `Día de entreno "${f}" no válido.`);
   if (T.metas) mal(Array.isArray(T.metas) && T.metas.every((m) => txt(m?.n) && [m.peso, m.cinta, m.semana, m.ejercicio && (m.reps || m.kg)].filter((x) => entre(x, 1, 500)).length === 1), "Las metas de entreno no valen.");
   if (T.cinta) mal(obj(T.cinta) && (!T.cinta.pasos || (Array.isArray(T.cinta.pasos) && T.cinta.pasos.length > 0 && T.cinta.pasos.every((x) => entre(x.rondas, 1, 30) && entre(x.corre, 0.25, 180) && entre(x.anda, 0, 30)))) && ["trotar", "andar"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 1, 20)) && ["calienta", "suave"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 0, 30)), "El plan de cinta no vale.");
+  if (p.memoria !== undefined) mal(obj(p.memoria) && Object.entries(p.memoria).every(([k, l]) => k in DUENOS && Array.isArray(l) && l.length <= 12 && l.every((x) => txt(x) && x.length <= 300)), "Lo que hay que recordar no vale.");
   if (T.fases) mal(Object.keys(T.fases).length > 0, "No hay ninguna fase.");
   return e;
 }
@@ -90,6 +92,7 @@ export function resumen(p) {
   if (T?.cinta?.pasos) o.push("Cinta: " + T.cinta.pasos.map((x) => `${x.rondas} × ${x.corre} min de trote${x.anda ? ` y ${x.anda} andando` : ""}`).join(", luego "));
   if (T?.metas) o.push("Metas: " + T.metas.map((m) => m.n).join(", "));
   if (T?.fase) o.push("Te cambia de fase");
+  for (const [k, l] of Object.entries(p.memoria || {})) o.push(...l.map((x) => `${DUENOS[k]} recordará: ${x}`));
   for (const [id, s] of Object.entries(p.suplementos || {})) o.push(`${s.on ? "Tomar" : "Dejar"} ${id}`);
   return o;
 }
@@ -109,6 +112,10 @@ export function aRegistros(p, R, hoy) {
     if (Object.keys(T).length) mezcla("cfg/entreno", { ...(T.fases ? { desde: hoy, fase: undefined, oks: undefined, luego: undefined } : {}), ...T });
     if (T.cinta?.pasos) c["cfg/entreno"].cinta = { ...T.cinta, desde: hoy };
     for (const f in dias) c["toca/" + f] = { on: dias[f] };
+  }
+  for (const k in p.memoria || {}) { // sustituye lo que ese asesor mandó antes
+    lista(R, "memoria/").filter((m) => m.fijo && m.de === k).forEach((m) => { c["memoria/" + m.id] = null; });
+    p.memoria[k].forEach((t, i) => { c[`memoria/asesor-${k}-${i}`] = { t, fecha: hoy, de: k, fijo: true }; });
   }
   for (const [id, r] of Object.entries(p.recetas || {})) c["receta/" + id] = r;
   for (const [f, m] of Object.entries(p.menu || {})) mezcla("menu/" + f, m);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { comprueba, contexto, HERRAMIENTAS, preguntaNoche, usa } from "../src/lib/claude-casa.js";
+import { AGENTES, elige } from "../src/lib/agentes.js";
+import { aplica, revisa } from "../src/lib/plan.js";
+import { aplicaOrden, atajo, comprueba, contexto, HERRAMIENTAS, memoria, preguntaNoche, usa } from "../src/lib/claude-casa.js";
 import { delDia, tocan } from "../src/lib/recordatorios.js";
-import { cuesta, revisaCharla } from "../src/lib/servidor-claude.js";
+import { conversa, cuesta, revisaCharla } from "../src/lib/servidor-claude.js";
 import { subValida } from "../src/lib/servidor-avisos.js";
 import { congelador, cajones, eventos } from "../src/lib/motor.js";
 import { fusiona, val } from "../src/lib/registros.js";
@@ -50,10 +52,60 @@ describe("Claude", () => {
     expect(usa("agenda", { accion: "borra", id: "ge1" }, {}, { hoy, google: [{ ...g[0], solo: true }] }).error).toBe(true);
   });
   it("cuenta el gasto y revisa lo que llega", () => {
-    expect(cuesta({ input_tokens: 1e6, output_tokens: 1e6 })).toBe(24);
+    expect(cuesta({ input_tokens: 1e6, output_tokens: 1e6 }, "claude-opus-5-6")).toBe(24);
+    expect(cuesta({ input_tokens: 1e6, output_tokens: 1e6 }, "claude-sonnet-5-6")).toBe(12);
     expect(revisaCharla({ mensajes: [{ de: "yo", t: "hola" }] })).toBe(true);
     expect(revisaCharla({ mensajes: [{ de: "claude", t: "hola" }] })).toBe(false);
     expect(revisaCharla({ mensajes: [{ de: "yo", t: "x" }], fotos: ["https://x"] })).toBe(false);
+  });
+});
+
+describe("El equipo", () => {
+  const redis = { get: async () => 0, incrbyfloat: async () => 0, expire: async () => 0, hincrbyfloat: async () => 0, hincrby: async () => 0 };
+  const falso = (guion, pet = []) => ({ pet, beta: { messages: { stream(q) { pet.push({ ...q, messages: [...q.messages] }); const c = guion.shift(); return { on(e, f) { if (c.t) f(c.t); }, finalMessage: async () => ({ model: q.model, usage: { input_tokens: 1000, output_tokens: 100 }, stop_reason: c.usa ? "tool_use" : "end_turn", content: c.usa ? [{ type: "tool_use", id: "t", name: c.usa[0], input: c.usa[1] }] : [{ type: "text", text: c.t }] }) }; } } } });
+  it("cada mensaje va a quien le toca y se sigue con el mismo un rato", () => {
+    const de = { "He comido una hamburguesa": "nutricion", "Estoy cansado, ¿entreno igual?": "entreno", "Dentista mañana a las 5": "dia", "La app no me deja borrar un táper": "taller", "Cámbiame el plan para comer más": "plan" };
+    for (const [t, k] of Object.entries(de)) expect(elige(t), t).toBe(k);
+    const ahora = 1e12, ultimo = { con: "entreno", m: ahora - 60e3 };
+    expect(elige("vale, hazlo", { ultimo, ahora })).toBe("entreno");
+    expect(elige("vale, hazlo", { ultimo: { ...ultimo, m: ahora - 3600e3 }, ahora })).toBe("dia");
+    expect(elige("Hola", { fotos: 1 })).toBe("nutricion");
+  });
+  it("sus herramientas y sus datos existen", () => {
+    for (const [k, a] of Object.entries(AGENTES)) { a.usa.forEach((n) => expect(HERRAMIENTAS.some((h) => h.name === n), n).toBe(true)); expect(contexto({}, new Date(), [], { ve: a.ve, de: k })).toContain(hoy); }
+  });
+  it("cada uno lee su memoria y la de todos", () => {
+    const R = pon({}, { "memoria/a": { t: "le gusta el arroz", fecha: hoy, de: "nutricion" }, "memoria/b": { t: "vive solo", fecha: hoy } }), c = contexto(R, new Date(), [], { ve: ["memoria"], de: "entreno" });
+    expect(c).toContain("vive solo"); expect(c).not.toContain("arroz");
+  });
+  it("al pasar un mensaje contesta el otro, no se pierde lo hecho ni se repite", async () => {
+    const f = falso([{ usa: ["peso", { kg: 74 }] }, { usa: ["pasa", { a: "entreno", nota: "le duele el codo" }] }, { t: "Para." }]), m = [];
+    await conversa({ redis, R: {}, b: { con: "dia", mensajes: [{ de: "yo", t: "peso 74 y me duele el codo" }] }, manda: (x) => m.push(x), cliente: f });
+    expect(m.filter((x) => x.con).map((x) => x.con)).toEqual(["dia", "entreno"]);
+    expect(m.filter((x) => x.c).length).toBe(1); expect(m.at(-1)).toMatchObject({ fin: 1 }); expect(m.at(-1).usd).toBeCloseTo(0.009);
+    const u = JSON.stringify(f.pet[2].messages); expect(f.pet[2].messages.length).toBe(1); expect(u).toContain("le duele el codo"); expect(u).toContain("Peso: 74 kg");
+  });
+  it("nadie usa una herramienta que no es suya", async () => {
+    const f = falso([{ usa: ["plan", { plan: { titulo: "x", nutricion: { kcal: 2900 } } }] }, { t: "No puedo." }]), m = [];
+    await conversa({ redis, R: {}, b: { con: "taller", mensajes: [{ de: "yo", t: "x" }] }, manda: (x) => m.push(x), cliente: f });
+    expect(m.some((x) => x.c)).toBe(false);
+  });
+  it("al ordenar la memoria no se toca lo tuyo ni lo de tus asesores", () => {
+    const R = pon({}, { "memoria/mia": { t: "a", fecha: hoy, mio: true }, "memoria/fija": { t: "b", fecha: hoy, fijo: true }, "memoria/x": { t: "c", fecha: hoy } });
+    const c = aplicaOrden(R, { resumen: "r", anade: [{ t: "C", de: "todos" }, { t: "nuevo", de: "entreno" }], cambia: [{ id: "fija", t: "z" }], borra: ["mia", "x", "nada"] }, { hoy, hasta: 9 }), k = Object.keys(c);
+    expect(c["hilo/resumen"]).toEqual({ t: "r", hasta: 9 }); expect(c["memoria/x"]).toBeNull(); expect(k).not.toContain("memoria/mia"); expect(k).not.toContain("memoria/fija"); expect(k.length).toBe(3);
+    expect(aplicaOrden(R, { resumen: "r" }, { hoy, hasta: 9 })).toBeNull();
+  });
+  it("el plan trae memoria y al repetirlo no se duplica", () => {
+    const p = { titulo: "x", memoria: { nutricion: ["uno", "dos"] } }; expect(revisa(p)).toEqual([]); expect(revisa({ titulo: "x", memoria: { otro: ["a"] } }).length).toBe(1);
+    let R = pon({}, aplica(p, {}, hoy)); R = pon(R, aplica({ titulo: "x", memoria: { nutricion: ["tres"] } }, R, hoy)); expect(memoria(R).map((m) => m.t)).toEqual(["tres"]);
+  });
+  it("lo fácil lo contesta la app, y ante la duda no", () => {
+    const d = new Date(), a = (t) => atajo(t, {}, d);
+    expect(a("Peso 74,3").cambios["peso/" + hoy]?.kg ?? JSON.stringify(a("Peso 74,3").cambios)).toSatisfy((x) => x === 74.3 || String(x).includes("74.3"));
+    expect(Object.values(a("Añade yogur y kiwis a la compra").cambios).length).toBe(2);
+    expect(a("¿Cuántas calorías llevo?").t).toMatch(/kcal/);
+    for (const t of ["He comido una hamburguesa", "¿Qué ceno si estoy malo?", "peso mucho", "Peso 743", "¿Cuántas calorías llevo de más?"]) expect(a(t), t).toBeNull();
   });
 });
 
