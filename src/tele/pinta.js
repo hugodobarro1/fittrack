@@ -88,25 +88,25 @@
     }
   };
 
-  // En calma, sin nadie delante: lo mismo que cuentan las pantallas, dicho en voz baja. Sin botones.
-  function et(x, clase) { return '<p class="et ' + (clase || "") + en(1) + '">' + e(x) + '<i class="pl"><svg viewBox="0 0 200 9" preserveAspectRatio="none"><path d="M1 5.6C22 3.2 48 2.6 74 3.700S126 5.2 150 3.4 186 1.8 199 2.6C187 3.6 172 4.9 151 6S102 6.8 74 6 20 6 1 5.6Z"/></svg></i></p>'; }
-  function tit(x) { return '<h2 class="ti1' + en(2) + '">' + e(x) + "</h2>"; }
-  function sub1(x) { return x ? '<p class="de1' + en(3) + '">' + e(x) + "</p>" : ""; }
-  function li(a, b, c) { return '<div class="li1">' + (a ? "<i>" + e(a) + "</i>" : "") + (c ? "<em>" + e(c) + "</em>" : "") + e(b) + "</div>"; }
+  // En calma, sin nadie delante: nada se queda quieto. Un título y la hora flotan, y lo demás aparece, pasa y se borra, de uno en uno.
+  // Es otro diseño, no el mismo con menos luz: así lo piden las guías de pantallas OLED. Aquí se dice qué cuenta cada escena.
+  function tr(et, n, sub, dib, clase) { return { et: et, n: n, sub: sub, dib: dib, clase: clase }; }
   var C = {
-    hoy: function (p) { var y = p.y; if (!y) return et("Hoy") + tit("Por hoy, nada más"); return dib(y.dib) + et(y.cuando) + tit(y.n) + sub1(y.sub) + (p.luego.length ? '<div class="vent' + en(4) + '">' + lista(p.luego.slice(0, 3), function (i) { return li(i.hora, i.n); }) + "</div>" : "") + (p.aviso ? '<p class="de1' + en(4) + '" style="margin-top:1em">' + e(p.aviso.n) + "</p>" : ""); },
-    dia: function (p) { return et("Lo que llevas") + tit(mil(p.kcal) + " de " + mil(p.meta) + " kcal") + sub1(p.prot + " de " + p.metaProt + " g de proteína") + '<div class="' + en(4) + '">' + camino(p) + "</div>"; },
-    compra: function (p) { if (!p.total) return et("Compra") + tit("No te falta nada"); return et("Compra") + tit(p.total + (p.total === 1 ? " cosa" : " cosas") + " por comprar") + '<div class="' + en(3) + '">' + ventana('<div class="do1">' + lista(p.l, function (x) { return li("", x.n); }) + "</div>") + "</div>"; },
-    calendario: function (p) { return et("Agenda") + '<div class="tr1' + en(2) + '">' + lista(p.dias.slice(0, 3), function (d) { return '<div><p class="de1">' + e(d.n) + '</p><h2 class="ti1">' + d.d + "</h2>" + (lista(d.l.slice(0, 4), function (x) { return li(x.hora || "Todo el día", x.n); }) || li("", "Libre")) + "</div>"; }) + "</div>"; },
-    entreno: function (p) { return et((p.hecho ? "Hoy, hecho. " : "") + p.cuando, "rj") + tit(p.n) + sub1(p.sub) + '<div class="' + en(4) + '">' + ventana(lista(p.l, function (x) { return li("", x.n, x.texto); })) + "</div>"; }
+    hoy: function (p) { var y = p.y, l = [], i; if (!y) return { et: "Hoy", n: "Por hoy, nada más", l: l }; l.push({ gran: y.dib }); for (i = 0; i < p.luego.length && i < 5; i++) l.push(tr(p.luego[i].hora, p.luego[i].n)); if (p.aviso) l.push(tr("Ojo", p.aviso.n, p.aviso.sub, "", "rj")); return { et: y.cuando, n: y.n, sub: y.sub, l: l }; },
+    dia: function (p) { var l = [tr("Proteína", p.prot + " de " + p.metaProt + " g")], i; for (i = 0; i < p.l.length && i < 8; i++) l.push(tr(p.l[i].hora, p.l[i].n, p.l[i].ok ? "Hecho" : "", "", p.l[i].ok ? "ap" : "")); return { et: "Lo que llevas", num: mil(p.kcal), sub: "de " + mil(p.meta) + " kcal", l: l }; },
+    compra: function (p) { var l = [], i; for (i = 0; i < p.l.length; i++) l.push(tr("", p.l[i].n, p.l[i].texto, p.l[i].dib)); return p.total ? { et: "Compra", num: String(p.total), sub: p.total === 1 ? "cosa por comprar" : "cosas por comprar", l: l } : { et: "Compra", n: "No te falta nada", l: l }; },
+    calendario: function (p) { var l = [], i, j, d; for (i = 0; i < p.dias.length; i++) for (d = p.dias[i], j = 0; j < d.l.length && j < 4; j++) if (l.length < 11) l.push(tr(d.n + (d.l[j].hora ? ", " + d.l[j].hora : ""), d.l[j].n)); return { et: "Agenda", num: String(p.dias[0].d), sub: l.length ? "" : "Nada apuntado", l: l }; },
+    entreno: function (p) { var l = p.dib ? [{ gran: p.dib }] : [], i; for (i = 0; i < p.l.length; i++) l.push(tr("", p.l[i].n, p.l[i].texto)); return { et: (p.hecho ? "Hoy, hecho. " : "") + p.cuando, n: p.n, sub: p.sub, l: l, clase: " ne1" }; }
   };
-  function calma(d, i, k) {
-    var p = d.pases[i], m = d.musica, so = m && m.n && m.play ? '<div class="so"><span class="tapa">' + (m.img ? '<img src="' + e(m.img) + '" alt="">' : "") + "</span><b>" + e(m.n) + '</b><small>' + (g.LogoTele || "") + e(m.a) + "</small></div>" : "";
-    return '<div class="ca ' + ["c0", "c1x", "c2x", "c3x"][k % 4] + (p.t === "hoy" && p.y ? " con1" : "") + (p.t === "entreno" ? " ne1" : "") + '"><div class="cc"><span class="ho">' + e(d.hora) + "</span>" + so + "</div>" + C[p.t](p) + "</div>";
+  function trazo(c) { return '<i class="pl ' + (c || "") + '"><svg viewBox="0 0 200 9" preserveAspectRatio="none"><path d="M1 5.6C22 3.2 48 2.6 74 3.7S126 5.2 150 3.4 186 1.8 199 2.6C187 3.6 172 4.9 151 6S102 6.8 74 6 20 6 1 5.6Z"/></svg></i>'; }
+  function calma(p, k) {
+    var c = C[p.t](p);
+    return '<div class="ca k' + (k % 4) + (c.clase || "") + '"><div class="ct"><div class="flo"><p class="et">' + e(c.et) + trazo(c.clase ? "rj" : "") + "</p>" + (c.num ? '<div class="nu">' + e(c.num) + "</div>" : '<h2 class="ti1">' + e(c.n) + "</h2>") + (c.sub ? '<p class="de1">' + e(c.sub) + '</p>' : "") + '</div></div><div class="cc"><div class="flo re"><span class="ho"></span><div class="so"></div></div></div><div class="sat"></div></div>';
   }
+  function trozo(x) { return x.gran ? dib(x.gran) : (x.dib ? '<svg class="mi" viewBox="6 6 60 60">' + x.dib + "</svg>" : "") + (x.et ? '<p class="et">' + e(x.et) + "</p>" : "") + '<p class="na">' + e(x.n) + "</p>" + (x.sub ? '<p class="de1">' + e(x.sub) + "</p>" : ""); }
   function negro(d, i) { return d.modo === "vivo" || d.modo === "cinta" || (d.modo === "pases" && d.pases[i].t === "entreno"); }
   function cuantos(d) { return d.modo === "pases" ? d.pases.length : 1; }
-  var CALMA = 180000; // sin tocarla tres minutos, se calma
+  var CALMA = 60000, CADA = 3300, VIDA = 9500; // sin tocarla un minuto, se calma; cada cuánto sale un trozo y cuánto dura
   function dentro(d, i) { return d.modo === "pases" ? P[d.pases[i].t](d.pases[i]) : M[d.modo](d); }
 
   // --- El motor: una caja, unos datos y un mando. Lo usan la tele y la vista previa del móvil.
@@ -119,8 +119,8 @@
     function foco() { var r = caja.getRootNode && caja.getRootNode(); return r && r.activeElement || document.activeElement; }
     function t() { return new Date().getTime(); }
     function pon(x, h) { if (x._h !== h) { x._h = h; x.innerHTML = h; return true; } return false; }
-    function traza() { // los dibujos se dibujan solos
-      var l = caja.querySelectorAll("[data-traza]"), i;
+    function traza(d) { // los dibujos se dibujan solos
+      var l = d ? d.querySelectorAll("path") : caja.querySelectorAll("[data-traza]"), i;
       for (i = 0; i < l.length; i++) (function (x) { var L = 0; try { L = Math.ceil(x.getTotalLength()); } catch (er) {} if (!L) return; x.style.strokeDasharray = L + " " + L; x.style.strokeDashoffset = L; x.getBoundingClientRect(); x.style.webkitTransition = "stroke-dashoffset 1.9s ease-out .15s"; x.style.transition = "stroke-dashoffset 1.9s ease-out .15s"; x.style.strokeDashoffset = 0; setTimeout(function () { x.style.strokeDasharray = ""; }, 2300); })(l[i]);
     }
     // Lo que toca enseñar: las pantallas de siempre o, si se ha abierto, el entreno en curso
@@ -136,7 +136,21 @@
       })();
       salta = function () { clearTimeout(contando); i = 9; pasos = []; grito.innerHTML = ""; grito.className = "grito"; contando = null; late(); };
     }
-    var salta = null, cursaba = null;
+    var salta = null, cursaba = null, sat = { i: 0, prox: 0, fila: 0 };
+    // La hora y la canción de la escena en calma, que cambian sin rehacerla
+    function compas() {
+      var x = cuerpo.querySelector(".ho"), y = cuerpo.querySelector(".so"), m = datos.musica; if (!x) return;
+      pon(x, e(datos.hora)); pon(y, m && m.n && m.play ? '<span class="tapa">' + (m.img ? '<img src="' + e(m.img) + '" alt="">' : "") + "</span><b>" + e(m.n) + "</b><small>" + (g.LogoTele || "") + e(m.a) + "</small>" : "");
+    }
+    // Lo que va pasando a su lado: uno cada poco, en alturas distintas, y se borra solo
+    function suelta() {
+      var c = cuerpo.querySelector(".sat"), l, x, d, h = t(); if (!c) return;
+      while (c.firstChild && h - c.firstChild._t > VIDA) c.removeChild(c.firstChild);
+      l = C[V.pases[pase].t](V.pases[pase]).l; if (sat.i >= l.length || h < sat.prox) return;
+      x = l[sat.i++]; sat.prox = h + CADA; d = document.createElement("div"); d._t = h; d.className = "tz " + (x.clase || "") + (x.gran ? " gran1" : "");
+      d.style.top = (x.gran ? 7 : [3.5, 16, 28.5][sat.fila % 3] + Math.random() * 3) + "em"; d.style.left = Math.random() * 5 + "em"; sat.fila += x.gran ? 0 : 1; if (x.gran) sat.prox += 5200;
+      d.innerHTML = trozo(x); c.appendChild(d); traza(d);
+    }
     // Desde cuándo no la toca nadie
     function ocio() { return Math.max(toco, raton, uso); }
     function clase() {
@@ -151,19 +165,21 @@
     function ajusta() { var w = caja.offsetWidth, h = caja.offsetHeight, k = Math.round(Math.min(w / 80, h / 45) * 100) / 100; if (!w || !h || k === talla) return; talla = k; caja.style.fontSize = k + "px"; if (puesto) mide(); }
     function mide() { // cuánto dura: lo que tarde en enseñarse entera
       var v = caja.querySelectorAll("[data-ventana]"), i, m = 0; for (i = 0; i < v.length; i++) { v[i]._resto = Math.max(0, v[i].firstChild.offsetHeight - v[i].clientHeight); if (v[i]._resto < 6) v[i]._resto = 0; m = Math.max(m, v[i]._resto); }
-      v = quieta && cuerpo.querySelector(".ca"); if (v && (v.offsetTop < 0 || v.offsetTop + v.offsetHeight > cuerpo.clientHeight)) { v.style.top = "0"; v.style.bottom = "auto"; }
-      dura = Math.max(quieta ? 24000 : 15000, m ? 7500 + m / (talla * 1.7) * 1000 : 0);
+     
+      if (quieta) { dura = Math.max(16000, C[V.pases[pase].t](V.pases[pase]).l.length * CADA + VIDA); return; }
+      dura = Math.max(15000, m ? 7500 + m / (talla * 1.7) * 1000 : 0);
     }
     function pinta(entra) {
       if (!datos || sale) return;
       if (pase >= cuantos(V)) pase = 0;
       var f = foco(), dentroF = f && caja.contains(f) && f.getAttribute("data-hacer"), h, i, b, x = null;
-      ajusta(); clase(); if (sale) return; h = quieta ? calma(V, pase, vez) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
+      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
       if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<i style="width:' + (90 / V.pases.length) + '%"><b class="' + (k < pase ? "ya" : k === pase ? "va" : "") + '"></b></i>'; }); } } else { barra.innerHTML = ""; barra._n = ""; }
-      if (h === puesto && !entra) return;
+      if (h === puesto && !entra) { if (quieta) compas(); return; }
       var sitio = [], ve = cuerpo.querySelectorAll("[data-ventana]"); if (!entra) for (i = 0; i < ve.length; i++) sitio.push(ve[i].scrollTop);
       puesto = h; if (V.modo !== "pases") indice = -1; cuerpo.className = "cuerpo " + (quieta ? "" : V.modo === "pases" ? V.pases[pase].t : V.modo) + (entra ? " entra" : ""); cuerpo.innerHTML = h; if (entra) desde = t(); ve = cuerpo.querySelectorAll("[data-ventana]"); for (i = 0; i < sitio.length && i < ve.length; i++) ve[i].scrollTop = sitio[i];
+      if (quieta) { sat = { i: 0, prox: t() + 1500, fila: vez }; compas(); }
       if (entra) { traza(); mide(); var va = barra.querySelector(".va"); if (va) { va.style.webkitAnimationDuration = va.style.animationDuration = dura + "ms"; } } else mide();
       late();
       b = botones(); if (dentroF) { for (i = 0; i < b.length; i++) if (b[i].getAttribute("data-hacer") === dentroF) x = b[i]; if (!x && indice >= 0 && V.modo === "pases") x = b[Math.min(indice, b.length - 1)]; }
@@ -242,7 +258,7 @@
       return true;
     }
     var tic = setInterval(function () {
-      if (!datos) return; n++; var fin = late();
+      if (!datos) return; n++; var fin = late(); if (quieta && !sale) suelta();
       if (n % 8 === 0) { clase(); ajusta(); } if (mus && n % 3 === 0) mus.tic();
       if (V.modo === "pases" && !musica() && t() - toco > 25000 && t() - raton > 6000 && t() - cambio > dura) a(pase + 1);
       if (contando || t() - aviso < 2500) return;
