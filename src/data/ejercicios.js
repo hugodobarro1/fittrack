@@ -98,7 +98,7 @@ export const WORKOUT_TEMPLATES = {
 
 // La vuelta va antes que el fallo: los tendones necesitan unas semanas. `ultimo` cambia el último ejercicio de la sesión.
 export const FASES = {
-  vuelta: { n: "Volver", series: ["normal", "normal"], reps: [8, 12], pausa: 120, min: 35, ultimo: { pausa: 90 }, dura: 8,
+  vuelta: { n: "Volver", series: ["normal", "normal"], reps: [8, 12], pausa: 120, min: 35, ultimo: { pausa: 90 }, dura: 9,
     lema: "2 series por ejercicio. Para cuando aún te saldrían 3 repeticiones más." },
   construir: { n: "Construir", series: ["normal"], puestos: [3, 3, 3, 3, 2], reps: [8, 12], pausa: 120, min: 40, ultimo: { pausa: 90 }, dura: 9,
     lema: "3 series en los ejercicios grandes. Para cuando te salgan 1 o 2 más." },
@@ -114,7 +114,7 @@ export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura
 const MAS = "2 series de 3 dominadas fáciles y 2 planchas de 30 a 60 segundos";
 export const CINTA = {
   calienta: 5, suave: 4, andar: 5.2, trotar: 7,
-  pasos: [{ dura: 4, rondas: 6, corre: 1, anda: 2 }, { dura: 6, rondas: 6, corre: 2, anda: 2 }, { dura: 6, rondas: 5, corre: 3, anda: 2 }, { dura: 6, rondas: 4, corre: 5, anda: 2 }, { dura: 6, rondas: 2, corre: 10, anda: 2 }, { rondas: 1, corre: 20, anda: 0 }],
+  pasos: [{ dura: 6, rondas: 6, corre: 1, anda: 2 }, { dura: 6, rondas: 6, corre: 2, anda: 2 }, { dura: 6, rondas: 5, corre: 3, anda: 2 }, { dura: 6, rondas: 4, corre: 5, anda: 2 }, { dura: 6, rondas: 2, corre: 10, anda: 2 }, { rondas: 1, corre: 20, anda: 0 }],
   extra: { vuelta: "2 planchas de 20 a 40 segundos", construir: MAS, construir2: MAS, heavy: MAS }, // según la fase de fuerza
 };
 
