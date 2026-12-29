@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, List, Minus, Plus, X } from "lucide-react";
 import { Chips, di, fluido, Hoja, ir, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
 import Cuenta from "../ui/Cuenta.jsx";
+import Cifras from "../ui/Cifras.jsx";
 import CintaViva, { pita } from "../ui/Cinta.jsx";
 import Figura from "../ui/Figura.jsx";
 import { MATIZ } from "../lib/figuras.js";
@@ -69,7 +70,7 @@ function Calienta({ v, espera, listo }) {
   const pasa = () => (sig ? fluido(() => A.vivo((y) => ({ ...y, asalto: { i: i + 1, fin: Date.now() + ASALTO[i + 1] * 1000 } })), "paso") : listo());
   useEffect(() => { if (!c && !espera) A.vivo((y) => ({ ...y, asalto: { i: 0, fin: Date.now() + ASALTO[0] * 1000 } })); }, [c, espera]);
   useEffect(() => { if (!c || espera) return; if (q === 0) { pita(2); navigator.vibrate?.([200, 100, 200]); pasa(); } else if (q <= 3) pita(1); }, [q, i]);
-  return <><div className="cuerpo asalto"><p className="ronda">Calentamiento {i + 1} de {WARMUP_STEPS.length}</p><h1 key={i}>{p.name}</h1><b className={"crono" + (q <= 3 ? " ya" : "")} role="timer"><span key={q <= 3 ? q : "n"}>{reloj(q)}</span></b>
+  return <><div className="cuerpo asalto"><p className="ronda">Calentamiento {i + 1} de {WARMUP_STEPS.length}</p><h1 key={i}>{p.name}</h1><b className="crono" role="timer"><Cifras t={q <= 3 ? String(q) : reloj(q)} ya={q <= 3} /></b>
     <p className="cuanto">{p.duration}</p><p className="flojo">{p.cues[0]}</p></div>
     <footer className="abajo"><button type="button" className="pri" onClick={pasa}>{sig ? "Siguiente" : "A pelear"}</button><button type="button" className="enlace" onClick={listo}>Ya he calentado</button><p>{sig ? `Luego, ${sig.name.toLowerCase()}` : `Empiezas con ${v.ejercicios[0].n.toLowerCase()}`}</p></footer></>;
 }
@@ -97,7 +98,7 @@ function Pausa({ R, v, ej }) {
   const kg = prev?.t === e.series[si].t && prev?.kg ? prev.kg : g.kg;
   useEffect(() => { if (q > 0 && q <= 3) pita(1); }, [q]);
   return <><div className="cuerpo pausa">
-    <div className={"aro" + (q <= 3 ? " ya" : "")} role="timer"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" className="v" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, ms / (v.total || 90000))) }} /></svg><b key={q <= 3 ? q : "n"}>{q <= 3 ? q : reloj(q)}</b><span>{q <= 3 ? "Prepárate" : "Descansa"}</span></div>
+    <div className={"aro" + (q <= 3 ? " ya" : "")} role="timer"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" className="v" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, ms / (v.total || 90000))) }} /></svg><b><Cifras t={q <= 3 ? String(q) : reloj(q)} ya={q <= 3} /></b><span>{q <= 3 ? "Prepárate" : "Descansa"}</span></div>
     {h && h.t !== "aprox" && <fieldset className="rir"><legend>¿Cuántas más te salían?</legend>{[0, 1, 2, 3].map((n) => <button type="button" key={n} aria-pressed={h.rir === n} onClick={() => A.vivo((x) => { x.ejercicios[x.hecha[0]].series[x.hecha[1]].rir = n; return x; })}>{n === 3 ? "3+" : n}</button>)}</fieldset>}
     <div className="viene"><Figura n={e.n} size={76} /><span><small>Luego</small><b>{e.n}</b><small>Serie {si + 1} de {e.series.length}{kg ? `, ${n1(kg)} kg` : ""}</small></span></div></div>
     <footer className="abajo"><div className="par"><button type="button" className="sec" onClick={() => A.vivo((x) => ({ ...x, descanso: (x.descanso || Date.now()) + 30000, total: (x.total || 90000) + 30000 }))}>+30 s</button><button type="button" className="pri" onClick={sigue}>Seguir ya</button></div>

@@ -5,6 +5,7 @@ import { cinta, tramoDe } from "../lib/motor.js";
 import { di, useAhora } from "./comun.jsx";
 import * as A from "../lib/acciones.js";
 import Figura from "./Figura.jsx";
+import Cifras from "./Cifras.jsx";
 
 let audio;
 export function pita(veces = 3) { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); Array.from({ length: veces }, (_, i) => i * 0.35).forEach((t) => { const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = 880; o.connect(v).connect(audio.destination); v.gain.setValueAtTime(0.25, audio.currentTime + t); v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.3); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.3); }); } catch { /* sin sonido */ } }
@@ -22,7 +23,7 @@ export default function CintaViva({ R }) {
     <p>{x.fin ? "Has terminado" : v.parado ? "En pausa" : T.t === "corre" ? `Trote ${T.vuelta} de ${v.rondas}` : T.t === "anda" ? "Recupera" : T.t === "calienta" ? "Calienta" : "Baja el ritmo"}</p>
     {!x.fin && <div className="gesto"><Figura n="Trote" size="100%" /></div>}
     <h1>{x.fin ? "Victoria" : T.t === "corre" ? "Trota" : "Anda"}</h1>
-    <b role="timer">{x.fin ? `${Math.round(x.total / 60)} min` : reloj(x.quedan)}</b>
+    <b role="timer">{x.fin ? `${Math.round(x.total / 60)} min` : <Cifras t={reloj(x.quedan)} />}</b>
     <p>{x.fin ? v.extra ? "Ahora, " + v.extra : "" : `Pon la cinta a ${String(T.kmh).replace(".", ",")} km/h.${T.t === "corre" ? " Tienes que poder hablar." : ""}`}</p>
     <div className="tramos" aria-hidden="true">{v.tramos.map((t, i) => <i key={i} className={t.t} style={{ flex: t.s }}><i style={{ width: `${x.fin || i < x.i ? 100 : i > x.i ? 0 : (1 - x.quedan / t.s) * 100}%` }} /></i>)}</div>
     <p className="sig">{!x.fin && (sig ? `Después: ${sig.t === "corre" ? "trota" : "anda"} ${reloj(sig.s)}. ` : "")}{!x.fin && `Quedan ${Math.ceil((x.total - x.van) / 60)} min en total.`}</p>
