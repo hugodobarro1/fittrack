@@ -208,3 +208,12 @@ describe("fase que pide confirmación", () => {
     expect(m[1].parte).toBe(0);
   });
 });
+
+it("no toca las calorías al empezar un plan ni si la cintura llega al tope", () => {
+  const p = (x = {}, n = {}) => r({ "cfg/perfil": SUBE, "cfg/nutricion": n, ...Object.fromEntries([0, 7, 14, 21, 28].map((d) => ["peso/" + masDias("2026-12-01", d), { kg: 75, ...x }])) });
+  expect(tendencia(p({ cintura: 90 }), HOY).paso).toBeGreaterThan(0);
+  expect(tendencia(p({ cintura: 90 }, { cinturaMax: 90 }), HOY).paso).toBe(0);
+  expect(tendencia(p({ cintura: 89 }, { cinturaMax: 90 }), HOY).paso).toBeGreaterThan(0);
+  expect(tendencia(p({}, { ajusteDesde: "2026-12-20" }), HOY)).toBe(null);
+  expect(aRegistros({ titulo: "x", nutricion: { semanasSinAjuste: 3 } }, {}, HOY)["cfg/nutricion"]).toEqual({ ajusteDesde: "2027-01-19" });
+});

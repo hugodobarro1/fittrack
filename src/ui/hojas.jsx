@@ -147,11 +147,12 @@ export function Cocinar({ rid, inicial, cerrar, mide }) {
 }
 
 export function Pesar({ cerrar }) {
-  const R = useR(), [kg, pon] = useState(String(pesoActual(R)).replace(".", ","));
-  const n = parseFloat(kg.replace(",", "."));
+  const R = useR(), [kg, pon] = useState(String(pesoActual(R)).replace(".", ",")), [ci, ponC] = useState("");
+  const n = parseFloat(kg.replace(",", ".")), c = parseFloat(ci.replace(",", "."));
   return (
-    <Hoja titulo="¿Cuánto pesas hoy?" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!(n > 35 && n < 250)} onClick={() => { di("Peso guardado", A.pesar(n)); cerrar(); }}>Guardar</button>}>
+    <Hoja titulo="¿Cuánto pesas hoy?" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!(n > 35 && n < 250)} onClick={() => { di("Peso guardado", A.pesar(n, c > 40 && c < 200 ? c : null)); cerrar(); }}>Guardar</button>}>
       <label className="peso"><input id="peso" inputMode="decimal" value={kg} onChange={(e) => pon(e.target.value)} aria-label="Peso en kilos" onFocus={(e) => e.target.select()} />kg</label>
+      <label>Cintura en cm, una vez al mes (opcional)<input id="cintura" inputMode="decimal" value={ci} onChange={(e) => ponC(e.target.value)} placeholder="A la altura del ombligo" /></label>
       <p className="flojo">Mejor en ayunas y siempre el mismo día de la semana. Con cuatro pesajes ajusto las calorías a cómo responde tu cuerpo.</p>
     </Hoja>
   );

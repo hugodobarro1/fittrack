@@ -5,7 +5,7 @@ import { difDias } from "./fecha.js";
 // Valores neutros: los reales viven solo en los registros de la casa, nunca en el código.
 export const PERFIL = { edad: 30, altura: 175, peso: 75, meta: 75, semanas: 20, actividad: 1.45, ajuste: 0 };
 export const perfil = (R) => ({ ...PERFIL, ...val(R, "cfg/perfil", {}) });
-export const pesos = (R) => lista(R, "peso/").map((x) => ({ fecha: x.id, kg: x.kg })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+export const pesos = (R) => lista(R, "peso/").map((x) => ({ fecha: x.id, kg: x.kg, cintura: x.cintura })).sort((a, b) => a.fecha.localeCompare(b.fecha));
 export const pesoActual = (R) => { const p = pesos(R); return p.length ? p[p.length - 1].kg : perfil(R).peso; };
 
 // Mifflin-St Jeor (hombre) x actividad + ritmo (7700 kcal por kg) + lo aprendido de tu báscula.
@@ -26,7 +26,8 @@ export function objetivos(R) {
 
 // ¿La báscula va como debería? Con 4 pesajes en 2-5 semanas, recta de mínimos cuadrados.
 export function tendencia(R, hoy) {
-  const p = pesos(R).filter((x) => difDias(x.fecha, hoy) <= 35);
+  // Tras empezar un plan, las primeras semanas suben sobre todo agua: `ajusteDesde` las deja fuera.
+  const N = val(R, "cfg/nutricion", {}), p = pesos(R).filter((x) => difDias(x.fecha, hoy) <= 35 && (!N.ajusteDesde || x.fecha >= N.ajusteDesde));
   if (p.length < 4 || difDias(p[0].fecha, p[p.length - 1].fecha) < 14) return null;
   const xs = p.map((x) => difDias(p[0].fecha, x.fecha)), ys = p.map((x) => x.kg);
   const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
@@ -35,7 +36,8 @@ export function tendencia(R, hoy) {
   const ultimo = perfil(R).ajusteFecha;
   const toca = Math.abs(dif) > 0.12 && (!ultimo || difDias(ultimo, hoy) >= 14);
   const paso = Math.max(-200, Math.min(200, Math.round((dif * 7700) / 7 / 50) * 50));
-  return { real, quiere, paso: toca ? paso : 0 };
+  const cintura = pesos(R).findLast((x) => x.cintura)?.cintura, tope = N.cinturaMax && cintura >= N.cinturaMax;
+  return { real, quiere, paso: toca && !(tope && paso > 0) ? paso : 0 };
 }
 
 export function macros(ings) {

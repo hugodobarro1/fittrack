@@ -35,6 +35,8 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   const N = p.nutricion || {};
   if ("kcal" in N) mal(entre(N.kcal, 1500, 5000), "Las kcal deben estar entre 1500 y 5000.");
   if ("prot" in N) mal(entre(N.prot, 40, 350), "La proteína está fuera de rango.");
+  if ("semanasSinAjuste" in N) mal(entre(N.semanasSinAjuste, 0, 12), "Las semanas sin ajuste están fuera de rango.");
+  if ("cinturaMax" in N) mal(entre(N.cinturaMax, 50, 200), "La cintura máxima está fuera de rango.");
   if (N.metas) mal(Array.isArray(N.metas) && N.metas.every((m) => txt(m.id) && txt(m.n) && (entre(m.min, 0, 14) || entre(m.max, 0, 14))), "Las metas de la semana no valen.");
   if (N.semana) for (const [d, m] of Object.entries(N.semana)) mal(/^[0-6]$/.test(d) && obj(m) && Object.entries(m).every(([s, x]) => SLOTS.includes(s) && [x].flat().every((id) => id in RECETAS || p.recetas?.[id] || conoce.includes(id))), `Semana: el día "${d}" tiene un momento o un plato que no conozco.`);
   for (const [id, r] of Object.entries(p.recetas || {})) {
@@ -74,6 +76,8 @@ export function resumen(p) {
   if (p.horario) o.push("Tu horario: " + Object.entries(p.horario).map(([k, v]) => `${{ despertar: "te levantas", dormir: "te acuestas", entreno: "entrenas", cocina: "cocinas", cocinaFinde: "cocinas en fin de semana", diasEntreno: "días de fuerza", diasCinta: "días de cinta", diasCocina: "días de cocina" }[k] || k.toLowerCase()} ${Array.isArray(v) ? v.map((d) => DIAS[d].toLowerCase()).join(", ") : v}`).join(", "));
   if (N?.kcal) o.push(`${N.kcal} kcal al día`);
   if (N?.prot) o.push(`${N.prot} g de proteína al día`);
+  if (N?.semanasSinAjuste) o.push(`Las calorías no se tocan en ${N.semanasSinAjuste} semanas, mientras te adaptas`);
+  if (N?.cinturaMax) o.push(`Si tu cintura llega a ${N.cinturaMax} cm, no se suben las calorías`);
   (N?.metas || []).forEach((m) => o.push(`${m.n}: ${m.min !== undefined ? `${m.min} o más` : `${m.max} como mucho`} a la semana`));
   const plato = (id) => p.recetas?.[id]?.n || RECETAS[id]?.n || id;
   if (N?.semana) o.push(...Object.entries(N.semana).map(([d, m]) => `${DIAS[d]}: ${["Comida", "Cena"].filter((s) => m[s]).map((s) => [m[s]].flat().map(plato).join(" o ")).join(". Cena: ")}`));
@@ -95,7 +99,10 @@ export function aRegistros(p, R, hoy) {
   if (p.perfil) mezcla("cfg/perfil", { ...perfil(R), ...p.perfil, ajuste: 0 });
   if (p.horario) mezcla("cfg/horario", p.horario);
   if (p.gustos) mezcla("cfg/gustos", p.gustos);
-  if (p.nutricion) { mezcla("cfg/nutricion", p.nutricion); if (p.nutricion.kcal && !p.perfil) mezcla("cfg/perfil", { ...perfil(R), ajuste: 0 }); }
+  if (p.nutricion) {
+    const { semanasSinAjuste: w, ...N } = p.nutricion;
+    mezcla("cfg/nutricion", w === undefined ? N : { ...N, ajusteDesde: masDias(hoy, 7 * w) });
+    if (p.nutricion.kcal && !p.perfil) mezcla("cfg/perfil", { ...perfil(R), ajuste: 0 }); }
   if (p.suplementos) for (const [id, s] of Object.entries(p.suplementos)) mezcla("cfg/suplementos", { ...c["cfg/suplementos"], [id]: { stock: null, ...val(R, "cfg/suplementos", {})[id], ...s } });
   if (p.entreno) {
     const { dias, ...T } = p.entreno;
@@ -113,7 +120,7 @@ export function aRegistros(p, R, hoy) {
 export function informe(R, hoy) {
   const d0 = masDias(hoy, -27), P = perfil(R), o = objetivos(R), g = gustos(R), h = horario(R), rs = recetas(R), n = (x) => Math.round(x * 10) / 10, L = [];
   L.push(`Informe del ${d0} al ${hoy}`, `Datos: ${P.edad} años, ${P.altura} cm, de ${P.peso} a ${P.meta} kg en ${P.semanas} semanas. Objetivo: ${o.kcal} kcal y ${o.prot} g de proteína (ajuste ${P.ajuste}).`);
-  L.push("Peso: " + (pesos(R).filter((x) => x.fecha >= d0).map((x) => `${x.fecha} ${x.kg}`).join("; ") || "sin datos"));
+  L.push("Peso: " + (pesos(R).filter((x) => x.fecha >= d0).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura} cm)` : ""}`).join("; ") || "sin datos"));
   const dias = Array.from({ length: 28 }, (_, i) => masDias(d0, i)).map((f) => ({ f, c: comidos(R, f), e: extras(R, f) })).filter((x) => Object.keys(x.c).length || x.e.length);
   L.push(`Días con comidas marcadas: ${dias.length} de 28.`);
   if (dias.length) { const t = suma(dias.map((x) => suma([...Object.values(x.c).map((c) => c.m), ...x.e]))); L.push(`Media de lo marcado: ${Math.round(t.kcal / dias.length)} kcal y ${Math.round(t.p / dias.length)} g de proteína.`); }

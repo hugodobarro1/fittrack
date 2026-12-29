@@ -69,7 +69,7 @@ export function gusta(id, que) { // que: fav | vetadas
   const g = { fav: [], vetadas: [], ...val(estado(), "cfg/gustos", {}) }, otro = que === "fav" ? "vetadas" : "fav";
   return escribe({ "cfg/gustos": { ...g, [que]: g[que].includes(id) ? g[que].filter((x) => x !== id) : [...g[que], id], [otro]: g[otro].filter((x) => x !== id) } });
 }
-export const pesar = (kg) => escribe({ ["peso/" + hoy()]: { kg } });
+export const pesar = (kg, cintura) => escribe({ ["peso/" + hoy()]: { kg, ...(cintura ? { cintura } : {}) } });
 export const ajustar = (paso) => { const p = perfil(estado()); return escribe({ "cfg/perfil": { ...p, ajuste: p.ajuste + paso, ajusteFecha: hoy() } }); };
 
 // ── Entreno en vivo: un solo registro que comparten el móvil y la tele ──────

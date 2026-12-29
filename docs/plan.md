@@ -15,7 +15,7 @@ También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo ha
 | `perfil` | `edad, altura, peso, meta, semanas, actividad` |
 | `horario` | `despertar, dormir, Desayuno, Comida, Merienda, Cena, entreno, cocina, cocinaFinde` (`"HH:MM"`), `diasEntreno` (fuerza), `diasCinta`, `diasCocina` (0 = lunes) |
 | `gustos` | `no` (alimentos), `alergias`, `fav`, `vetadas` (platos) |
-| `nutricion` | `kcal`, `prot`, `metas: [{ id, n, min o max, ideal }]`, `semana` |
+| `nutricion` | `kcal`, `prot`, `metas: [{ id, n, min o max, ideal }]`, `semana`, `semanasSinAjuste` (la app no propone cambiar kcal con los pesajes de esas primeras semanas), `cinturaMax` (en cm: si se alcanza, no propone subirlas) |
 | `recetas` | `{ id: plato }`; `null` quita uno propio |
 | `menu` | `{ "2027-01-04": { Comida: "id" } }` para días sueltos |
 | `entreno` | `sesiones, fases, ejercicios, fase, notas, dias, cinta, metas` |
