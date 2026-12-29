@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { deshace, hechos } from "../lib/hecho.js";
 import { Interruptor } from "../ui/Pausa.jsx";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
-import { Chips, Contador, di, Hoja, ir } from "../ui/comun.jsx";
+import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
+import { Chips, Contador, di, fluido, Hoja, ir } from "../ui/comun.jsx";
 import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
@@ -159,7 +160,7 @@ export function PlanNuevo({ codigo, id }) {
 export default function Ajustes() {
   const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), dis = val(R, "cfg/discos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [copia, ponCo] = useState(null), [pl, ponPl] = useState(null);
   const P = (k) => (v) => escribe({ "cfg/perfil": { ...p, [k]: v } }), H = (k) => (v) => escribe({ "cfg/horario": { ...val(R, "cfg/horario", {}), [k]: v } });
-  const alt = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
+  const as = aspecto(R), alt = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const dias = (k) => <Chips label={k} v={h[k]} pon={(d) => H(k)(alt(h[k], d).sort())} ops={DIAS.map((d, i) => [i, d.slice(0, 3)])} />;
   const act = suplementosActivos(R);
   const Hora = (k, n) => <label key={k}>{n}<input id={"h-" + k} type="time" value={h[k]} onChange={(e) => e.target.value && H(k)(e.target.value)} /></label>;
@@ -167,6 +168,7 @@ export default function Ajustes() {
     <>
       <header className="cab plano"><h1>Ajustes</h1></header>
       <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
+      <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro.</p></section>
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
       <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a><Claude /></section>

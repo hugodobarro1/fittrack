@@ -23,3 +23,11 @@
 .tv .roto{position:absolute;left:3em;bottom:1.3em;color:#d3260f;font-size:1.1em}
 .tv .entreno h2.g{font-size:3.6em}.tv .entreno li{font-size:1.35em;padding:.42em 0}.tv .entreno .sub{font-size:1.4em}.tv .entreno .fig{height:25em}.tv .entreno .iz{width:44%}
 .tv .gr li{height:2.5em}.tv .gr svg{width:1.7em;height:1.7em;vertical-align:middle;margin-right:.5em;fill:none;stroke:#0b0b0b;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* Oscuro */
+.tv.osc,.tv.osc .hora,.tv.osc .urge b,.tv.osc .kcal b,.tv.osc .pone b,.tv.osc button{color:#f4f4f2}.tv.osc{background:#0b0b0b}
+.tv.osc .cab,.tv.osc h2 small,.tv.osc .sub,.tv.osc .fl,.tv.osc li i,.tv.osc .dcha,.tv.osc .urge,.tv.osc .kcal,.tv.osc .gr small,.tv.osc .ss span,.tv.osc .pone span{color:#a6a6a4}
+.tv.osc .de,.tv.osc li,.tv.osc .dia{border-color:#333}.tv.osc .linea,.tv.osc .puntos i,.tv.osc .tr i{background:#333}.tv.osc .linea div,.tv.osc .puntos .va,.tv.osc .tr .co{background:#f4f4f2}
+.tv.osc .marca,.tv.osc .ss .va,.tv.osc .ama{color:#0b0b0b}.tv.osc button{background:#0b0b0b;border-color:#f4f4f2}.tv.osc .pri,.tv.osc .ss .ok{background:#f4f4f2;border-color:#f4f4f2;color:#0b0b0b}.tv.osc .ss span{border-color:#444}.tv.osc .ama,.tv.osc .ss .va{background:#ffe500}
+.tv.osc .fig img{-webkit-filter:invert(.957);filter:invert(.957)}.tv.osc .dib,.tv.osc .gr svg{stroke:#f4f4f2}.tv.osc .urge,.tv.osc .roto{border-color:#ff6a50}.tv.osc .roto{color:#ff6a50}
+.tv .cab,.tv .cols{display:block}.tv .cab .hora{margin:0}
+.tv li b,.tv li small{display:inline;overflow:visible}.tv li small.dcha{float:right}
