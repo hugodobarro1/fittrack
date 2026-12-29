@@ -2,7 +2,7 @@
 // cada herramienta devuelve los cambios y es la app quien los guarda, así siempre se pueden deshacer.
 import { enPausa, pausa, reanuda, vuelta } from "./pausa.js";
 import * as H from "./hacer.js";
-import { agenda, avisos, biblioteca, cinta, comidos, compra, congelador, cajones, ejercicio, extras, gustos, horario, llevas, menu, opciones, pauta, planEntreno, quedan, raciones, recetas, sesiones, siguienteSesion, tandas, tocaEntreno } from "./motor.js";
+import { agenda, arranque, avisos, biblioteca, cinta, comidos, compra, congelador, cajones, ejercicio, extras, gustos, horario, llevas, menu, metaDia, opciones, pauta, planEntreno, quedan, raciones, recetas, sesiones, siguienteSesion, tandas, tocaEntreno } from "./motor.js";
 import { macros, objetivos, perfil, pesos } from "./nutricion.js";
 import { aplica, informe, resumen, revisa } from "./plan.js";
 import { fusiona, lista, nuevoId, val } from "./registros.js";
@@ -226,10 +226,11 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
     memoria() {
       pon("Lo que sabes de él", memoria(R).filter((m) => m.de === "todos" || !de || de === "plan" || m.de === de).map(nota));
       pon("De qué veníais hablando", val(R, "hilo/resumen")?.t);
+      const c = val(R, "hilo/cuenta"); if (c) pon(`Lo último hablado con sus asesores en su cuenta de Claude (${c.fecha})`, c.t);
     },
     cuerpo() {
-      const o = objetivos(R), g = gustos(R), pe = pesos(R);
-      pon("Cuerpo y objetivo", [`${P.edad} años, ${P.altura} cm. Empezó en ${P.peso} kg y quiere llegar a ${P.meta} en ${P.semanas} semanas. ${pe.length ? `Últimos pesos: ${pe.slice(-4).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura})` : ""}`).join(", ")}` : "Aún no se ha pesado."}`, `Objetivo diario: ${o.kcal} kcal, ${o.prot} g de proteína, ${o.carb} g de hidratos, ${o.grasa} g de grasa.`,
+      const o = metaDia(R, hoy), AR = arranque(R, hoy), g = gustos(R), pe = pesos(R);
+      pon("Cuerpo y objetivo", [`${P.edad} años, ${P.altura} cm. Empezó en ${P.peso} kg y quiere llegar a ${P.meta} en ${P.semanas} semanas. ${pe.length ? `Últimos pesos: ${pe.slice(-4).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura})` : ""}`).join(", ")}` : "Aún no se ha pesado."}`, ...(AR ? [`Está en la semana ${AR.n} de su arranque: ${AR.dicho} El objetivo de hoy ya va reducido; a ración entera son ${objetivos(R).kcal} kcal.`] : []), `Objetivo diario: ${o.kcal} kcal, ${o.prot} g de proteína, ${o.carb} g de hidratos, ${o.grasa} g de grasa.`,
         `No come: ${[...g.no.map((i) => ALIMENTOS[i]?.n || i), ...g.vetadas.map((i) => rs[i]?.n || i)].join(", ") || "nada descartado"}. Alergias: ${g.alergias.join(", ") || "ninguna"}. Le encanta: ${g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"}.`]);
     },
     hoy: () => pon("Hoy", textoDia(R, hoy, hoy, google)),
@@ -260,7 +261,7 @@ export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ració
 // Lo que ha pasado hoy, para que la pregunta de la noche no sea la misma para todos los días.
 export function preguntaNoche(R, d) {
   if (enPausa(R, iso(d))) return "¿Cómo te has encontrado hoy y qué tal has dormido?";
-  const hoy = iso(d), it = agenda(R, hoy, hoy), sin = it.filter((i) => i.tipo === "comida" && !i.hecho).map((i) => i.slot.toLowerCase()), en = it.filter((i) => i.tipo === "entreno"), ll = llevas(R, hoy), o = objetivos(R);
+  const hoy = iso(d), it = agenda(R, hoy, hoy), sin = it.filter((i) => i.tipo === "comida" && !i.hecho).map((i) => i.slot.toLowerCase()), en = it.filter((i) => i.tipo === "entreno"), ll = llevas(R, hoy), o = metaDia(R, hoy);
   const comida = sin.length === 0 ? `Has marcado todas las comidas: ${r0(ll.kcal).toLocaleString("es-ES")} kcal de ${r0(o.kcal).toLocaleString("es-ES")}.` : sin.length === SLOTS.length ? "Hoy no has marcado ninguna comida." : `Me falta saber qué tal ${sin.length === 1 ? `la ${sin[0]}` : sin.slice(0, -1).join(", ") + " y " + sin.at(-1)}.`.replace("la desayuno", "el desayuno");
   const entreno = en.some((e) => e.hecho) ? `El entreno está hecho.` : en.length ? "Tocaba entrenar y no lo veo apuntado." : "";
   return `${comida} ${entreno} ¿Qué has comido al final, cómo te has encontrado y qué tal has dormido?`.replace(/ +/g, " ");
@@ -287,7 +288,7 @@ const COMI = { desayunado: "Desayuno", comido: "Comida", merendado: "Merienda", 
 export function atajo(texto, R, d, google = []) {
   const crudo = texto.trim().replace(/^[¿¡]+|[.!?]+$/g, "").trim(), t = llano(crudo), hoy = iso(d); let m;
   const haz = (n, x, di) => { const r = usa(n, x, R, { hoy, google }); return r.error ? null : { cambios: r.cambios, dicho: r.dicho, t: typeof di === "function" ? di(fusiona(R, Object.fromEntries(Object.entries(r.cambios || {}).map(([k, v]) => [k, { v, t: Infinity }])))) : di }; };
-  const lleva = (Q) => { const l = llevas(Q, hoy), o = objetivos(Q); return `Llevas ${r0(l.kcal).toLocaleString("es-ES")} de ${r0(o.kcal).toLocaleString("es-ES")} kcal y ${r0(l.p)} de ${r0(o.prot)} g de proteína.`; };
+  const lleva = (Q) => { const l = llevas(Q, hoy), o = metaDia(Q, hoy); return `Llevas ${r0(l.kcal).toLocaleString("es-ES")} de ${r0(o.kcal).toLocaleString("es-ES")} kcal y ${r0(l.p)} de ${r0(o.prot)} g de proteína.`; };
   if ((m = t.match(/^(?:hoy )?(?:peso|he pesado) (\d{2,3}(?:[.,]\d{1,2})?)(?: ?(?:kg|kilos))?$/))) return haz("peso", { kg: +m[1].replace(",", ".") }, "Apuntado.");
   if ((m = t.match(/^ya he (desayunado|comido|merendado|cenado)$|^he (desayunado|comido|merendado|cenado) lo (?:del menu|que tocaba)$/))) return haz("marca", { que: "comida", fecha: hoy, id: COMI[m[1] || m[2]], hecho: true }, lleva);
   if ((m = t.match(/^que (?:toca |hay para )?(desayuno|como|ceno|meriendo|desayunar|comer|cenar|merendar)(?: hoy)?$/))) { const s = TOCA[m[1]], x = raciones(R, hoy)[s], n = recetas(R)[menu(R, hoy)[s]]?.n; return x && n && !val(R, `comido/${hoy}/${s}`) ? { t: `${n}, ${r0(x.m.kcal)} kcal.` } : null; }

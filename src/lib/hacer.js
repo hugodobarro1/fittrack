@@ -1,7 +1,7 @@
 // Lo que se puede hacer en la casa. Cada función recibe los registros y devuelve lo que cambia, con todo lo que arrastra.
 // Las usan la app (acciones.js) y el servidor, que es donde trabaja Claude.
 import { lista, nuevoId, val } from "./registros.js";
-import { cajonLibre, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, suplementosActivos, tandas, menu } from "./motor.js";
+import { cajonLibre, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, sacaRacion, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { iso, masDias } from "./fecha.js";
 import { perfil } from "./nutricion.js";
@@ -12,7 +12,7 @@ const gasta = (R, ing, por = 1) => Object.fromEntries(Object.entries(ing).map(([
 export function comer(R, f, slot) {
   const x = raciones(R, f)[slot], de = prever(R, hoy()).plan[f]?.[slot];
   const c = { [`comido/${f}/${slot}`]: { r: x.id, m: x.m }, ...gasta(R, x.dia) };
-  if (de?.tanda) { const t = val(R, "tanda/" + de.tanda); c["tanda/" + de.tanda] = { ...t, quedan: t.quedan - 1 }; }
+  if (de?.tanda) { const t = val(R, "tanda/" + de.tanda); c["tanda/" + de.tanda] = sacaRacion(t, x.media); }
   return c;
 }
 export function descomer(R, f, slot) {
@@ -20,7 +20,7 @@ export function descomer(R, f, slot) {
   const out = { [`comido/${f}/${slot}`]: null };
   const x = raciones(R, f)[slot];
   if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) out["despensa/" + i] = { g: despensa(R, i) + g };
-  if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = { ...v, quedan: v.quedan + 1 }; } }
+  if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = !x?.media ? { ...v, quedan: v.quedan + 1 } : v.medio ? { ...v, medio: undefined } : { ...v, quedan: v.quedan + 1, medio: true }; } }
   return out;
 }
 export function cocinar(R, rid, nevera, congela2) {
@@ -31,8 +31,9 @@ export function cocinar(R, rid, nevera, congela2) {
   if (congela2) c["tanda/" + nuevoId()] = { r: rid, quedan: congela2, de: congela2, fecha: hoy(), ...alHielo(R) };
   return c;
 }
-export function descongela(R, id, n = 1) {
+export function descongela(R, id, n = 1, media = false) {
   const t = val(R, "tanda/" + id);
+  if (media) return { ["tanda/" + id]: sacaRacion(t, true), ["tanda/" + nuevoId()]: { r: t.r, quedan: 1, de: 1, medio: true, sitio: "nevera", fecha: hoy(), desc: true } };
   return ({ ["tanda/" + id]: { ...t, quedan: t.quedan - n }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, sitio: "nevera", fecha: hoy(), desc: true } });
 }
 const alFinal = (R, nivel) => 1 + Math.max(0, ...congelador(R).filter((t) => t.nivel === nivel).map((t) => t.pos));

@@ -8,8 +8,7 @@ import Figura from "../ui/Figura.jsx";
 import { Demo, di, fluido, Hoja, Icono, ir, Tic, vt } from "../ui/comun.jsx";
 import { Comida, Evento, Extra, Pesar } from "../ui/hojas.jsx";
 import { useLocal } from "../lib/store.js";
-import { agenda, ahora, avisos, extras, llevas, planEntreno, subidas } from "../lib/motor.js";
-import { objetivos } from "../lib/nutricion.js";
+import { agenda, ahora, arranque, avisos, extras, llevas, metaDia, planEntreno, subidas } from "../lib/motor.js";
 import { aMin, deIso, DIAS, dow, MESES, minDe } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
 import { DEMO, escribe, estado } from "../lib/store.js";
@@ -25,7 +24,7 @@ export function hazlo(i, f, x = {}) {
   if (i.tipo === "tarea") return A.tarea(i.id, f);
   if (i.tipo === "preparar") return A.preparado(f, i.rid);
   if (i.tipo === "suplemento") return A.supl(f, i.sid);
-  if (i.tipo === "descongelar") return di("A la nevera. Mañana estará lista", A.descongela(i.tanda));
+  if (i.tipo === "descongelar") return di("A la nevera. Mañana estará lista", A.descongela(i.tanda, 1, i.media));
   if (i.tipo === "cocinar") return x.cocina?.(i.rid);
   if (i.tipo === "entreno") return ir("entreno");
 }
@@ -70,7 +69,7 @@ function Fase({ id, cerrar }) {
 export default function Hoy({ R, d, hoy, cocina, mide }) {
   const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), av = avisos(R, d, g);
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
-  const o = objetivos(R), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
+  const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;
   return (
@@ -79,6 +78,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
         <a href="#agenda" className="icono" aria-label={`Agenda, ${eventosHoy} eventos hoy`}><CalendarDays size={23} strokeWidth={1.35} aria-hidden="true" />{eventosHoy > 0 && <i>{eventosHoy}</i>}</a><a href="#ajustes" className="icono" aria-label="Ajustes"><Settings2 size={23} strokeWidth={1.35} /></a></header>
       {P ? <EnPausa R={R} /> : <div className="escalera"><section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b></p><p>de {Math.round(o.kcal).toLocaleString("es-ES", { useGrouping: "always" })} kcal</p><p>{Math.round(ll.p)} g de proteína</p></section>
       <Dia R={R} items={items} d={d} meta={o.kcal} extra={ex.reduce((s, e) => s + e.kcal, 0)} alTocar={abre} /></div>}
+      {AR && <section><p className="flojo chico">Semana {AR.n} de tu arranque. {AR.dicho}</p></section>}
       {(!P || y) && <section className="ahora" aria-label="Lo que toca ahora">
         {y ? <div key={y.k}>
           <button type="button" className="que" onClick={() => abre(y)}>

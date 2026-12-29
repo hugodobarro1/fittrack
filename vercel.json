@@ -14,6 +14,10 @@
           "type": "schedule/v1beta"
         }
       ]
+    },
+    "api/mcp.js": {
+      "maxDuration": 60,
+      "includeFiles": "docs/plan.md"
     }
   },
   "schedules": {
@@ -22,5 +26,23 @@
       "timezone": "Europe/Madrid",
       "function": "api/reloj"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/permiso?que=recurso"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/api/mcp",
+      "destination": "/api/permiso?que=recurso"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/permiso?que=servidor"
+    },
+    {
+      "source": "/api/permiso/:que",
+      "destination": "/api/permiso?que=:que"
+    }
+  ]
 }

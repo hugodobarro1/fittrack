@@ -1,6 +1,6 @@
 // Lo que enseña una tele: datos ya masticados para que hasta una de 2015 pueda pintarlos (src/tele/pinta.js).
-import { agenda, ahora, avisos, cinta, cintas, compra, ejercicio, eventos, horario, llevas, pauta, planEntreno, recetas, sesiones, siguienteSesion, tareas, tocaCinta, tocaEntreno, tramoDe } from "./motor.js";
-import { cantidad, objetivos } from "./nutricion.js";
+import { agenda, ahora, avisos, cinta, cintas, compra, ejercicio, eventos, horario, llevas, metaDia, pauta, planEntreno, recetas, sesiones, siguienteSesion, tareas, tocaCinta, tocaEntreno, tramoDe } from "./motor.js";
+import { cantidad } from "./nutricion.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { cual, D } from "./dibujos.js";
 import { cual as figura } from "./figuras.js";
@@ -25,7 +25,7 @@ export function datosTele(R, d, google = []) {
 }
 
 function paseHoy(R, d, hoy, google) {
-  const items = agenda(R, hoy, hoy, google), y = ahora(items, d), m = minDe(d), l = llevas(R, hoy), o = objetivos(R), urge = avisos(R, d, google).filter((a) => a.p === 1)[0];
+  const items = agenda(R, hoy, hoy, google), y = ahora(items, d), m = minDe(d), l = llevas(R, hoy), o = metaDia(R, hoy), urge = avisos(R, d, google).filter((a) => a.p === 1)[0];
   const ej = y?.tipo === "entreno" && (y.n === "Cinta" ? null : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]);
   return {
     t: "hoy", pausa: enPausa(R, hoy) ? (vuelta(R) ? `El plan empieza ${cuando(vuelta(R), hoy)}` : "El plan está parado. Sigue la agenda.") : null, y: y && { n: y.n, cuando: aMin(y.hora) > m ? `A las ${y.hora}` : "Ahora", sub: sub(y), dib: D[y.tipo === "comida" ? cual(y.rac.r) : y.n === "Cinta" ? "zapatilla" : DIBUJO[y.tipo]], fig: ej ? figura(ej) : null },

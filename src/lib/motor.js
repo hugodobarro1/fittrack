@@ -129,6 +129,26 @@ const redondea = (id, g) => {
   if (a.u) return Math.max(a.u[2] / (id === "huevo" ? 1 : 2), Math.round(g / a.u[2]) * a.u[2]);
   return g >= 20 ? Math.round(g / 5) * 5 : Math.round(g);
 };
+// Los primeros días, menos cantidad: `cfg/nutricion.arranque` es una lista de semanas { dicho, media: [platos], sin: { plato: [alimentos] } }.
+// Cuentan desde el día que se empieza de verdad y saltándose las pausas; al acabarse la lista, raciones enteras.
+export function arranque(R, f) {
+  const N = val(R, "cfg/nutricion", {}), A = N.arranque, ini = mayor(inicio(R), N.arranqueDesde);
+  if (!A?.length || !ini || f < ini || difDias(ini, f) > 180) return null;
+  let n = 0;
+  for (let d = ini; d < f; d = masDias(d, 1)) if (!enPausa(R, d)) n++;
+  const i = Math.floor(n / 7);
+  return i < A.length ? { ...A[i], n: i + 1 } : null;
+}
+// Lo que toca comer ese día: tus calorías de siempre o, durante el arranque, lo que suma el plato.
+export function metaDia(R, f) {
+  const o = objetivos(R);
+  if (!arranque(R, f)) return o;
+  const m = suma(Object.values(raciones(R, f)).filter(Boolean).map((x) => x.m));
+  return { ...o, kcal: Math.round(m.kcal / 10) * 10, prot: Math.round(m.p), carb: Math.round(m.c), grasa: Math.round(m.g) };
+}
+// Un táper del que se come la mitad sigue contando como uno, `medio`, hasta que cae la otra mitad.
+export const sacaRacion = (t, media) => (media && !t.medio ? { ...t, medio: true } : { ...t, quedan: t.quedan - 1, medio: undefined });
+
 export function raciones(R, f) {
   const rs = recetas(R), m = menu(R, f), obj = objetivos(R);
   let fijo = 0, libre = 0;
@@ -139,15 +159,16 @@ export function raciones(R, f) {
     else if (r.tanda) { fijo += macros(r.ing).kcal; libre += macros(r.dia || {}).kcal; } else libre += macros(r.ing).kcal;
   }
   const k = libre ? Math.max(0.7, Math.min(1.4, (obj.kcal - fijo) / libre)) : 1;
-  const out = {};
+  const out = {}, A = arranque(R, f);
   for (const s of SLOTS) {
     const r = rs[m[s]];
     if (!r) { out[s] = null; continue; }
-    const esc = (o) => Object.fromEntries(Object.entries(o || {}).map(([i, g]) => [i, redondea(i, g * k)]));
-    const tanda = r.tanda ? r.ing : {}, dia = esc(r.tanda ? r.dia : r.ing);
+    const media = !!A?.media?.includes(m[s]), x = media ? 0.5 : 1, van = (o) => Object.entries(o || {}).filter(([i]) => !A?.sin?.[m[s]]?.includes(i));
+    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * k * x)]));
+    const tanda = r.tanda ? Object.fromEntries(van(r.ing).map(([i, g]) => [i, g * x])) : {}, dia = esc(r.tanda ? r.dia : r.ing);
     const todo = { ...tanda };
     for (const i in dia) todo[i] = (todo[i] || 0) + dia[i];
-    out[s] = { id: m[s], r, tanda, dia, todo, m: r.m ? { ...macros({}), ...r.m } : macros(todo) };
+    out[s] = { id: m[s], r, tanda, dia, todo, media, m: r.m ? Object.fromEntries(Object.entries({ ...macros({}), ...r.m }).map(([i, g]) => [i, g * x])) : macros(todo) };
   }
   return out;
 }
@@ -174,7 +195,7 @@ const diaDeCocina = (R, hoy, para) => {
 export function prever(R, hoy, n = 10) {
   const rs = recetas(R), stock = tandas(R).map((t) => ({ ...t })), cocinar = [], plan = {};
   for (let d = 0; d < n; d++) {
-    const f = masDias(hoy, d), m = menu(R, f), ya = comidos(R, f);
+    const f = masDias(hoy, d), m = menu(R, f), ya = comidos(R, f), A = arranque(R, f);
     plan[f] = {};
     if (enPausa(R, f)) continue;
     for (const s of SLOTS) {
@@ -184,13 +205,13 @@ export function prever(R, hoy, n = 10) {
       if (!r.tanda) { plan[f][s] = { de: "fresco" }; continue; }
       const mio = stock.filter((t) => t.r === id && t.quedan > 0).sort((a, b) => (a.sitio === "nevera" ? 0 : 1) - (b.sitio === "nevera" ? 0 : 1) || a.fecha.localeCompare(b.fecha))[0];
       if (mio) {
-        mio.quedan--;
+        Object.assign(mio, sacaRacion(mio, A?.media?.includes(id)));
         plan[f][s] = mio.virtual ? { de: "tanda", para: mio.fecha } : { de: mio.sitio, tanda: mio.id };
         continue;
       }
       const dia = diaDeCocina(R, hoy, f);
       cocinar.push({ r: id, para: f, slot: s, dia, raciones: r.tanda });
-      stock.push({ r: id, quedan: r.tanda - 1, sitio: "congelador", fecha: dia, virtual: true });
+      stock.push({ ...sacaRacion({ quedan: r.tanda }, A?.media?.includes(id)), r: id, sitio: "congelador", fecha: dia, virtual: true });
       plan[f][s] = { de: "cocinar", dia };
     }
   }
@@ -385,14 +406,14 @@ export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10
   }
   const hechas = sesiones(R).filter((s) => s.fecha === f);
   if (hechas.length) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: hechas[0].nombre, hecho: true });
-  else if (tocaEntreno(R, f)) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: sesionDe(R, f, hoy), sub: `${planEntreno(R).F.n}, ${planEntreno(R).F.min} min`, hecho: false });
+  else if (tocaEntreno(R, f)) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: sesionDe(R, f, hoy), sub: `${planEntreno(R).F.n}, ${planEntreno(R).F.min} min${val(R, "cfg/nutricion", {}).antesFuerza ? ". " + val(R, "cfg/nutricion", {}).antesFuerza : ""}`, hecho: false });
   const co = cintas(R).some((c) => c.fecha === f);
   if (co || tocaCinta(R, f)) { const c = cinta(R); out.push({ k: "cinta", tipo: "entreno", hora: h.entreno, n: "Cinta", sub: `${c.sub}, ${c.min} min`, hecho: co }); }
   const cocina = f >= hoy ? porCocinar(R, hoy, prev) : [];
   cocina.filter((c) => c.dia === f).forEach((c) => out.push({ k: "cocinar-" + c.r, tipo: "cocinar", hora: horaCocina(h, f, c, rs[c.r]), n: "Cocinar " + bajo(rs[c.r].n), rid: c.r, min: rs[c.r].min, c, hecho: false }));
   // Lo que comes mañana del congelador, a la nevera esta noche.
   const man = prev.plan[masDias(f, 1)] || {};
-  for (const s of SLOTS) if (man[s]?.de === "congelador") out.push({ k: "descongelar-" + s, tipo: "descongelar", hora: "21:00", n: "Pasar a la nevera: " + bajo(rs[menu(R, masDias(f, 1))[s]].n), tanda: man[s].tanda, hecho: false });
+  for (const s of SLOTS) if (man[s]?.de === "congelador") out.push({ k: "descongelar-" + s, tipo: "descongelar", hora: "21:00", media: raciones(R, masDias(f, 1))[s]?.media, n: `Pasar a la nevera${raciones(R, masDias(f, 1))[s]?.media ? ", media ración" : ""}: ` + bajo(rs[menu(R, masDias(f, 1))[s]].n), tanda: man[s].tanda, hecho: false });
   // La víspera: avena a la nevera, legumbre en remojo.
   const vis = (rid, n) => out.push({ k: "prep" + rid, tipo: "preparar", hora: "21:30", n, rid, hecho: !!val(R, `prep/${f}/${rid}`) });
   if (f >= hoy) {

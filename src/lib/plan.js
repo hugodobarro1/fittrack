@@ -4,7 +4,7 @@ import { enPausa, inicio, vuelta } from "./pausa.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { DUENOS } from "./agentes.js";
 import { RECETAS, SLOTS } from "../data/recetas.js";
-import { EXERCISE_LIBRARY, TIPO_SERIE } from "../data/ejercicios.js";
+import { comoSePesa, EXERCISE_LIBRARY, TIPO_SERIE } from "../data/ejercicios.js";
 import { cintas, comidos, extras, generaSemana, menu, recetas, sesiones, gustos, horario } from "./motor.js";
 import { macros, objetivos, perfil, pesos, suma } from "./nutricion.js";
 import { fusiona, lista, nuevoId, val } from "./registros.js";
@@ -39,6 +39,8 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   if ("prot" in N) mal(entre(N.prot, 40, 350), "La proteína está fuera de rango.");
   if ("semanasSinAjuste" in N) mal(entre(N.semanasSinAjuste, 0, 12), "Las semanas sin ajuste están fuera de rango.");
   if ("cinturaMax" in N) mal(entre(N.cinturaMax, 50, 200), "La cintura máxima está fuera de rango.");
+  if (N.arranque) mal(Array.isArray(N.arranque) && N.arranque.length < 9 && N.arranque.every((s) => obj(s) && txt(s.dicho) && [...(s.media || []), ...Object.keys(s.sin || {})].every((id) => id in RECETAS || p.recetas?.[id] || conoce.includes(id)) && Object.values(s.sin || {}).every((l) => Array.isArray(l) && l.every((i) => ALIMENTOS[i]))), "Las semanas de arranque no valen.");
+  if (N.antesFuerza) mal(txt(N.antesFuerza) && N.antesFuerza.length <= 60, "Lo de antes de entrenar no vale.");
   if (N.metas) mal(Array.isArray(N.metas) && N.metas.every((m) => txt(m.id) && txt(m.n) && (entre(m.min, 0, 14) || entre(m.max, 0, 14))), "Las metas de la semana no valen.");
   if (N.semana) for (const [d, m] of Object.entries(N.semana)) mal(/^[0-6]$/.test(d) && obj(m) && Object.entries(m).every(([s, x]) => SLOTS.includes(s) && [x].flat().every((id) => id in RECETAS || p.recetas?.[id] || conoce.includes(id))), `Semana: el día "${d}" tiene un momento o un plato que no conozco.`);
   for (const [id, r] of Object.entries(p.recetas || {})) {
@@ -66,6 +68,7 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   }
   for (const f of Object.values(T.fases || {})) mal(obj(f) && txt(f.n) && serie(f.series) && reps(f.reps) && entre(f.pausa, 10, 600) && entre(f.min, 5, 180) && txt(f.lema) && (!f.puestos || (Array.isArray(f.puestos) && f.puestos.length > 0 && f.puestos.every((x) => Number.isInteger(x) && entre(x, 1, 10)))) && (!f.ultimo?.series || serie(f.ultimo.series)), "Hay una fase incompleta.");
   for (const [f, y] of Object.entries(T.dias || {})) mal(/^\d{4}-\d\d-\d\d$/.test(f) && typeof y === "boolean", `Día de entreno "${f}" no válido.`);
+  if (T.arranque) mal(obj(T.arranque) && Object.entries(T.arranque).every(([n, kg]) => (n in nuevos || EXERCISE_LIBRARY.some((y) => y.name === n)) && entre(kg, 0, 300)), "Los pesos para empezar no valen.");
   if (T.metas) mal(Array.isArray(T.metas) && T.metas.every((m) => txt(m?.n) && [m.peso, m.cinta, m.semana, m.ejercicio && (m.reps || m.kg)].filter((x) => entre(x, 1, 500)).length === 1), "Las metas de entreno no valen.");
   if (T.cinta) mal(obj(T.cinta) && (!T.cinta.pasos || (Array.isArray(T.cinta.pasos) && T.cinta.pasos.length > 0 && T.cinta.pasos.every((x) => entre(x.rondas, 1, 30) && entre(x.corre, 0.25, 180) && entre(x.anda, 0, 30)))) && ["trotar", "andar"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 1, 20)) && ["calienta", "suave"].every((k) => !(k in T.cinta) || entre(T.cinta[k], 0, 30)), "El plan de cinta no vale.");
   if (p.memoria !== undefined) mal(obj(p.memoria) && Object.entries(p.memoria).every(([k, l]) => k in DUENOS && Array.isArray(l) && l.length <= 12 && l.every((x) => txt(x) && x.length <= 300)), "Lo que hay que recordar no vale.");
@@ -81,6 +84,8 @@ export function apartados(p) {
   if (p.gustos) G.menu.push("Cambia tus gustos y descartes");
   if (N?.kcal) G.metas.push(`${N.kcal} kcal al día`);
   if (N?.prot) G.metas.push(`${N.prot} g de proteína al día`);
+  (N?.arranque || []).forEach((s, i) => G.metas.push(`Semana ${i + 1}: ${s.dicho}`));
+  if (N?.antesFuerza) G.metas.push(`Los días de fuerza: ${N.antesFuerza}`);
   if (N?.semanasSinAjuste) G.metas.push(`Las calorías no se tocan en ${N.semanasSinAjuste} semanas, mientras te adaptas`);
   if (N?.cinturaMax) G.metas.push(`Si tu cintura llega a ${N.cinturaMax} cm, no se suben las calorías`);
   (N?.metas || []).forEach((m) => G.metas.push(`${m.n}: ${m.min !== undefined ? `${m.min} o más` : `${m.max} como mucho`} a la semana`));
@@ -92,6 +97,7 @@ export function apartados(p) {
   for (const [f, y] of Object.entries(T?.dias || {})) G.entreno.push(`${y ? "Entrenas" : "No entrenas"} el ${largo(f).toLowerCase()}`);
   if (T?.cinta?.pasos) G.entreno.push("Cinta: " + T.cinta.pasos.map((x) => `${x.rondas} × ${x.corre} min de trote${x.anda ? ` y ${x.anda} andando` : ""}`).join(", luego "));
   if (T?.metas) G.entreno.push("Metas: " + T.metas.map((m) => m.n).join(", "));
+  if (T?.arranque) G.entreno.push(`Pesos para el primer día: ${Object.entries(T.arranque).map(([n, kg]) => `${n.toLowerCase()} ${kg ? `${String(kg).replace(".", ",")} kg ${comoSePesa(n)}` : "sin peso"}`.trimEnd()).join("; ")}`);
   if (T?.fase) G.entreno.push("Te cambia de fase");
   for (const [id, r] of Object.entries(p.recetas || {})) { if (!r) { G.platos.push(`Quita ${plato(id) === id ? "un plato que ya no usas" : plato(id)}`); continue; } const m = macros({ ...r.ing, ...r.dia }); G.platos.push(r.base ? `Base: ${r.n}` : `${r.n} (${Math.round(m.kcal)} kcal, ${Math.round(m.p)} g de proteína)`); }
   for (const [k, l] of Object.entries(p.memoria || {})) G.memoria.push(...l.map((x) => `${DUENOS[k]}: ${x}`));
@@ -106,6 +112,7 @@ export function aRegistros(p, R, hoy) {
   if (p.gustos) mezcla("cfg/gustos", p.gustos);
   if (p.nutricion) {
     const { semanasSinAjuste: w, ...N } = p.nutricion;
+    if (N.arranque) N.arranqueDesde = val(R, "cfg/nutricion", {}).arranqueDesde || hoy; // corregirlo a mitad no lo empieza de nuevo
     mezcla("cfg/nutricion", w === undefined ? N : { ...N, ajusteDesde: masDias(hoy, 7 * w) });
     if (p.nutricion.kcal && !p.perfil) mezcla("cfg/perfil", { ...perfil(R), ajuste: 0 }); }
   if (p.suplementos) for (const [id, s] of Object.entries(p.suplementos)) mezcla("cfg/suplementos", { ...c["cfg/suplementos"], [id]: { stock: null, ...val(R, "cfg/suplementos", {})[id], ...s } });
@@ -123,6 +130,21 @@ export function aRegistros(p, R, hoy) {
   for (const [f, m] of Object.entries(p.menu || {})) mezcla("menu/" + f, m);
   if (p.nota) c["nota/" + nuevoId()] = { de: p.de, titulo: p.titulo, texto: p.nota, fecha: hoy };
   return c;
+}
+
+// Lo que un plan trae de nuevo para esta casa: se quita lo que ya está puesto igual, para leer (y tocar) solo la diferencia.
+const orden = (x) => (Array.isArray(x) ? x.map(orden) : obj(x) ? Object.fromEntries(Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => [k, orden(x[k])])) : x);
+const mismo = (a, b) => JSON.stringify(orden(a)) === JSON.stringify(orden(b));
+export function soloNuevo(p, R) {
+  const q = { ...p }, deja = (k, l) => { const s = Object.fromEntries(Object.entries(p[k] || {}).filter(l)); if (Object.keys(s).length) q[k] = s; else delete q[k]; };
+  const N = val(R, "cfg/nutricion", {}), T = val(R, "cfg/entreno", {}), H = val(R, "cfg/horario", {}), P = val(R, "cfg/perfil", {}), S = val(R, "cfg/suplementos", {}), G = val(R, "cfg/gustos", {});
+  deja("perfil", ([k, v]) => !mismo(v, P[k])); deja("horario", ([k, v]) => !mismo(v, H[k])); deja("gustos", ([k, v]) => !mismo(v, G[k]));
+  deja("nutricion", ([k, v]) => (k === "semanasSinAjuste" ? !N.ajusteDesde : k === "kcal" && P.ajuste ? true : !mismo(v, N[k])));
+  deja("recetas", ([id, r]) => { const y = val(R, "receta/" + id); return r === null ? !!y : !mismo(r, y); });
+  deja("suplementos", ([id, s]) => Object.keys(s).some((k) => !mismo(s[k], S[id]?.[k])));
+  deja("entreno", ([k, v]) => k === "dias" || !mismo(v, k === "cinta" && T.cinta ? { ...T.cinta, desde: v?.desde } : T[k]));
+  deja("memoria", ([k, l]) => !mismo([...l].sort(), lista(R, "memoria/").filter((m) => m.fijo && m.de === k).map((m) => m.t).sort()));
+  return q;
 }
 
 // Todo lo que cambia al aplicar un plan. Los días que quedan se rehacen con lo nuevo, salvo lo ya comido y los que traiga el plan.

@@ -12,7 +12,10 @@ export const ultimaVez = (R, ej) => {
 export function sugiere(R, ej, i, sesion = val(R, "vivo")?.nombre) {
   const bw = ejercicio(R, ej).bw, P = pauta(R, sesion, ej), [min, max] = P.reps, t = P.series[i] || P.series.at(-1);
   const u = ultimaVez(R, ej)?.filter((x) => x.t !== "aprox");
-  if (!u?.length) return { kg: bw ? 0 : null, reps: t === "aprox" ? 6 : min };
+  if (!u?.length) { // la primera vez, el peso de salida que haya puesto el entrenador (cfg/entreno.arranque)
+    const a = bw ? 0 : val(R, "cfg/entreno", {}).arranque?.[ej] ?? null;
+    return { kg: a && t === "aprox" ? Math.round(a * 0.6) : a, reps: t === "aprox" ? 6 : min, ...(!bw && a !== null ? { primera: true } : {}) };
+  }
   const s = u[Math.min(i, u.length - 1)], sube = !bw && u.every((x) => x.reps >= max), kg = sube ? s.kg + (P.sube || 2) : s.kg;
   if (P.fijo) return { kg: s.kg, reps: min };
   if (t === "aprox") return { kg: bw ? 0 : Math.round(kg * 0.6), reps: 6, sube };

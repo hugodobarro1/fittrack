@@ -112,6 +112,11 @@ export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura
 
 // Cinta: de trotar y andar a ratos a trotar seguido. `dura` = sesiones de cada escalón; tiempos en minutos.
 const MAS = "2 series de 3 dominadas fáciles y 2 planchas de 30 a 60 segundos";
+// Qué peso se apunta en cada ejercicio, para que un número nunca sea ambiguo.
+const MANO = ["Press mancuernas", "Press inclinado mancuernas", "Aperturas mancuerna", "Press militar", "Elevaciones laterales", "Curl mancuernas", "Press francés", "Sentadilla mancuernas", "Sentadilla búlgara", "Zancadas"];
+const BARRA = ["Press banca", "Remo con barra", "Peso muerto rumano", "Hip Thrust"], UNA = ["Sentadilla copa", "Pullover mancuerna", "Remo mancuerna"];
+export const comoSePesa = (n) => (MANO.includes(n) ? "por mano" : BARRA.includes(n) ? "contando la barra" : UNA.includes(n) ? "la mancuerna" : "");
+
 export const CINTA = {
   calienta: 5, suave: 4, andar: 5.2, trotar: 7,
   pasos: [{ dura: 6, rondas: 6, corre: 1, anda: 2 }, { dura: 6, rondas: 6, corre: 2, anda: 2 }, { dura: 6, rondas: 5, corre: 3, anda: 2 }, { dura: 6, rondas: 4, corre: 5, anda: 2 }, { dura: 6, rondas: 2, corre: 10, anda: 2 }, { rondas: 1, corre: 20, anda: 0 }],
