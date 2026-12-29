@@ -24,7 +24,7 @@
 
   // caja: la tele entera. arriba y panel: donde van la pestaña y lo que se abre. cambia: avisa al abrir o cerrar.
   g.MusicaTele = function (caja, arriba, panel, pide, cambia) {
-    var x = {}, t0 = 0, fresco = 0, hay = false, tapada = false, orden = 0, ab = false, v = "ahora", q = "", res = null, d = null, pag = 0, elige = false, nota = "", notaT = 0, uso = 0, prox = 0, reloj1 = null, nb = 0, ultima = "";
+    var x = {}, t0 = 0, fresco = 0, hay = false, tapada = false, orden = 0, ab = false, v = "ahora", q = "", res = null, d = null, pag = 0, ti = null, lado = "", elige = false, nota = "", notaT = 0, uso = 0, prox = 0, reloj1 = null, nb = 0, ultima = "";
     panel.innerHTML = '<div class="mh"></div><div class="mc"></div><div class="mn"></div>';
     var cab = panel.childNodes[0], cu = panel.childNodes[1], pieN = panel.childNodes[2], c1, c2, c3;
     function van() { return x.ms ? Math.min(x.ms, (x.van || 0) + (x.play ? ahora() - t0 : 0)) : 0; }
@@ -37,7 +37,7 @@
     function falla(m) { di(FALLO[m] || "No se ha podido. Prueba otra vez."); pinta(); }
     function toma(r) { if (r.uri && r.uri === x.uri && r.gusta === undefined) r.gusta = x.gusta; x = r; t0 = fresco = ahora(); }
     function pregunta() { var n = orden; prox = ahora() + 5000; pide({ que: "suena", gusta: ab }, function (r) { if (n === orden) { toma(r); pinta(); } }, function (m) { if (n === orden && ab) { if (m === "spotify-espera") prox = ahora() + 60000; if (nota !== FALLO[m]) falla(m); } }); }
-    function trae() { pide({ que: "todo" }, function (r) { d = r; pinta(); }, falla); }
+    function trae() { pide({ que: "parati" }, function (r) { ti = r; pinta(); }, function () { ti = ti || { mal: true }; pinta(); }); pide({ que: "todo" }, function (r) { d = r; pinta(); }, falla); }
     // La orden se ve al momento; lo que conteste Spotify después manda.
     function manda(que, mas, ya, bien) {
       var n = ++orden, antes = junta(x, { van: van() }); x = antes; t0 = fresco = ahora(); if (ya) x = junta(x, ya); pinta();
@@ -53,9 +53,22 @@
       var es = y.uri && y.uri === x.uri;
       return '<div class="mf dosb">' + b({ m: "pon", de: de, i: i }, tapa(y.img || y.mini) + "<b" + (es ? ' class="es"' : "") + ">" + e(y.n) + "</b><small>" + e(y.a) + "</small>", "f") + b({ m: "cola", de: de, i: i }, ico("cola"), "red", "Poner a continuación") + "</div>";
     }
+    // Lo que más escucha y lo último: lo más parecido a sus recomendaciones que Spotify deja ver
+    function paraTi() {
+      if (ti.mal) return '<p class="mg">Spotify no contesta ahora mismo.</p>';
+      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Spotify, y pulsa Entrar otra vez.</p>';
+      if (!ti.mas.length && !ti.ultimo.length) return '<p class="mg">Spotify aún no tiene bastante historial tuyo.</p>';
+      return (ti.mas.length ? '<div class="mf">' + b({ m: "pon", de: "mas", i: 0 }, tapa(ti.mas[0].img) + "<b>Lo que más escuchas</b><small>" + ti.mas.length + " canciones del último mes</small>", "f") + "</div>" : "") +
+        mapa(ti.grupos.slice(0, 3), function (y, i) { return '<div class="mf">' + b({ m: "grupo", i: i }, tapa(y.img) + "<b" + (y.uri === x.ctx ? ' class="es"' : "") + ">" + e(y.n) + "</b><small>De lo que más escuchas</small>", "f") + "</div>"; }) +
+        (ti.ultimo.length ? '<h3 class="otro">Lo último que has puesto</h3>' + mapa(ti.ultimo.slice(0, 4), function (y, i) { return fila(y, i, "ult"); }) : "");
+    }
+    function centro() {
+      var es = elige ? "listas" : lado || (ti.mal || ti.falta ? "listas" : "ti"); if (elige) return listas();
+      return '<div class="lados">' + b({ m: "lado", l: "ti" }, "Para ti", es === "ti" ? "si" : "") + b({ m: "lado", l: "listas" }, "Tus listas", es === "listas" ? "si" : "") + "</div>" + (es === "ti" ? paraTi() : listas());
+    }
     function listas() {
       var l = d.listas, n = Math.ceil(l.length / POR), ini; if (pag >= n) pag = 0; ini = pag * POR;
-      return "<h3>" + (elige ? "¿Qué suena al entrenar?" : "Tus listas") + "</h3>" + (l.length ? mapa(l.slice(ini, ini + POR), function (y, i) {
+      return (elige ? "<h3>¿Qué suena al entrenar?</h3>" : "") + (l.length ? mapa(l.slice(ini, ini + POR), function (y, i) {
         var es = elige ? d.auto && d.auto.uri === y.uri : y.uri === x.ctx;
         return '<div class="mf">' + b({ m: elige ? "auto" : "lista", i: ini + i }, tapa(y.img) + "<b" + (es ? ' class="es"' : "") + ">" + e(y.n) + "</b>" + (y.son === null || y.son === undefined ? "" : "<small>" + y.son + (y.son === 1 ? " canción" : " canciones") + "</small>"), "f") + "</div>";
       }) : '<p class="mg">Aún no tienes listas en Spotify.</p>') + '<div class="mp">' + (n > 1 ? b({ m: "mas" }, "Más listas", "pil") : "") + (elige ? b({ m: "auto", i: -1 }, "Ninguna", "pil") + b({ m: "elige" }, "Volver", "pil") : l.length ? b({ m: "elige" }, "Al entrenar: " + e(d.auto ? d.auto.n : "ninguna"), "pil") : "") + "</div>";
@@ -67,7 +80,7 @@
       if (cu._v !== v) { cu._v = v; cu.className = "mc " + v; cu.innerHTML = '<div class="c1"></div><div class="c2"></div><div class="c3"></div>'; c1 = cu.childNodes[0]; c2 = cu.childNodes[1]; c3 = cu.childNodes[2]; }
       if (v === "ahora") {
         pon(c1, tapa(x.tapa || x.img, "gran") + "<h2>" + e(x.n || "No suena nada") + '</h2><p class="mg">' + e(x.n ? x.a : "Dale al play, o elige una lista o una canción.") + "</p>" + (x.n ? '<i class="van"><b data-van="1"></b></i><p class="ti"><span data-ti="1"></span><em>' + reloj(x.ms || 0) + "</em></p>" + (x.gusta === true || x.gusta === false ? b({ m: "gusta" }, ico(x.gusta ? "si" : "mas") + (x.gusta ? "En tus favoritas" : "Guardar en favoritas"), "pil") : "") : ""));
-        pon(c2, d ? listas() : '<h3>Tus listas</h3><p class="mg">Un momento…</p>');
+        pon(c2, d && ti ? centro() : '<p class="mg">Un momento…</p>');
         pon(c3, d ? "<h3>Suena en</h3>" + mapa(d.aparatos.slice(0, 4), function (a, i) { var si = x.ap ? x.ap.id === a.id : a.si; return '<div class="mf bajo">' + b({ m: "aparato", i: i }, ico(a.tipo) + "<b" + (si ? ' class="es"' : "") + ">" + e(a.n) + "</b>", "f") + "</div>"; }) + '<p class="mg chi">Para que salga otro aparato, abre Spotify en él.</p>' + (d.cola.length ? "<h3>A continuación</h3>" + mapa(d.cola.slice(0, Math.max(3, 7 - Math.min(4, d.aparatos.length))), function (y, i) { return fila(y, i, "cola"); }) : "") : "");
       } else {
         pon(c1, '<div class="campo">' + ico("lupa") + "<span>" + (q ? e(q).replace(/ /g, "&nbsp;") : "<u>Canción o grupo</u>") + '</span><i class="cur1"></i></div><div class="tecl">' + mapa(TECLAS, function (f) { return "<div>" + mapa(f.split(""), function (k) { return b({ m: "k", k: k }, k); }) + "</div>"; }) + "<div>" + b({ m: "k", k: " " }, "Espacio", "an") + b({ m: "borra" }, ico("borra"), "me", "Borrar una letra") + b({ m: "vacia" }, "Vaciar", "me") + "</div></div>");
@@ -95,10 +108,12 @@
       if (o.m === "siguiente" || o.m === "anterior") return manda(o.m);
       if (o.m === "gusta") return manda("gusta", { uri: x.uri, si: !x.gusta }, { gusta: !x.gusta });
       if (o.m === "mas") { pag++; return pinta(); } if (o.m === "elige") { elige = !elige; return pinta(); }
+      if (o.m === "lado") { lado = o.l; return pinta(); }
+      if (o.m === "grupo") return manda("lista", { uri: ti.grupos[o.i].uri }, null, trae);
       if (o.m === "lista") return manda("lista", { uri: d.listas[o.i].uri }, null, trae);
       if (o.m === "auto") { y = d.listas[o.i]; return pide(y ? { que: "auto", uri: y.uri, n: y.n } : { que: "auto" }, function (r) { d.auto = r.auto; elige = false; di(y ? "Al empezar el entreno sonará «" + y.n + "»" : "El entreno empezará sin música"); pinta(); }, falla); }
       if (o.m === "aparato") { y = d.aparatos[o.i]; return x.ap && x.ap.id === y.id ? 0 : manda("aparato", { id: y.id, play: !!x.play }, { ap: junta(y, { si: true }) }, trae); }
-      l = o.de === "res" ? res : d && d.cola; y = l && l[o.i]; if (!y) return;
+      l = o.de === "res" ? res : o.de === "mas" ? ti.mas : o.de === "ult" ? ti.ultimo : d && d.cola; y = l && l[o.i]; if (!y) return;
       if (o.m === "cola") return pide({ que: "cola", uri: y.uri }, function () { di("«" + y.n + "» suena a continuación"); pinta(); }, falla);
       if (o.m === "pon") { var u = []; for (var i = o.i; i < l.length; i++) u.push(l[i].uri); manda("pon", { uris: u, ctx: o.de === "cola" ? x.ctx : undefined }, junta(y, { van: 0, play: true, gusta: null }), o.de === "cola" ? trae : null); }
     }

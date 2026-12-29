@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { casaDe, escribeCasa, huellaDe, leeCasa } from "./servidor-casa.js";
 
 const CUENTA = "https://accounts.spotify.com", API = "https://api.spotify.com/v1";
-const PERMISOS = "user-read-playback-state user-modify-playback-state playlist-read-private user-library-read user-library-modify";
+const PERMISOS = "user-read-playback-state user-modify-playback-state playlist-read-private user-top-read user-read-recently-played user-library-read user-library-modify";
 const CLIENTE = /^[a-f0-9]{32}$/, URI = /^spotify:(track|episode):[A-Za-z0-9]{22}$/, CTX = /^spotify:(playlist|album|artist|show):[A-Za-z0-9]{22}$|^spotify:user:[^\s:]+:collection$/;
 const MEDIO = 180 * 86400e3; // lo que dura el permiso de Spotify antes de volver a entrar
 const h = (x) => createHash("sha256").update(String(x)).digest("hex"), lee = async (r, k) => JSON.parse((await r.get(k)) || "null");
@@ -38,7 +38,7 @@ export async function vuelta(redis, q) {
   let f;
   try { f = await pideFicha({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: e.red, client_id: e.c, code_verifier: e.ver }); } catch (x) { console.error(x); return pagina("No se ha conectado", "Spotify no ha aceptado la entrada. Vuelve a la app y prueba otra vez.", 502); }
   const a = await lee(redis, "spot:" + e.id), casa = casaDe(e.id);
-  await redis.set("spot:" + e.id, JSON.stringify({ auto: a?.auto || null, c: e.c, desde: Date.now(), ...guardable(f) }));
+  await redis.set("spot:" + e.id, JSON.stringify({ auto: a?.auto || null, c: e.c, desde: Date.now(), ti: /user-top-read/.test(f.scope || ""), ...guardable(f) }));
   olvida(e.id);
   const R = await leeCasa(redis, casa);
   if (R) await escribeCasa(redis, casa, { "cfg/spotify": { si: true } }, R); // así lo saben todas tus pantallas
@@ -118,6 +118,18 @@ async function listas(redis, id) {
   return m.listas.l;
 }
 
+// Spotify no da sus recomendaciones ni sus listas propias (Descubrimiento semanal, los mix) a apps como esta desde nov 2024. Esto es lo más cercano que sí da: lo que él ya calcula, tal cual.
+async function paraTi(redis, id) {
+  const m = mem(id);
+  if (!(await lee(redis, "spot:" + id))?.ti) return { falta: true }; // entró antes de que pidiéramos este permiso
+  if (!m.ti || Date.now() - m.ti.t > 5 * 60e3) {
+    const [mas, grupos, ult] = await Promise.all([pide(redis, id, "GET", "/me/top/tracks", { q: { time_range: "short_term", limit: 50 } }), pide(redis, id, "GET", "/me/top/artists", { q: { time_range: "short_term", limit: 6 } }), pide(redis, id, "GET", "/me/player/recently-played", { q: { limit: 30 } })]);
+    const vale = (l) => { const ya = new Set(); return l.filter((x) => URI.test(x?.uri || "") && !ya.has(x.uri) && ya.add(x.uri)).map(cancion); };
+    m.ti = { t: Date.now(), x: { mas: vale(mas?.items || []), grupos: (grupos?.items || []).filter((x) => CTX.test(x?.uri || "")).map((x) => ({ uri: x.uri, n: x.name, img: foto(x.images, 160) })), ultimo: vale((ult?.items || []).map((x) => x.track)).slice(0, 8) } };
+  }
+  return m.ti.x;
+}
+
 // Si nada está activo pero Spotify está abierto en algún sitio, suena ahí: antes el móvil que otra cosa.
 async function toca(redis, id, cuerpo) {
   try { return await pide(redis, id, "PUT", "/me/player/play", { cuerpo }); } catch (e) {
@@ -150,7 +162,7 @@ export async function musica(redis, b, o) {
   if (!b.casa || !(await leeCasa(redis, b.casa))) throw fallo("casa-no-existe", { estado: 404 });
   const id = huellaDe(b.casa), k = "spot:" + id;
   if (b.que === "entra") return { ir: await entra(redis, id, b.cliente, o) };
-  if (b.que === "conexion") { const a = await lee(redis, k); return { cliente: !!a?.c, si: !!a?.r, hasta: a?.r ? a.desde + MEDIO : null, auto: a?.auto || null }; }
+  if (b.que === "conexion") { const a = await lee(redis, k); return { cliente: !!a?.c, si: !!a?.r, hasta: a?.r ? a.desde + MEDIO : null, auto: a?.auto || null, ti: !!a?.ti }; }
   if (b.que === "quita") { await redis.del(k); olvida(id); const R = await leeCasa(redis, b.casa); await escribeCasa(redis, b.casa, { "cfg/spotify": null }, R); return { ok: true }; }
   if (b.que === "suena") { const x = await suena(redis, id); return b.gusta ? { ...x, gusta: await gusta(redis, id, x.uri) } : x; }
   if (b.que === "todo") {
@@ -158,6 +170,7 @@ export async function musica(redis, b, o) {
     const [l, ap, c, a] = await Promise.all([listas(redis, id), aparatos(redis, id), cola, lee(redis, k)]);
     return { listas: l, aparatos: ap.map(aparato), cola: c, auto: a?.auto || null };
   }
+  if (b.que === "parati") return paraTi(redis, id);
   if (b.que === "busca") {
     const q = String(b.q || "").trim().slice(0, 100);
     return { canciones: q ? ((await pide(redis, id, "GET", "/search", { q: { q, type: "track", limit: 10 } }))?.tracks?.items || []).filter(Boolean).map(cancion) : [] };

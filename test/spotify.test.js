@@ -118,6 +118,21 @@ describe("Spotify", () => {
   it("lo que corre en la tele lo entiende un navegador de 2015", async () => {
     for (const f of ["musica", "pinta", "tele"]) await transformWithEsbuild(readFileSync(`src/tele/${f}.js`, "utf8"), f + ".js", { target: "es5" });
   });
+  it("«Para ti»: pide el permiso a quien entró antes, y luego enseña lo más oído y lo último sin repetir", async () => {
+    await conecta();
+    expect(await M("parati")).toEqual({ falta: true });
+    expect(pet.length).toBe(0);
+    web["POST /api/token"] = () => res(200, { access_token: "A1", refresh_token: "R1", expires_in: 3600, scope: "user-top-read user-read-recently-played" });
+    web["GET /v1/me/top/tracks"] = () => res(200, { items: [pista(1), pista(2)] });
+    web["GET /v1/me/top/artists"] = () => res(200, { items: [{ uri: "spotify:artist:" + "G".repeat(22), name: "Grupo", images: [] }] });
+    web["GET /v1/me/player/recently-played"] = () => res(200, { items: [{ track: pista(3) }, { track: pista(3) }, { track: { uri: "spotify:local:x" } }, { track: pista(1) }] });
+    const { u } = await conecta();
+    expect(u.searchParams.get("scope")).toContain("user-top-read");
+    expect((await M("conexion")).ti).toBe(true);
+    const t = await M("parati");
+    expect([t.mas.length, t.grupos[0].n, t.ultimo.map((x) => x.n)]).toEqual([2, "Grupo", ["Canción 3", "Canción 1"]]);
+    await M("lista", { uri: t.grupos[0].uri });
+  });
   it("quitarlo borra el permiso", async () => {
     await conecta(); await M("quita");
     expect(r.m.has("spot:" + id)).toBe(false);
