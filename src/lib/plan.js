@@ -141,7 +141,7 @@ export function soloNuevo(p, R) {
   deja("perfil", ([k, v]) => !mismo(v, P[k])); deja("horario", ([k, v]) => !mismo(v, H[k])); deja("gustos", ([k, v]) => !mismo(v, G[k]));
   deja("nutricion", ([k, v]) => (k === "semanasSinAjuste" ? !N.ajusteDesde : k === "kcal" && P.ajuste ? true : !mismo(v, N[k])));
   deja("recetas", ([id, r]) => { const y = val(R, "receta/" + id); return r === null ? !!y : !mismo(r, y); });
-  deja("suplementos", ([id, s]) => Object.keys(s).some((k) => !mismo(s[k], S[id]?.[k])));
+  deja("suplementos", ([id, s]) => Object.keys(s).some((k) => !(k === "stock" && S[id] && (S[id].stock ?? null) !== null) && !mismo(s[k], S[id]?.[k])));
   deja("entreno", ([k, v]) => k === "dias" || !mismo(v, k === "cinta" && T.cinta ? { ...T.cinta, desde: v?.desde } : T[k]));
   deja("memoria", ([k, l]) => !mismo([...l].sort(), lista(R, "memoria/").filter((m) => m.fijo && m.de === k).map((m) => m.t).sort()));
   return q;

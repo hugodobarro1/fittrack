@@ -260,6 +260,7 @@ describe("Arranque de las comidas", () => {
   });
   it("de un plan solo queda la diferencia, y el horario se mezcla", () => {
     const A = pon(R, { "cfg/horario": { Desayuno: "09:15", diasCocina: [2] } }); expect(soloNuevo(p, A)).toEqual({ titulo: "Suave" });
+    const cr = { titulo: "x", suplementos: { creatina: { on: true, stock: 0 } } }; expect(soloNuevo(cr, pon({}, { "cfg/suplementos": { creatina: { on: true, stock: 55 } } })).suplementos).toBeUndefined(); expect(soloNuevo(cr, {}).suplementos).toEqual(cr.suplementos);
     const n = soloNuevo({ ...p, horario: { Desayuno: "09:15", diasCocina: [2, 4] } }, A); expect(n.horario).toEqual({ diasCocina: [2, 4] });
     expect(val(pon(A, aplica(n, A, lun)), "cfg/horario")).toEqual({ Desayuno: "09:15", diasCocina: [2, 4] });
   });

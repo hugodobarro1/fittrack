@@ -11,7 +11,7 @@ export const PASILLOS = ["Fruta y verdura", "Carne y pescado", "Lácteos y huevo
 export const ALIMENTOS = {
   avena: a("Avena", 379, 13.2, 67.7, 6.5, 10, "Despensa", [1000, "1 kg"], 1.6, "#d9b27c", { al: ["gluten"] }),
   leche: a("Leche entera", 62, 3.2, 4.8, 3.3, 0, "Lácteos y huevos", [1000, "1 L"], 1, "#f4efe4", { al: ["lactosa"], ml: true }),
-  whey: a("Proteína whey", 400, 80, 8, 6, 0, "Suplementos", [1000, "1 kg"], 25, "#e9d3b0", { al: ["lactosa"] }),
+  whey: a("Proteína de suero de chocolate", 400, 80, 8, 6, 0, "Suplementos", [1000, "1 kg"], 25, "#e9d3b0", { al: ["lactosa"] }),
   frutosRojos: a("Frutos rojos", 50, 0.8, 11, 0.4, 3, "Congelados", [400, "bolsa 400 g"], 2.6, "#a92e5c"),
   platano: a("Plátano", 89, 1.1, 22.8, 0.3, 2.6, "Fruta y verdura", [720, "6 uds"], 1.6, "#f2cd4a", { u: ["plátano", "plátanos", 120] }),
   manzana: a("Manzana", 52, 0.3, 13.8, 0.2, 2.4, "Fruta y verdura", [1080, "6 uds"], 2.2, "#d9483b", { u: ["manzana", "manzanas", 180] }),
