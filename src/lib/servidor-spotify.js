@@ -93,7 +93,7 @@ async function pide(redis, id, met, ruta, { q, cuerpo } = {}, otra = false, viej
 
 // ── Qué suena ───────────────────────────────────────────────────────────────
 const foto = (l, ancho) => { const s = [...(l || [])].sort((a, b) => (a.width || 640) - (b.width || 640)); return (s.find((x) => (x.width || 640) >= ancho) || s.at(-1))?.url || null; };
-const cancion = (x) => x && { uri: x.uri, n: x.name, a: x.artists?.map((y) => y.name).join(", ") || x.show?.name || "", ms: x.duration_ms || 0, img: foto((x.album || x.show || x).images, 300), mini: foto((x.album || x.show || x).images, 64), ir: x.external_urls?.spotify || null };
+const cancion = (x) => x && { uri: x.uri, n: x.name, a: x.artists?.map((y) => y.name).join(", ") || x.show?.name || "", ms: x.duration_ms || 0, img: foto((x.album || x.show || x).images, 300), mini: foto((x.album || x.show || x).images, 64), tapa: foto((x.album || x.show || x).images, 600), ir: x.external_urls?.spotify || null };
 const aparato = (d) => d && { id: d.id, n: d.name, tipo: d.type, si: !!d.is_active };
 export function resume(x) {
   if (!x?.item) return { dormido: !x?.device, play: false };
@@ -190,6 +190,7 @@ export async function musicaTele(redis, casa, R, hacer) {
   try {
     if (["sigue", "pausa", "siguiente", "anterior"].includes(hacer)) { await ORDENES[hacer](redis, id, {}); await espera(450); return paraTele(await suena(redis, id, 0)); }
     return paraTele(await suena(redis, id, 15000));
-  } catch (e) { if (!e.codigo) console.error(e); return null; }
+  } catch (e) { if (!e.codigo) console.error(e); return e.codigo === "spotify-dormido" ? paraTele({}) : null; }
 }
-export const paraTele = (x) => (x?.n ? { n: x.n, a: x.a, img: x.img, play: x.play, van: x.van, ms: x.ms } : null);
+// Si no suena nada, `play` va solo: la tele enseña la pestaña al mover el puntero, para poder poner algo.
+export const paraTele = (x) => (!x?.n ? { play: false } : { uri: x.uri, tapa: x.tapa, n: x.n, a: x.a, img: x.img, play: x.play, van: x.van, ms: x.ms });

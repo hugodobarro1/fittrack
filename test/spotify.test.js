@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { transformWithEsbuild } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { atiende, huellaDe, leeCasa } from "../src/lib/servidor-casa.js";
 import { musica, musicaTele, olvida, resume, vuelta } from "../src/lib/servidor-spotify.js";
@@ -110,6 +112,11 @@ describe("Spotify", () => {
     expect(await musicaTele(r, casa, R)).toMatchObject({ n: "Canción 1", play: true });
     olvida(id); web["GET /v1/me/player"] = () => res(500, "x");
     expect(await musicaTele(r, casa, R)).toBeNull();
+    olvida(id); web["GET /v1/me/player"] = () => res(204);
+    expect(await musicaTele(r, casa, R)).toEqual({ play: false }); // sin nada sonando, la pestaña sigue ahí para poner algo
+  });
+  it("lo que corre en la tele lo entiende un navegador de 2015", async () => {
+    for (const f of ["musica", "pinta", "tele"]) await transformWithEsbuild(readFileSync(`src/tele/${f}.js`, "utf8"), f + ".js", { target: "es5" });
   });
   it("quitarlo borra el permiso", async () => {
     await conecta(); await M("quita");
