@@ -129,7 +129,8 @@ const redondea = (id, g) => {
   if (a.u) return Math.max(a.u[2] / (id === "huevo" ? 1 : 2), Math.round(g / a.u[2]) * a.u[2]);
   return g >= 20 ? Math.round(g / 5) * 5 : Math.round(g);
 };
-// Los primeros días, menos cantidad: `cfg/nutricion.arranque` es una lista de semanas { dicho, media: [platos], sin: { plato: [alimentos] } }.
+// Los primeros días, menos cantidad: `cfg/nutricion.arranque` es una lista de semanas { dicho, media: [platos], sin: { plato: [alimentos] }, salvo: [platos] }.
+// En los platos de tanda la media ración es del táper; lo que se hace ese día (pan, fruta) va entero. `salvo`: los días que toca uno de esos, no se quita nada.
 // Cuentan desde el día que se empieza de verdad y saltándose las pausas; al acabarse la lista, raciones enteras.
 export function arranque(R, f) {
   const N = val(R, "cfg/nutricion", {}), A = N.arranque, ini = mayor(inicio(R), N.arranqueDesde);
@@ -159,12 +160,12 @@ export function raciones(R, f) {
     else if (r.tanda) { fijo += macros(r.ing).kcal; libre += macros(r.dia || {}).kcal; } else libre += macros(r.ing).kcal;
   }
   const k = libre ? Math.max(0.7, Math.min(1.4, (obj.kcal - fijo) / libre)) : 1;
-  const out = {}, A = arranque(R, f);
+  const out = {}, A = arranque(R, f), entero = SLOTS.some((s) => A?.salvo?.includes(m[s]));
   for (const s of SLOTS) {
     const r = rs[m[s]];
     if (!r) { out[s] = null; continue; }
-    const media = !!A?.media?.includes(m[s]), x = media ? 0.5 : 1, van = (o) => Object.entries(o || {}).filter(([i]) => !A?.sin?.[m[s]]?.includes(i));
-    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * k * x)]));
+    const media = !!A?.media?.includes(m[s]), x = media ? 0.5 : 1, van = (o) => Object.entries(o || {}).filter(([i]) => entero || !A?.sin?.[m[s]]?.includes(i));
+    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * k * (r.tanda ? 1 : x))]));
     const tanda = r.tanda ? Object.fromEntries(van(r.ing).map(([i, g]) => [i, g * x])) : {}, dia = esc(r.tanda ? r.dia : r.ing);
     const todo = { ...tanda };
     for (const i in dia) todo[i] = (todo[i] || 0) + dia[i];

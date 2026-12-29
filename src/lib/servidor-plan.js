@@ -6,6 +6,7 @@ import { manda } from "./servidor-avisos.js";
 import { recetas } from "./motor.js";
 import { revisa } from "./plan.js";
 import { iso } from "./fecha.js";
+import { lista } from "./registros.js";
 
 const PUBLICA = "MCowBQYDK2VwAyEAKhQCFQvtdxE+oLdi58KQwi8NYw2xKYKwz1SJVBDxgQA=";
 const firmado = (b, publica) => { try { return verify(null, Buffer.from(`${b.t}.${b.plan}`), createPublicKey({ key: Buffer.from(publica, "base64"), format: "der", type: "spki" }), Buffer.from(b.firma, "base64")); } catch { return false; } };
@@ -31,6 +32,9 @@ export async function recibePlan(redis, b, { publica = PUBLICA, ahora = Date.now
     if (mal.length) return r(400, { error: "plan", mal });
     const id = String(b.t), k = "propuesta/" + id;
     if (R[k]) return r(409, { error: "repetido" });
+    // Uno que trae los mismos apartados y es del mismo equipo deja sin efecto a los que seguían pendientes: no se acepta uno viejo por error.
+    const viejos = lista(R, "propuesta/").filter((x) => x.plan?.de === p.de && Object.keys(x.plan).every((c) => c in p));
+    if (viejos.length) await escribeCasa(redis, casa, Object.fromEntries(viejos.map((x) => ["propuesta/" + x.id, null])), R, ahora);
     avisados += await propon(redis, casa, R, p, ahora, id, envia);
     casas++;
   }

@@ -39,7 +39,7 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   if ("prot" in N) mal(entre(N.prot, 40, 350), "La proteína está fuera de rango.");
   if ("semanasSinAjuste" in N) mal(entre(N.semanasSinAjuste, 0, 12), "Las semanas sin ajuste están fuera de rango.");
   if ("cinturaMax" in N) mal(entre(N.cinturaMax, 50, 200), "La cintura máxima está fuera de rango.");
-  if (N.arranque) mal(Array.isArray(N.arranque) && N.arranque.length < 9 && N.arranque.every((s) => obj(s) && txt(s.dicho) && [...(s.media || []), ...Object.keys(s.sin || {})].every((id) => id in RECETAS || p.recetas?.[id] || conoce.includes(id)) && Object.values(s.sin || {}).every((l) => Array.isArray(l) && l.every((i) => ALIMENTOS[i]))), "Las semanas de arranque no valen.");
+  if (N.arranque) mal(Array.isArray(N.arranque) && N.arranque.length < 9 && N.arranque.every((s) => obj(s) && txt(s.dicho) && [...(s.media || []), ...(s.salvo || []), ...Object.keys(s.sin || {})].every((id) => id in RECETAS || p.recetas?.[id] || conoce.includes(id)) && Object.values(s.sin || {}).every((l) => Array.isArray(l) && l.every((i) => ALIMENTOS[i]))), "Las semanas de arranque no valen.");
   if (N.antesFuerza) mal(txt(N.antesFuerza) && N.antesFuerza.length <= 60, "Lo de antes de entrenar no vale.");
   if (N.metas) mal(Array.isArray(N.metas) && N.metas.every((m) => txt(m.id) && txt(m.n) && (entre(m.min, 0, 14) || entre(m.max, 0, 14))), "Las metas de la semana no valen.");
   if (N.semana) for (const [d, m] of Object.entries(N.semana)) mal(/^[0-6]$/.test(d) && obj(m) && Object.entries(m).every(([s, x]) => SLOTS.includes(s) && [x].flat().every((id) => id in RECETAS || p.recetas?.[id] || conoce.includes(id))), `Semana: el día "${d}" tiene un momento o un plato que no conozco.`);
