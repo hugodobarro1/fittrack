@@ -1,9 +1,10 @@
 // La conversación en el móvil: manda lo que dices, enseña lo que va llegando y guarda los cambios que haga Claude.
 import { useSyncExternalStore } from "react";
 import { DEMO, escribe, estado, estadoLocal } from "./store.js";
-import { sincroniza } from "./sync.js";
-import { preguntaNoche, usa } from "./claude-casa.js";
-import { lista, nuevoId } from "./registros.js";
+import { api, sincroniza } from "./sync.js";
+import { AGENTES, elige, SIGUE } from "./agentes.js";
+import { atajo, preguntaNoche, usa } from "./claude-casa.js";
+import { lista, nuevoId, val } from "./registros.js";
 import { iso, lunes } from "./fecha.js";
 
 export const FALLOS_CLAUDE = {
@@ -31,31 +32,60 @@ const guarda = (x) => { const id = nuevoId(); ultimoM = Math.max(Date.now(), ult
 // La pregunta de la noche sale sola, sin gastar nada; Claude entra cuando contestas.
 export function abreNoche() {
   const hoy = iso(new Date());
-  if (!mensajes(estado()).some((m) => m.modo === "noche" && m.fecha === hoy)) guarda({ de: "claude", modo: "noche", t: preguntaNoche(estado(), new Date()) });
+  if (!mensajes(estado()).some((m) => m.modo === "noche" && m.fecha === hoy)) guarda({ de: "claude", con: "dia", modo: "noche", t: preguntaNoche(estado(), new Date()) });
 }
 export function abreSemana() {
   if (!vivo && !mensajes(estado()).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())))) habla("Vamos a repasar mi semana.", { modo: "semana" });
 }
 const modoDe = (l) => { const u = l.at(-1); return u?.modo && Date.now() - u.m < 2 * 3600e3 ? u.modo : undefined; };
 
-export async function habla(t, { fotos = [], mini, modo } = {}) {
+// con: a quién se lo dices tú. Si no, lo decide la app.
+export async function habla(t, { fotos = [], mini, modo, con } = {}) {
   if (vivo && !vivo.error) return null;
-  modo ||= modoDe(mensajes(estado()));
-  guarda({ de: "yo", t, ...(modo ? { modo } : {}), ...(mini ? { mini } : {}) });
-  return responde({ fotos, modo });
+  const l = mensajes(estado()), u = l.at(-1), reciente = u?.de === "claude" && Date.now() - u.m < SIGUE ? u : null;
+  modo ||= modoDe(l);
+  // Lo que la app sabe hacer sola no gasta nada. Si le habían preguntado algo, puede ser la respuesta: eso va al equipo.
+  const a = !DEMO && !fotos.length && !modo && !con && !reciente?.t.trim().endsWith("?") ? atajo(t, estado(), new Date(), estadoLocal().google?.eventos || []) : null;
+  guarda({ de: "yo", t, ...(modo ? { modo } : {}), ...(mini ? { mini } : {}), ...(a ? { solo: true } : {}) });
+  if (a) {
+    const antes = a.cambios && escribe(a.cambios), id = guarda({ de: "claude", con: "app", t: a.t, solo: true, ...(a.dicho ? { hecho: [a.dicho] } : {}) });
+    if (antes) vuelta.set(id, antes);
+    return a.t;
+  }
+  return responde({ fotos, modo, con: con || elige(t, { modo, fotos: fotos.length, ultimo: reciente }) });
 }
 export const reintenta = () => vivo?.otra && responde(vivo.otra);
 
+// Lo que se manda: lo de esta conversación. Lo anterior va resumido.
+function paraMandar() {
+  const hasta = val(estado(), "hilo/resumen")?.hasta || 0, l = mensajes(estado()).filter((m) => Date.now() - m.m < 3 * 86400e3);
+  return l.filter((m, i) => m.m > hasta || i >= l.length - 3).slice(-16).map(({ de, t, con }) => ({ de, t: t.slice(0, 8000), ...(con ? { con } : {}) }));
+}
+// Cuando una conversación lleva un rato parada, se resume y la memoria se pone al día. Lo hace el modelo pequeño, una vez.
+let ordenando = false;
+export async function ordenaMemoria() {
+  const R = estado(), { casa } = estadoLocal(), hasta = val(R, "hilo/resumen")?.hasta || 0, l = mensajes(R), nuevos = l.filter((m) => m.m > hasta && !m.solo && !m.deshecho).slice(-40), u = l.at(-1);
+  if (DEMO || !casa || ordenando || (vivo && !vivo.error) || !nuevos.some((m) => m.de === "yo") || Date.now() - u.m < SIGUE) return;
+  ordenando = true;
+  try {
+    const x = await api("claude", { casa, que: "memoria", hasta: u.m, mensajes: nuevos.map(({ de, t, con }) => ({ de, t: t.slice(0, 2000), ...(con ? { con } : {}) })) });
+    if (x.c) escribe(x.c);
+  } catch { /* se intentará la próxima vez que abras la app */ }
+  ordenando = false;
+}
+
 async function responde(otra) {
-  const { fotos, modo } = otra, antes = {}, hecho = []; let t = "", error = null;
-  const va = () => pinta({ t, hecho: [...hecho], modo });
+  const { fotos, modo } = otra, antes = {}, hecho = []; let t = "", error = null, con = otra.con, usd = 0;
+  const va = () => pinta({ t, hecho: [...hecho], modo, con });
   va();
   const llega = (x) => {
+    if (x.con) con = x.con;
+    if (x.borra) t = "";
     if (x.nuevo && t) t += "\n\n";
     if (x.t) t += x.t;
     if (x.c) { const a = escribe(x.c); for (const k in a) if (!(k in antes)) antes[k] = a[k]; if (x.dicho) hecho.push(x.dicho); }
     if (x.e) error = x.e;
-    if (x.fin) fin = true;
+    if (x.fin) { fin = true; usd = x.usd || 0; }
     va();
   };
   let fin = false;
@@ -65,8 +95,7 @@ async function responde(otra) {
       const { casa } = estadoLocal();
       if (!casa) throw { codigo: "sin-casa" };
       await sincroniza();
-      const l = mensajes(estado()).filter((m) => Date.now() - m.m < 3 * 86400e3).slice(-24).map(({ de, t }) => ({ de, t: t.slice(0, 8000) }));
-      const r = await fetch("/api/claude", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ casa, mensajes: l, fotos, modo }) });
+      const r = await fetch("/api/claude", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ casa, mensajes: paraMandar(), fotos, modo, con }) });
       if (!r.ok) throw { codigo: (await r.json().catch(() => null))?.error };
       const lee = r.body.pipeThrough(new TextDecoderStream()).getReader(); let resto = "";
       for (;;) {
@@ -81,7 +110,7 @@ async function responde(otra) {
   // Si no quedó nada dicho ni hecho se puede repetir; si ya cambió algo, repetir lo haría dos veces.
   if (error && !hecho.length) { pinta({ error: FALLOS_CLAUDE[error] || "Se ha cortado la conexión.", otra }); return null; }
   if (error) t = (t ? t + "\n\n" : "") + (FALLOS_CLAUDE[error] || "Se ha cortado la conexión, pero lo de abajo sí está guardado.");
-  const id = guarda({ de: "claude", t: (t.trim() || "Hecho.").slice(0, 8000), ...(hecho.length ? { hecho } : {}), ...(modo ? { modo } : {}) });
+  const id = guarda({ de: "claude", con, t: (t.trim() || "Hecho.").slice(0, 8000), ...(usd ? { usd } : {}), ...(hecho.length ? { hecho } : {}), ...(modo ? { modo } : {}) });
   if (Object.keys(antes).length) vuelta.set(id, antes);
   pinta(null);
   return t.trim() || "Hecho.";

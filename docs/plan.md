@@ -19,6 +19,7 @@ También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo ha
 | `recetas` | `{ id: plato }`; `null` quita uno propio |
 | `menu` | `{ "2027-01-04": { Comida: "id" } }` para días sueltos |
 | `entreno` | `sesiones, fases, ejercicios, fase, notas, dias, cinta, metas` |
+| `memoria` | Lo que cada uno del equipo de la app debe tener siempre presente: `{ todos, nutricion, entreno, taller: ["Una frase"] }`. Hasta 12 frases por grupo, de 300 letras como mucho. Sustituye a lo que ese grupo tuviera de un plan anterior; lo que él ha contado no se toca |
 | `suplementos` | `{ creatina: { on: true } }` (creatina, omega3, magnesio, vitd) |
 
 ## Comida

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { j, punto } from "../src/lib/servidor.js";
 import { leeCasa } from "../src/lib/servidor-casa.js";
 import { eventosDe } from "../src/lib/servidor-google.js";
-import { conversa, gasto, revisaCharla } from "../src/lib/servidor-claude.js";
+import { conversa, gasto, ordena, reparto, revisaCharla } from "../src/lib/servidor-claude.js";
 
 export const maxDuration = 300;
 const cual = (e) => e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? "clave-claude" : e instanceof Anthropic.RateLimitError ? "claude-ocupado"
@@ -12,8 +12,12 @@ export const POST = punto(async (r, b, req) => {
   const R = await leeCasa(r, b.casa);
   if (!R) return j({ error: "casa-no-existe" }, 404);
   const hay = !!process.env.ANTHROPIC_API_KEY;
-  if (b.que === "gasto") return j({ hay, ...(await gasto(r)) });
+  if (b.que === "gasto") return j({ hay, ...(await gasto(r)), por: await reparto(r) });
   if (!hay) return j({ error: "falta-claude" }, 503);
+  if (b.que === "memoria") {
+    if (!Array.isArray(b.mensajes) || !b.mensajes.length || b.mensajes.length > 60 || !b.mensajes.every((m) => ["yo", "claude"].includes(m?.de) && typeof m.t === "string" && m.t.length <= 8000) || !Number.isFinite(b.hasta)) return j({ error: "json" }, 400);
+    try { return j(await ordena({ redis: r, R, b, cliente: new Anthropic() })); } catch (e) { console.error(e); return j({ e: cual(e) }); }
+  }
   if (!revisaCharla(b)) return j({ error: "json" }, 400);
   const google = await eventosDe(r, b.casa, R), cliente = new Anthropic(), en = new TextEncoder();
   let vivo = true;

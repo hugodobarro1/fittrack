@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Dumbbell, Plus, ShoppingBasket, Sun, Utensils } from "lucide-react";
 import { estado, seGuarda, siembra, useR } from "./lib/store.js";
 import { compra, menuQueFalta } from "./lib/motor.js";
+import { ordenaMemoria } from "./lib/charla.js";
 import { val } from "./lib/registros.js";
 import { iso } from "./lib/fecha.js";
 import { fluido, ir, Mensaje, useAhora } from "./ui/comun.jsx";
@@ -15,6 +16,7 @@ import Compra from "./pantallas/Compra.jsx";
 import Empezar from "./pantallas/Empezar.jsx";
 import Entreno from "./pantallas/Entreno.jsx";
 import Ajustes, { Acceso, PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
+import Memoria from "./pantallas/Memoria.jsx";
 import Tele from "./pantallas/Tele.jsx";
 
 const TABS = [["hoy", "Hoy", Sun], ["comida", "Comida", Utensils], ["compra", "Compra", ShoppingBasket], ["entreno", "Entreno", Dumbbell]];
@@ -31,6 +33,7 @@ export default function App() {
     if (lee() === "apuntar") { ponA(""); ir("hoy"); }
     return () => removeEventListener("hashchange", f);
   }, []);
+  useEffect(() => { const f = () => { if (document.visibilityState === "visible") ordenaMemoria(); }, t = setTimeout(f, 4000), c = setInterval(f, 5 * 60e3); document.addEventListener("visibilitychange", f); return () => { clearTimeout(t); clearInterval(c); document.removeEventListener("visibilitychange", f); }; }, []);
   useEffect(() => { siembra(menuQueFalta(estado(), hoy, 3)); }, [hoy, R]);
 
   if (ruta.startsWith("tele")) return <Tele />;
@@ -41,7 +44,7 @@ export default function App() {
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main>
-        {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
+        {ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
       {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {

@@ -3,10 +3,13 @@ import { ArrowUp, Camera, Mic, Square, X } from "lucide-react";
 import { reduce } from "../ui/Objeto.jsx";
 import { di } from "../ui/comun.jsx";
 import { abreNoche, abreSemana, deshazRespuesta, habla, mensajes, puedeDeshacer, reintenta, useVivo } from "../lib/charla.js";
+import { AGENTES, DUENOS, ELEGIBLES, NOMBRES } from "../lib/agentes.js";
+import { DEMO } from "../lib/store.js";
 import { cuando } from "../lib/fecha.js";
 
 const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
-const IDEAS = ["He comido una hamburguesa con patatas", "Estoy cansado, ¿entreno igual?", "Me falta yogur griego y kiwis"];
+const IDEAS = [["nutricion", "He comido una hamburguesa con patatas"], ["entreno", "Estoy cansado, ¿entreno igual?"], ["dia", "Me falta yogur griego y kiwis"]];
+const cts = (usd) => (usd < 0.0005 ? "menos de 0,1" : (usd * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }));
 
 function dice(t, luego) {
   if (!window.speechSynthesis) return luego?.();
@@ -20,7 +23,7 @@ const Cambios = ({ l, id, m }) => l?.length > 0 && <div className={"cambios" + (
   {m?.deshecho ? <small>Deshecho</small> : id && puedeDeshacer(id) && <button type="button" className="enlace" onClick={() => deshazRespuesta(id)}>Deshacer</button>}</div>;
 
 export default function Charla({ R, hoy, ruta }) {
-  const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), fin = useRef(null), oido = useRef(null), sigue = useRef(false), caja = useRef(null);
+  const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), fin = useRef(null), oido = useRef(null), sigue = useRef(false), [con, ponC] = useState(null), caja = useRef(null);
   const ocupado = v && !v.error;
   useEffect(() => {
     if (ruta === "charla-noche") abreNoche();
@@ -39,7 +42,7 @@ export default function Charla({ R, hoy, ruta }) {
     texto = texto.trim();
     if (ocupado || (!texto && !fotos.length)) return;
     const f = fotos; pon(""); ponF([]);
-    const r = await habla(texto, { fotos: f.map((x) => x.d), mini: f[0]?.mini });
+    const r = await habla(texto, { fotos: f.map((x) => x.d), mini: f[0]?.mini, con: con || undefined });
     if (hablado && r && sigue.current) dice(r, () => sigue.current && escucha());
     else if (hablado) { sigue.current = false; ponV(false); }
   }
@@ -70,16 +73,17 @@ export default function Charla({ R, hoy, ruta }) {
     <div className="charla">
       <header className="cab plano"><h1>Tu equipo</h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
       <div className="hilo1" aria-live="polite">
-        {!l.length && !v && <div className="saluda"><p>Soy tu nutricionista y tu entrenador. Cuéntame qué has comido, mándame una foto o pídeme que cambie algo.</p>{IDEAS.map((x) => <button type="button" key={x} onClick={() => manda(x)}>{x}</button>)}</div>}
-        {l.map((m) => { const nuevo = m.fecha !== dia; dia = m.fecha; return [nuevo && <time key={"d" + m.id}>{cuando(m.fecha, hoy)}</time>,
+        {!l.length && !v && <div className="saluda"><p>Aquí están tu nutricionista, tu entrenador y quien cuida de la app. Escribe y contesta quien toque.</p>{IDEAS.map(([k, x]) => <button type="button" key={k} onClick={() => manda(x)}>{x}</button>)}</div>}
+        {l.map((m, i) => { const nuevo = m.fecha !== dia; dia = m.fecha; return [nuevo && <time key={"d" + m.id}>{cuando(m.fecha, hoy)}</time>,
           m.de === "yo" ? <div className="yo" key={m.id}>{m.mini && <img src={m.mini} alt="Foto que has mandado" />}{m.t && <p>{m.t}</p>}</div>
-            : <div className="claude" key={m.id}>{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} /></div>]; })}
-        {ocupado && <div className="claude">{v.t.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={v.hecho} /><svg className="piensa" viewBox="0 0 120 20" width="120" height="20" role="img" aria-label="Pensando"><path d="M2 10q7-12 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" /></svg></div>}
+            : <div className="claude" key={m.id}>{NOMBRES[m.con] && l[i - 2]?.con !== m.con && <h2>{NOMBRES[m.con]}</h2>}{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} />{(m.solo || m.usd > 0) && <small className="coste">{m.solo ? "Sin gastar" : `${cts(m.usd)} céntimos de dólar`}{!DEMO && !v && i === l.length - 1 && AGENTES[m.con] && !AGENTES[m.con].serio && m.con !== "taller" && !m.hecho && !m.modo && <button type="button" className="enlace" onClick={() => habla("Dale otra vuelta, con más detalle.", { con: "plan" })}>Piénsalo mejor</button>}</small>}</div>]; })}
+        {ocupado && <div className="claude">{NOMBRES[v.con] && <h2>{NOMBRES[v.con]}</h2>}{v.t.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={v.hecho} /><svg className="piensa" viewBox="0 0 120 20" width="120" height="20" role="img" aria-label="Pensando"><path d="M2 10q7-12 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" /></svg></div>}
         {v?.error && <div className="claude"><p className="ojo">{v.error}</p><button type="button" className="enlace" onClick={reintenta}>Probar otra vez</button></div>}
         <i ref={fin} />
       </div>
       <form className="escribe" onSubmit={(e) => { e.preventDefault(); manda(); }}>
         {fotos.length > 0 && <div className="mias">{fotos.map((f, i) => <button type="button" key={i} aria-label="Quitar foto" onClick={() => ponF(fotos.filter((_, j) => j !== i))}><img src={f.mini} alt="" /><X size={14} /></button>)}</div>}
+        {!voz && <div className="quien" role="group" aria-label="Con quién hablas">{[[null, "Quien toque"], ...ELEGIBLES.map((k) => [k, DUENOS[k]])].map(([k, n]) => <button type="button" key={n} aria-pressed={con === k} onClick={() => ponC(k)}>{n}</button>)}</div>}
         {voz ? <div className="oyendo"><span className={oye ? "on" : ""} aria-hidden="true"><i /><i /><i /><i /><i /></span><p>{oye ? t || "Te escucho" : ocupado ? "Un momento" : "Contestando"}</p><button type="button" className="redondo cierra" aria-label="Terminar de hablar" onClick={calla}><Square size={16} fill="currentColor" /></button></div> : <>
           <label className="redondo" aria-label="Mandar una foto"><Camera size={21} strokeWidth={1.5} /><input type="file" accept="image/*" multiple hidden onChange={conFotos} /></label>
           <textarea id="charla" ref={caja} rows={1} value={t} onChange={(e) => pon(e.target.value)} placeholder="Cuéntame o pregunta" aria-label="Mensaje" enterKeyHint="send" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); manda(); } }} />

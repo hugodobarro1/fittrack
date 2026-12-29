@@ -13,6 +13,8 @@ import { abre, aplica, cierra, informe, resumen, revisa } from "../lib/plan.js";
 import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
+import { AGENTES } from "../lib/agentes.js";
+import { Mejoras } from "./Memoria.jsx";
 import { SLOTS } from "../data/recetas.js";
 import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
 
@@ -65,7 +67,9 @@ function Claude() {
   useEffect(() => { if (!DEMO && L.casa) api("claude", { casa: L.casa, que: "gasto" }).then(pon, () => {}); }, [L.casa]);
   if (DEMO || !g) return <p className="flojo">Habla con él desde Hoy. Aquí verás cuánto llevas gastado y el tope que no puede pasar.</p>;
   if (!g.hay) return <p className="ojo">Aún falta conectar a Claude. Se hace una sola vez, en Vercel.</p>;
-  return <><p className="cuenta"><b>{usd(g.mes)} $</b> este mes, de un tope de {usd(g.topeMes)} $</p><div className="barra"><i style={{ width: `${Math.min(100, (g.mes / g.topeMes) * 100)}%` }} /></div><p className="flojo chico">Es mi cálculo. La cuenta exacta está en la consola de Claude.</p></>;
+  const por = Object.entries(g.por || {}).sort((a, b) => b[1].usd - a[1].usd);
+  return <><p className="cuenta"><b>{usd(g.mes)} $</b> este mes, de un tope de {usd(g.topeMes)} $</p><div className="barra"><i style={{ width: `${Math.min(100, (g.mes / g.topeMes) * 100)}%` }} /></div>
+    {por.length > 0 && <ul className="reparto">{por.map(([k, x]) => <li key={k}><span>{AGENTES[k]?.n || "Ordenar la memoria"}{k === "plan" && <small>Repaso y cambios de plan</small>}</span><small>{x.n} {x.n === 1 ? "vez" : "veces"}, {x.usd / Math.max(1, x.n) < 0.001 ? "menos de 0,1" : "a " + (x.usd / x.n * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })} cts</small><b>{usd(x.usd)} $</b></li>)}</ul>}<p className="flojo chico">Es mi cálculo. La cuenta exacta está en la consola de Claude.</p></>;
 }
 const ACCESO = "acceso-";
 export function Copias() {
@@ -126,7 +130,8 @@ export default function Ajustes() {
       {!DEMO && <a className="sec" href="#empezar">Puesta en marcha, paso a paso</a>}
       <section><h2>Tus teles</h2><Pantallas R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
-      <section><h2>Claude</h2><Claude /></section>
+      <section><h2>Tu equipo</h2><a className="sec" href="#memoria">Lo que saben de ti</a><Claude /></section>
+      <section><h2>Mejoras de la app</h2><Mejoras R={R} /></section>
       <section><h2>Google Calendar</h2><Google R={R} /></section>
       <section><h2>Tus asesores</h2><p>Cuando tu nutricionista o tu entrenador cambien algo, te mandarán un enlace. Lo abres aquí, ves qué cambia y decides.</p>
         <div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(informe(R, iso(new Date()))).then(() => di("Informe copiado. Pégalo en su hilo"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi informe</button><button type="button" className="sec" onClick={() => ponPl("")}>Pegar un plan</button></div>
