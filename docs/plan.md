@@ -1,0 +1,45 @@
+# Formato de un plan
+
+Un plan es un JSON con cambios de menú o de entreno. Se convierte en un enlace, se abre en el móvil, se lee qué cambia y se acepta. El contenido va detrás de la almohadilla, así que nunca llega al servidor. **Los planes reales no se guardan en este repositorio, que es público.**
+
+```
+node scripts/plan-enlace.mjs plan.json
+```
+
+También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo hace falta incluir los apartados que cambian. Al aplicarlo, los días que quedan se rehacen con lo nuevo y lo ya comido no se toca.
+
+| Apartado | Qué lleva |
+|---|---|
+| `titulo` | Obligatorio |
+| `de`, `porque`, `nota` | Quién lo manda, el motivo, y un aviso opcional que sale en Hoy |
+| `perfil` | `edad, altura, peso, meta, semanas, actividad` |
+| `horario` | `despertar, dormir, Desayuno, Comida, Merienda, Cena, entreno, cocina, cocinaFinde` (`"HH:MM"`), `diasEntreno`, `diasCocina` (0 = lunes) |
+| `gustos` | `no` (alimentos), `alergias`, `fav`, `vetadas` (platos) |
+| `nutricion` | `kcal`, `prot`, `metas: [{ id, n, min o max, ideal }]`, `semana` |
+| `recetas` | `{ id: plato }`; `null` quita uno propio |
+| `menu` | `{ "2027-01-04": { Comida: "id" } }` para días sueltos |
+| `entreno` | `sesiones, fases, ejercicios, fase, notas, dias` |
+| `suplementos` | `{ creatina: { on: true } }` (creatina, omega3, magnesio, vitd) |
+
+## Comida
+
+`nutricion.semana` fija el menú semanal: `{ "0": { "Comida": "lentejas", "Cena": "pizza" } }`. Con una lista de platos en lugar de uno, se alternan por semanas. Lo que no se fija lo elige la app.
+
+Un plato: `{ n, slot, min, ing, pasos, tipo }`, con gramos en crudo por ración.
+
+- `slot`: Desayuno, Comida, Merienda o Cena.
+- `tanda`: raciones que salen de una vez. Lo que sobra va al congelador. Sin `tanda` se cocina en el momento.
+- `dia`: ingredientes que se hacen el mismo día aunque el resto sea de tanda (arroz, pasta).
+- `vispera`, `remojo`: texto del aviso de la noche anterior.
+- `tipo`: legumbre, pescado, azul, ensalada, carne, roja, huevo. Cuenta para las metas.
+
+Los alimentos y sus valores están en `src/data/alimentos.js`; los platos de serie en `src/data/recetas.js`. La app ajusta la parte no cocinada en tanda para llegar a las kcal del día.
+
+## Entreno
+
+- `sesiones`: `{ "Día A": ["Dominadas", { n, series, reps: [8, 12], pausa, nota, fallo, sube, en }] }`. `series` es una lista de `normal`, `aprox`, `dura` o `tope` (al fallo). `en` cambia algo solo en una fase: `{ construir: { series: [...] } }`. `fallo: true` convierte las series duras en series al fallo.
+- `fases`: `{ id: { n, series, reps, pausa, min, lema, dura, ultimo } }`. `dura` es el número de sesiones hechas para pasar a la siguiente. `ultimo` cambia el último ejercicio de cada sesión.
+- `ejercicios`: nuevos, `{ "Nombre": { muscle, cues: [], bw } }`.
+- `dias`: excepciones a los días fijos, `{ "2027-01-02": true, "2027-01-01": false }`.
+
+De serie van en `src/data/ejercicios.js`.

@@ -1,0 +1,37 @@
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Linea, useAbrir } from "./Hoy.jsx";
+import { useLocal } from "../lib/store.js";
+import { val } from "../lib/registros.js";
+import { agenda, eventos, tareas, tocaEntreno } from "../lib/motor.js";
+import { deIso, difDias, iso, largo, lunes, masDias, MESES } from "../lib/fecha.js";
+
+export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
+  const L = useLocal(), g = L.google, [f, pon] = useState(hoy), [mes, ponM] = useState(hoy.slice(0, 7));
+  const ini = lunes(mes + "-01"), fin = new Date(+mes.slice(0, 4), +mes.slice(5), 0, 12);
+  const n = Math.ceil((difDias(ini, iso(fin)) + 1) / 7) * 7;
+  const mueve = (k) => { const x = new Date(+mes.slice(0, 4), +mes.slice(5) - 1 + k, 1, 12); ponM(iso(x).slice(0, 7)); };
+  const [abre, hoja] = useAbrir(f, cocina, mide), lejos = difDias(hoy, f) > 20 || f < hoy;
+  const items = lejos && f > hoy ? agenda(R, f, hoy, g).filter((i) => i.tipo !== "comida" && i.tipo !== "cocinar" && i.tipo !== "descongelar" && i.tipo !== "preparar") : agenda(R, f, hoy, g).filter((i) => f >= hoy || i.hecho || ["evento", "google"].includes(i.tipo));
+  const m = deIso(mes + "-01");
+  return (
+    <>
+      <header className="cab plano"><h1>{MESES[m.getMonth()].replace(/^./, (c) => c.toUpperCase())}<small>{m.getFullYear()}</small></h1>
+        <span className="flechas"><button type="button" className="redondo" aria-label="Mes anterior" onClick={() => mueve(-1)}><ChevronLeft /></button><button type="button" className="sec" onClick={() => { ponM(hoy.slice(0, 7)); pon(hoy); }}>Hoy</button><button type="button" className="redondo" aria-label="Mes siguiente" onClick={() => mueve(1)}><ChevronRight /></button></span></header>
+      <div className="mes" role="grid" aria-label="Calendario">
+        {["L", "M", "X", "J", "V", "S", "D"].map((x) => <span key={x} className="dl">{x}</span>)}
+        {Array.from({ length: n }, (_, i) => masDias(ini, i)).map((x) => {
+          const ev = eventos(R, x, g), ta = tareas(R, x, hoy);
+          return <button type="button" key={x} className={(x.slice(0, 7) !== mes ? "fuera " : "") + (x === hoy ? "hoy" : "")} aria-pressed={x === f} aria-label={`${largo(x)}, ${ev.length} eventos`} onClick={() => pon(x)}>
+            {deIso(x).getDate()}<span>{ev.slice(0, 3).map((e) => <i key={e.id} className={e.tipo} />)}{ta.some((t) => !t.hecho) && <i className="tarea" />}{tocaEntreno(R, x) && x >= hoy && <i className="entreno" />}</span></button>;
+        })}
+      </div>
+      <p className="leyenda"><i className="evento" />Tuyo <i className="google" />Google <i className="tarea" />Tarea <i className="entreno" />Entreno</p>
+      <section><div className="fila tit"><h2>{largo(f)}</h2><button type="button" className="sec" onClick={() => apuntaDia(f)}><Plus size={18} />Añadir</button></div>
+        {items.length ? <Linea items={items} f={f} d={f === hoy ? d : null} abre={abre} cocina={cocina} /> : <p className="flojo">Nada apuntado.</p>}</section>
+      {!val(R, "cfg/google", {}).url && !g && <a className="aviso" href="#ajustes">Conecta tu Google Calendar para verlo aquí junto con lo demás.</a>}
+      {L.googleError && <p className="aviso ojo">Google Calendar no responde. Enseño lo último que leí.</p>}
+      {hoja}
+    </>
+  );
+}

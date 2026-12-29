@@ -1,0 +1,16 @@
+{
+  "name": "Hoy", "short_name": "Hoy", "lang": "es", "id": "/", "start_url": "/#hoy", "scope": "/",
+  "description": "Tu día en una pantalla: comida, entreno, compra, cocina y agenda.",
+  "display": "standalone", "background_color": "#ffffff", "theme_color": "#7cc7ef",
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Apuntar algo", "url": "/#apuntar", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Lista de la compra", "url": "/#compra", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Entrenar", "url": "/#entreno", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] }
+  ],
+  "share_target": { "action": "/", "method": "GET", "params": { "title": "titulo", "text": "texto" } }
+}
