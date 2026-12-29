@@ -36,8 +36,8 @@ export default function Dia({ R, items, d, meta, extra = 0, alTocar }) {
       <path className="eje" d={`M0 ${SUELO}H${AN}`} />
       <path className="real" pathLength="1" d={hecho} />
       {xs.filter((p) => p.i).map(({ i, x, y, est }) => (
-        <g key={i.k} className={"plato " + est} transform={`translate(${x} ${y - 34})`} onClick={toca(i)}><title>{`${i.hora} ${i.n}`}</title><rect x="-6" y="-8" width="48" height="48" className="dedo" /><svg width="34" height="34" viewBox="0 0 64 64"><path d={D[cual(i.rac.r)]} /></svg></g>))}
-      <path className="hilo" d={`M${xYa} ${yYa}V${SUELO + 10}`} /><circle className="aqui" cx={xYa} cy={yYa} r="4" />
+        <g key={i.k} className={"plato " + est} style={{ "--x": x / AN }} transform={`translate(${x} ${y - 34})`} onClick={toca(i)}><title>{`${i.hora} ${i.n}`}</title><rect x="-6" y="-8" width="48" height="48" className="dedo" /><svg className="salta" width="34" height="34" viewBox="0 0 64 64"><path d={D[cual(i.rac.r)]} /></svg></g>))}
+      <path className="hilo" d={`M${xYa} ${yYa}V${SUELO + 10}`} /><circle className="onda" cx={xYa} cy={yYa} r="4" /><circle className="aqui" cx={xYa} cy={yYa} r="4" />
       {otros.map((i) => <g key={i.k} className={"hito" + (i.hecho ? " ok" : "")} transform={`translate(${i.x} ${SUELO + 23})`} onClick={toca(i)}><title>{`${i.hora} ${i.n}`}</title><circle r="16" className="dedo" /><Icono de={i.tipo} x={-8} y={-8} size={16} strokeWidth={1.4} /></g>)}
       {[8, 12, 16, 20].filter((t) => t * 60 > a && t * 60 < b && !otros.some((o) => Math.abs(o.x - X(t * 60)) < 22) && Math.abs(X(t * 60) - xYa) > 14).map((t) => <text key={t} x={X(t * 60)} y={SUELO + 27} textAnchor="middle">{t}</text>)}
     </svg>

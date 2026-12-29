@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Apple, CalendarDays, ChefHat, CookingPot, Droplets, Dumbbell, Moon, Pill, Refrigerator, Scale, ShoppingBasket, Snowflake, Square, Utensils, X } from "lucide-react";
 import { deshaz, DEMO } from "../lib/store.js";
+import { gota, vida } from "./vida.js";
 
 export const ICONOS = { compra: ShoppingBasket, olla: CookingPot, cocinar: CookingPot, nevera: Refrigerator, descongelar: Snowflake, preparar: Moon, remojo: Droplets, calendario: CalendarDays, evento: CalendarDays, google: CalendarDays, supl: Pill, suplemento: Pill, entreno: Dumbbell, peso: Scale, comida: Utensils, noche: Moon, semana: CalendarDays, tarea: Square, fruta: Apple, chef: ChefHat };
 export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return <I aria-hidden="true" size={20} strokeWidth={1.7} {...p} />; };
@@ -13,7 +14,7 @@ export function useAhora(ms = 20000) {
 }
 
 export const Tic = ({ ok, onClick, label, className = "" }) => (
-  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg></button>
+  <button type="button" className={`tic ${ok ? "ok" : ""} ${className}`} aria-pressed={!!ok} aria-label={label} onClick={(e) => { e.stopPropagation(); if (!ok) gota(e.currentTarget); onClick(); }}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg></button>
 );
 
 export function Barra({ v, max, texto, unidad }) {
@@ -36,16 +37,20 @@ export function fluido(f, clase) {
 }
 export const vt = (k) => ({ viewTransitionName: "v-" + String(k).replace(/[^a-zA-Z0-9]/g, "-") });
 
+// Una frase que entra palabra a palabra, cada una desde debajo de su línea
+export const Frase = ({ de }) => <span key={de} className="frase">{String(de).split(" ").map((p, i) => <span key={i}><i style={{ "--i": i }}>{p}</i>{" "}</span>)}</span>;
+
 // ── Hoja inferior ───────────────────────────────────────────────────────────
 export function Hoja({ titulo, cerrar, children, pie, entera }) {
   const ref = useRef(null);
   useEffect(() => {
     const antes = document.activeElement;
     ref.current?.focus();
+    const fin = vida(ref.current, 160);
     const f = (e) => { if (e.key === "Escape") cerrar(); };
     addEventListener("keydown", f);
     document.documentElement.classList.add("quieto");
-    return () => { removeEventListener("keydown", f); document.documentElement.classList.remove("quieto"); antes?.focus?.(); };
+    return () => { fin(); removeEventListener("keydown", f); document.documentElement.classList.remove("quieto"); antes?.focus?.(); };
   }, []);
   return (
     <div className="velo" onClick={cerrar}>

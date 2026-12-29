@@ -5,7 +5,7 @@ import { enPausa } from "../lib/pausa.js";
 import Dia from "../ui/Dia.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Figura from "../ui/Figura.jsx";
-import { Demo, di, fluido, Hoja, Icono, ir, Tic, vt } from "../ui/comun.jsx";
+import { Demo, di, fluido, Frase, Hoja, Icono, ir, Tic, vt } from "../ui/comun.jsx";
 import { Comida, Evento, Extra, Pesar } from "../ui/hojas.jsx";
 import { useLocal } from "../lib/store.js";
 import { agenda, ahora, arranque, avisos, extras, llevas, metaDia, planEntreno, subidas } from "../lib/motor.js";
@@ -83,11 +83,11 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
       {(!P || y) && <section className="ahora" aria-label="Lo que toca ahora">
         {y ? <div key={y.k}>
           <button type="button" className="que" onClick={() => abre(y)}>
-            <span className="arte">{y.tipo === "comida" ? <Dibujo de={cual(y.rac.r)} size={128} grueso={0.75} /> : y.tipo === "entreno" ? <Figura n={y.n === "Cinta" ? "Trote" : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]} viva size={136} /> : ARTE[y.tipo] ? <Dibujo de={ARTE[y.tipo]} size={128} grueso={0.75} /> : <Dibujo de="calendario" size={128} grueso={0.75} />}</span>
-            <span><mark>{falta(y.hora, d)}</mark><strong>{y.n}</strong><small>{subDe(y)}</small></span>
+            <span className="arte">{y.tipo === "comida" ? <Dibujo de={cual(y.rac.r)} size={128} grueso={0.75} vivo /> : y.tipo === "entreno" ? <Figura n={y.n === "Cinta" ? "Trote" : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]} viva size={136} /> : ARTE[y.tipo] ? <Dibujo de={ARTE[y.tipo]} size={128} grueso={0.75} vivo /> : <Dibujo de="calendario" size={128} grueso={0.75} vivo />}</span>
+            <span><mark>{falta(y.hora, d)}</mark><strong><Frase de={y.n} /></strong><small>{subDe(y)}</small></span>
           </button>
           {["evento", "google"].includes(y.tipo) ? null : <button type="button" className="pri" onClick={() => fluido(() => hazlo(y, hoy, { cocina }))}>{{ comida: y.de === "cocinar" ? "Cocinar" : "Me lo he comido", entreno: "Empezar", cocinar: "Ver receta", descongelar: "Ya está en la nevera", tarea: "Hecho", preparar: "Hecho" }[y.tipo]}</button>}
-        </div> : <p className="fin"><strong>Por hoy, nada más.</strong><small>{quedan ? `Han quedado ${quedan} cosas sin marcar.` : "Lo has hecho todo."}</small></p>}
+        </div> : <p className="fin"><strong><Frase de="Por hoy, nada más." /></strong><small>{quedan ? `Han quedado ${quedan} cosas sin marcar.` : "Lo has hecho todo."}</small></p>}
         {!P && <button type="button" className="enlace otra" onClick={() => ponO("extra")}>He comido otra cosa</button>}
         {ex.map((e) => <p className="extra" key={e.id}>{e.n}, {Math.round(e.kcal)} kcal <button type="button" onClick={() => di("Quitado", escribe({ [`extra/${hoy}/${e.id}`]: null }))}>Quitar</button></p>)}
       </section>}
@@ -105,14 +105,15 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
 }
 const ARTE = { cocinar: "olla", preparar: "remojo", descongelar: "taper", tarea: "lapiz" };
 
-// El número corre hasta su valor nuevo.
+// El número corre hasta su valor nuevo. Al abrir la app, desde cero.
+let contado = matchMedia("(prefers-reduced-motion:reduce)").matches;
 function Cuenta({ v }) {
-  const [n, pon] = useState(v), de = useRef(v);
+  const [n, pon] = useState(contado ? v : 0), de = useRef(contado ? v : 0);
   useEffect(() => {
     const a = de.current, t0 = performance.now(); let id;
-    de.current = v;
+    de.current = v; contado = true;
     if (a === v) return;
-    const f = (t) => { const k = Math.min(1, (t - t0) / 650); pon(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(f); };
+    const f = (t) => { const k = Math.min(1, (t - t0) / (a ? 650 : 1100)); pon(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(f); };
     id = requestAnimationFrame(f);
     return () => { cancelAnimationFrame(id); pon(v); };
   }, [v]);
