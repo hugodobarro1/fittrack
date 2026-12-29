@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, CookingPot, Plus, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronRight, CookingPot, Plus, RefreshCw } from "lucide-react";
 import { Contador, di, fluido, Hoja, vt } from "../ui/comun.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Congelador from "../ui/Congelador.jsx";
@@ -33,8 +33,15 @@ function OtraSemana({ R, l, hoy, cerrar }) {
     <ul className="propuesta">{dias.map((f) => <li key={f}><b>{f === hoy ? "Hoy" : DIAS[dow(f)]}</b><span>{["Comida", "Cena"].map((x) => { const id = n(f, x), igual = id === menu(R, f)[x]; return <span key={x} className={igual ? "flojo" : ""}><small>{x}</small>{rs[id]?.n || "Sin plato"}</span>; })}</span></li>)}</ul></Hoja>;
 }
 
+// Todos los días en una sola lista, para leer el plan de un vistazo.
+function Semana({ R, l, hoy, cerrar, abre }) {
+  const rs = recetas(R), dias = Array.from({ length: 7 }, (_, i) => masDias(l, i));
+  return <Hoja entera titulo={`Semana del ${deIso(l).getDate()} al ${deIso(dias[6]).getDate()}`} cerrar={cerrar}>
+    <ul className="propuesta">{dias.map((f) => <li key={f}><button type="button" onClick={() => abre(f)}><b>{f === hoy ? "Hoy" : DIAS[dow(f)]}</b></button><span>{SLOTS.map((x) => <span key={x} className={f < hoy ? "flojo" : ""}><small>{x}</small><span>{rs[menu(R, f)[x]]?.n || "Sin plato"}</span></span>)}</span></li>)}</ul></Hoja>;
+}
+
 export default function Comida({ R, hoy, cocina, mide }) {
-  const [sem, ponS] = useState(0), l = masDias(lunes(hoy), sem * 7), [f, ponF] = useState(hoy), [ab, ponAb] = useState(null), [caja, ponCaja] = useState(null), [otra, ponO] = useState(false);
+  const [sem, ponS] = useState(0), l = masDias(lunes(hoy), sem * 7), [f, ponF] = useState(hoy), [ab, ponAb] = useState(null), [caja, ponCaja] = useState(null), [otra, ponO] = useState(false), [toda, ponT] = useState(false);
   const rs = recetas(R), rac = raciones(R, f), t = suma(Object.values(rac).filter(Boolean).map((x) => x.m)), ya = comidos(R, f);
   const prev = prever(R, hoy, 14), pc = porCocinar(R, hoy, prev), rep = repaso(R, l), mios = lista(R, "receta/").filter((r) => rs[r.id].n && !r.base);
   const pc1 = pc.filter((c) => difDias(hoy, c.dia) <= 7).slice(0, 4);
@@ -46,7 +53,7 @@ export default function Comida({ R, hoy, cocina, mide }) {
       <section className="junto dia1"><p className="total"><b>{Math.round(t.kcal).toLocaleString("es-ES")}</b> kcal<span><b>{Math.round(t.p)}</b> g de proteína</span></p>
         <ul className="platos">{SLOTS.map((s) => { const x = rac[s], de = prev.plan[f]?.[s]?.de; return (
         <li key={s}><button type="button" onClick={() => ponAb(s)} className={ya[s] ? "hecho" : ""}><Dibujo key={x?.id} de={cual(x?.r)} size={54} grueso={1.8} /><span><small>{s}</small><b>{x ? x.r.n : "Sin plato"}</b>{x && <small className={de === "cocinar" ? "ojo" : ""}>{Math.round(x.m.kcal)} kcal{de === "congelador" ? ", en el congelador" : de === "nevera" ? ", en la nevera" : de === "cocinar" ? ", por cocinar" : ""}</small>}</span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>); })}</ul>
-        <button type="button" className="sec ancho" onClick={() => ponO(true)}><RefreshCw size={18} strokeWidth={1.7} />Ver otro menú para {sem ? "la semana que viene" : "esta semana"}</button></section>
+        <button type="button" className="sec ancho" onClick={() => ponT(true)}><CalendarDays size={18} strokeWidth={1.7} />Ver la semana entera</button><button type="button" className="sec ancho" onClick={() => ponO(true)}><RefreshCw size={18} strokeWidth={1.7} />Ver otro menú para {sem ? "la semana que viene" : "esta semana"}</button></section>
 
       <Congelador R={R} hoy={hoy} />
       <Nevera R={R} hoy={hoy} abre={ponCaja} />
@@ -61,6 +68,7 @@ export default function Comida({ R, hoy, cocina, mide }) {
         <p className="flojo chico">Contado en comidas y cenas. El ideal es el de la <a href="https://www.consumer.es/alimentacion/recomendaciones-dieteticas-cesta-basica-alimentos-saludables" target="_blank" rel="noreferrer">AESAN</a>; nos iremos acercando.</p></section>
       {ab && <HojaComida f={f} slot={ab} cerrar={() => ponAb(null)} cocina={cocina} mide={mide} />}
       {caja !== null && <Caja R={R} id={caja} cerrar={() => ponCaja(null)} />}
+      {toda && <Semana R={R} l={l} hoy={hoy} cerrar={() => ponT(false)} abre={(d) => { ponT(false); ponF(d); }} />}
       {otra && <OtraSemana R={R} l={l} hoy={hoy} cerrar={() => ponO(false)} />}
     </>
   );

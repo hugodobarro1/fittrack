@@ -72,30 +72,31 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
   return e;
 }
 
-export function resumen(p) {
-  const o = [], P = p.perfil, N = p.nutricion, T = p.entreno;
-  if (P) o.push("Tus datos: " + Object.entries(P).map(([k, v]) => `${{ meta: "objetivo", altura: "altura", peso: "peso de partida" }[k] || k} ${v}`).join(", "));
-  if (p.horario) o.push("Tu horario: " + Object.entries(p.horario).map(([k, v]) => `${{ despertar: "te levantas", dormir: "te acuestas", entreno: "entrenas", cocina: "cocinas", cocinaFinde: "cocinas en fin de semana", diasEntreno: "días de fuerza", diasCinta: "días de cinta", diasCocina: "días de cocina" }[k] || k.toLowerCase()} ${Array.isArray(v) ? v.map((d) => DIAS[d].toLowerCase()).join(", ") : v}`).join(", "));
-  if (N?.kcal) o.push(`${N.kcal} kcal al día`);
-  if (N?.prot) o.push(`${N.prot} g de proteína al día`);
-  if (N?.semanasSinAjuste) o.push(`Las calorías no se tocan en ${N.semanasSinAjuste} semanas, mientras te adaptas`);
-  if (N?.cinturaMax) o.push(`Si tu cintura llega a ${N.cinturaMax} cm, no se suben las calorías`);
-  (N?.metas || []).forEach((m) => o.push(`${m.n}: ${m.min !== undefined ? `${m.min} o más` : `${m.max} como mucho`} a la semana`));
-  const plato = (id) => p.recetas?.[id]?.n || RECETAS[id]?.n || id;
-  if (N?.semana) o.push(...Object.entries(N.semana).map(([d, m]) => `${DIAS[d]}: ${["Comida", "Cena"].filter((s) => m[s]).map((s) => [m[s]].flat().map(plato).join(" o ")).join(". Cena: ")}`));
-  for (const [id, r] of Object.entries(p.recetas || {})) { if (!r) { o.push(`Quita el plato ${id}`); continue; } const m = macros({ ...r.ing, ...r.dia }); o.push(r.base ? `Base: ${r.n}` : `Plato: ${r.n} (${Math.round(m.kcal)} kcal, ${Math.round(m.p)} g de proteína)`); }
-  if (p.gustos) o.push("Cambia tus gustos y descartes");
-  if (p.menu) o.push(`Menú cerrado para ${Object.keys(p.menu).length} días`);
-  for (const [s, l] of Object.entries(T?.sesiones || {})) o.push(`${s}: ${l.map((x) => x.n || x).join(", ")}`);
-  for (const f of Object.values(T?.fases || {})) o.push(`Fase ${f.n}${f.dura ? `, ${f.dura} sesiones` : ""}: ${f.lema}`);
-  for (const [f, y] of Object.entries(T?.dias || {})) o.push(`${y ? "Entrenas" : "No entrenas"} el ${largo(f).toLowerCase()}`);
-  if (T?.cinta?.pasos) o.push("Cinta: " + T.cinta.pasos.map((x) => `${x.rondas} × ${x.corre} min de trote${x.anda ? ` y ${x.anda} andando` : ""}`).join(", luego "));
-  if (T?.metas) o.push("Metas: " + T.metas.map((m) => m.n).join(", "));
-  if (T?.fase) o.push("Te cambia de fase");
-  for (const [k, l] of Object.entries(p.memoria || {})) o.push(...l.map((x) => `${DUENOS[k]} recordará: ${x}`));
-  for (const [id, s] of Object.entries(p.suplementos || {})) o.push(`${s.on ? "Tomar" : "Dejar"} ${id}`);
-  return o;
+// Lo que trae un plan, por apartados y en frases: [título, líneas].
+export function apartados(p) {
+  const P = p.perfil, N = p.nutricion, T = p.entreno, plato = (id) => p.recetas?.[id]?.n || RECETAS[id]?.n || id, G = { menu: [], metas: [], datos: [], entreno: [], platos: [], memoria: [] };
+  if (N?.semana) G.menu.push(...Object.entries(N.semana).map(([d, m]) => `${DIAS[d]}: ${["Comida", "Cena"].filter((s) => m[s]).map((s) => [m[s]].flat().map(plato).join(" o ")).join(". Cena: ")}`));
+  if (p.menu) G.menu.push(`Menú cerrado para ${Object.keys(p.menu).length} días`);
+  if (p.gustos) G.menu.push("Cambia tus gustos y descartes");
+  if (N?.kcal) G.metas.push(`${N.kcal} kcal al día`);
+  if (N?.prot) G.metas.push(`${N.prot} g de proteína al día`);
+  if (N?.semanasSinAjuste) G.metas.push(`Las calorías no se tocan en ${N.semanasSinAjuste} semanas, mientras te adaptas`);
+  if (N?.cinturaMax) G.metas.push(`Si tu cintura llega a ${N.cinturaMax} cm, no se suben las calorías`);
+  (N?.metas || []).forEach((m) => G.metas.push(`${m.n}: ${m.min !== undefined ? `${m.min} o más` : `${m.max} como mucho`} a la semana`));
+  for (const [id, s] of Object.entries(p.suplementos || {})) G.metas.push(`${s.on ? "Tomar" : "Dejar"} ${id}`);
+  if (P) G.datos.push("Tus datos: " + Object.entries(P).map(([k, v]) => `${{ meta: "objetivo", altura: "altura", peso: "peso de partida" }[k] || k} ${v}`).join(", "));
+  if (p.horario) G.datos.push("Tu horario: " + Object.entries(p.horario).map(([k, v]) => `${{ despertar: "te levantas", dormir: "te acuestas", entreno: "entrenas", cocina: "cocinas", cocinaFinde: "cocinas en fin de semana", diasEntreno: "días de fuerza", diasCinta: "días de cinta", diasCocina: "días de cocina" }[k] || k.toLowerCase()} ${Array.isArray(v) ? v.map((d) => DIAS[d].toLowerCase()).join(", ") : v}`).join(", "));
+  for (const [s, l] of Object.entries(T?.sesiones || {})) G.entreno.push(`${s}: ${l.map((x) => x.n || x).join(", ")}`);
+  for (const f of Object.values(T?.fases || {})) G.entreno.push(`Fase ${f.n}${f.dura ? `, ${f.dura} sesiones` : ""}: ${f.lema}`);
+  for (const [f, y] of Object.entries(T?.dias || {})) G.entreno.push(`${y ? "Entrenas" : "No entrenas"} el ${largo(f).toLowerCase()}`);
+  if (T?.cinta?.pasos) G.entreno.push("Cinta: " + T.cinta.pasos.map((x) => `${x.rondas} × ${x.corre} min de trote${x.anda ? ` y ${x.anda} andando` : ""}`).join(", luego "));
+  if (T?.metas) G.entreno.push("Metas: " + T.metas.map((m) => m.n).join(", "));
+  if (T?.fase) G.entreno.push("Te cambia de fase");
+  for (const [id, r] of Object.entries(p.recetas || {})) { if (!r) { G.platos.push(`Quita ${plato(id) === id ? "un plato que ya no usas" : plato(id)}`); continue; } const m = macros({ ...r.ing, ...r.dia }); G.platos.push(r.base ? `Base: ${r.n}` : `${r.n} (${Math.round(m.kcal)} kcal, ${Math.round(m.p)} g de proteína)`); }
+  for (const [k, l] of Object.entries(p.memoria || {})) G.memoria.push(...l.map((x) => `${DUENOS[k]}: ${x}`));
+  return [["Tu semana", G.menu, "menu"], ["Tus metas", G.metas], ["Tus datos y tu horario", G.datos], ["Tu entreno", G.entreno], ["Los platos", G.platos], ["Lo que recordará tu equipo", G.memoria]].filter((x) => x[1].length);
 }
+export const resumen = (p) => apartados(p).flatMap((x) => x[1]);
 
 export function aRegistros(p, R, hoy) {
   const c = {}, mezcla = (k, x) => { c[k] = { ...val(R, k, {}), ...x }; };

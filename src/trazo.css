@@ -190,3 +190,9 @@ nav[aria-label=Secciones]{border-top-width:1px}nav[aria-label=Secciones] a{font-
 .reparto li{display:grid;grid-template-columns:1fr auto 60px;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--borde)}.reparto small{color:var(--flojo);font-size:13px}.reparto span small{display:block}.reparto b{text-align:right;font-weight:500}
 .mejoras li{display:flex;gap:14px;justify-content:space-between;align-items:start;padding:12px 0;border-top:1px solid var(--borde)}.mejoras span{display:grid;gap:3px}.mejoras small{color:var(--flojo);line-height:1.4;font-size:14px}
 .movil p.cuantos{padding-left:20px;margin-left:0}
+
+/* Leer un plan */
+.hoja.entera{height:100dvh;max-height:100dvh;border-radius:0}.entera .dentro{flex:1;min-height:0;overflow-wrap:anywhere}.entera .dentro::after{content:"";display:block;height:24px}
+.entera section>h3{margin:26px 0 0}.entera details{border-top:1px solid var(--borde)}.entera section+details{margin-top:18px}.entera summary{display:flex;justify-content:space-between;align-items:center;min-height:56px;font-weight:600;font-size:17px;cursor:pointer;list-style:none}.entera summary::-webkit-details-marker{display:none}.entera details[open] summary svg{transform:rotate(90deg)}.entera details ul{margin:0 0 16px}
+.entera .propuesta small{width:auto}.entera .propuesta>li>span>span{grid-template-columns:78px 1fr}.entera .grande{font-size:19px}.entera .propuesta>li>button{padding:0;align-self:start;text-align:left;min-height:44px;margin:-9px 0}
+.recado{border:1px solid var(--tinta);border-radius:16px;padding:12px 14px;margin:4px 0 16px}

@@ -6,6 +6,8 @@ Un plan es un JSON con cambios de menú o de entreno. Se convierte en un enlace,
 node scripts/plan-enlace.mjs plan.json
 ```
 
+Se ve por apartados, con la semana en una lista y lo que cambia en negro. Si abre el enlace en un navegador que no está unido a la casa, la app ofrece copiarlo para pegarlo en la app.
+
 También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo hace falta incluir los apartados que cambian. Al aplicarlo, los días que quedan se rehacen con lo nuevo y lo ya comido no se toca.
 
 | Apartado | Qué lleva |
