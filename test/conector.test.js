@@ -21,7 +21,7 @@ let r, casa, id;
 beforeAll(() => { r = almacen(); });
 beforeEach(async () => { if (!casa) { casa = (await atiende(r, { accion: "crear" })).body.casa; id = huellaDe(casa); } });
 
-const pide = async (x = {}) => { const p = await P.entra(r, new URLSearchParams({ client_id: "claude", redirect_uri: V, response_type: "code", code_challenge: reto, code_challenge_method: "S256", state: "e&1", resource: O + "/api/mcp", ...x }), O), t = await p.text(); return { p, codigo: t.match(/codigo:"(\d{6})"/)?.[1], secreto: t.match(/secreto:"(\w+)"/)?.[1] }; };
+const pide = async (x = {}) => { const p = await P.entra(r, new URLSearchParams({ client_id: "claude", redirect_uri: V, response_type: "code", code_challenge: reto, code_challenge_method: "S256", state: "e&1", resource: O + "/api/mcp", ...x }), O), t = await p.text(); return { p, codigo: t.match(/\)\("(\d{6})","(\w+)"\)/)?.[1], secreto: t.match(/\)\("(\d{6})","(\w+)"\)/)?.[2] }; };
 const cambia = (x) => P.ficha(r, new URLSearchParams({ client_id: "claude", resource: O + "/api/mcp", ...x }), O).then(async (y) => ({ s: y.status, ...(await y.json()) }));
 const con = (t) => new Request(O + "/api/mcp", { headers: t ? { authorization: "Bearer " + t } : {} });
 
