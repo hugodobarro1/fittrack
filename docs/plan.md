@@ -34,7 +34,7 @@ También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo ha
 
 `nutricion.semana` fija el menú semanal: `{ "0": { "Comida": "lentejas", "Cena": "pizza" } }`. Con una lista de platos en lugar de uno, se alternan por semanas. Lo que no se fija lo elige la app.
 
-`nutricion.arranque` reduce cantidades las primeras semanas: `[{ dicho: "Media ración de desayuno.", media: ["plato"], sin: { "otro": ["pan"] } }]`, una entrada por semana. Cuenta desde su primer día y se salta las pausas. La compra, el congelador y las kcal del día ya lo tienen en cuenta; al acabarse la lista, ración entera.
+`nutricion.arranque` reduce cantidades las primeras semanas: `[{ dicho: "Media ración de desayuno.", media: ["plato"], sin: { "otro": ["pan"] }, salvo: ["lentejas"] }]`, una entrada por semana. En un plato de tanda, la media ración es del táper y lo de `dia` va entero. Los días que toca un plato de `salvo`, `sin` no quita nada. Cuenta desde su primer día y se salta las pausas. La compra, el congelador y las kcal del día ya lo tienen en cuenta; al acabarse la lista, ración entera.
 
 El plan se compara con lo que ya hay: él ve y aplica solo la diferencia, así que se puede mandar entero sin miedo.
 

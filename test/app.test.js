@@ -243,7 +243,7 @@ describe("Arranque de las comidas", () => {
   it("reduce cantidades, kcal y compra, y acaba solo", () => {
     const a = M.raciones(R, lun), b = M.raciones(E0, lun);
     expect(a.Desayuno.m.kcal / b.Desayuno.m.kcal).toBeGreaterThan(0.4); expect(a.Desayuno.m.kcal / b.Desayuno.m.kcal).toBeLessThan(0.6);
-    expect(a.Comida.tanda.lentejas).toBe(b.Comida.tanda.lentejas / 2); expect(a.Merienda.todo[quita]).toBeUndefined(); expect(a.Cena).toEqual(b.Cena);
+    expect(a.Comida.tanda.lentejas).toBe(b.Comida.tanda.lentejas / 2); expect(a.Comida.dia).toEqual(b.Comida.dia); expect(a.Merienda.todo[quita]).toBeUndefined(); expect(M.raciones(con({ ...p, nutricion: { ...p.nutricion, arranque: [{ dicho: "x", media: ["lentejas"], sin: { [mer]: [quita] }, salvo: ["lentejas"] }] } }), lun).Merienda).toEqual(b.Merienda); expect(a.Cena).toEqual(b.Cena);
     expect(M.metaDia(R, lun).kcal).toBeLessThan(M.metaDia(R, dia(7)).kcal); expect(M.metaDia(R, dia(14)).kcal).toBe(2850);
     expect([0, 6, 7, 13, 14].map((n) => M.arranque(R, dia(n))?.n)).toEqual([1, 1, 2, 2, undefined]);
     const g = (x) => Object.values(M.necesidades(x, lun)).reduce((s, y) => s + y.g, 0); expect(g(R)).toBeLessThan(g(E0));

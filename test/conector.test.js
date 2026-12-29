@@ -1,11 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import * as P from "../src/lib/servidor-permiso.js";
 import { haz, manejador } from "../src/lib/servidor-mcp.js";
 import { atiende, casaDe, escribeCasa, huellaDe, leeCasa } from "../src/lib/servidor-casa.js";
 import { deshace, hechos } from "../src/lib/hecho.js";
 import { pausa } from "../src/lib/pausa.js";
 import { val } from "../src/lib/registros.js";
+import { recibePlan } from "../src/lib/servidor-plan.js";
 import { iso } from "../src/lib/fecha.js";
 
 // Un Redis de mentira con lo justo, incluido el guion que guarda los cambios.
@@ -58,6 +59,17 @@ describe("permiso para la cuenta de Claude", () => {
   });
 });
 
+describe("planes firmados", () => {
+  it("el nuevo sustituye al pendiente del mismo equipo, y solo a ese", async () => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519"), publica = publicKey.export({ format: "der", type: "spki" }).toString("base64"), t0 = Date.now();
+    const manda = (x, t) => { const plan = JSON.stringify(x); return recibePlan(r, { plan, t, firma: sign(null, Buffer.from(`${t}.${plan}`), privateKey).toString("base64") }, { publica, ahora: t, envia: async () => {} }); };
+    const quedan = async () => Object.entries(await leeCasa(r, casaDe(id))).filter(([k, x]) => /^propuesta\//.test(k) && x.v).map(([, x]) => x.v.plan.titulo).sort(), menu = (titulo, kcal, de = "nutricionista") => ({ titulo, de, nutricion: { kcal } });
+    for (const [i, x] of [menu("uno", 2700), menu("otro", 2700, "entrenador"), menu("dos", 2800)].entries()) expect((await manda(x, t0 + i)).status).toBe(200);
+    expect(await quedan()).toEqual(["dos", "otro"]);
+    const R = await leeCasa(r, casaDe(id)); await escribeCasa(r, casaDe(id), Object.fromEntries(Object.keys(R).filter((k) => /^propuesta/.test(k)).map((k) => [k, null])), R, t0 + 9);
+  });
+});
+
 describe("conector", () => {
   const hoy = iso(new Date()), lee = () => leeCasa(r, casaDe(id));
   const rpc = async (method, params, h = {}) => { const x = await manejador(r, id).fetch(new Request(O + "/api/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...h }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })), t = await x.text(); return JSON.parse(t.match(/^data: (.*)$/m)?.[1] || t); };
@@ -82,7 +94,7 @@ describe("conector", () => {
     await escribeCasa(r, casaDe(id), { "cfg/google": { url: "u", clave: "secreta" } }, await lee());
     expect((await haz(r, id, "plan", { plan: { titulo: "x", nutricion: { kcal: 600 } } })).error).toBe(true);
     await haz(r, id, "plan", { plan: { titulo: "Más arroz", de: "nutricionista", nutricion: { kcal: 2900 } } });
-    const R = await lee(); expect(val(R, "cfg/nutricion")).toBeUndefined(); expect(Object.keys(R).filter((k) => /^propuesta\//.test(k)).length).toBe(1);
+    const R = await lee(); expect(val(R, "cfg/nutricion")).toBeUndefined(); expect(Object.keys(R).filter((k) => /^propuesta\//.test(k) && R[k].v).length).toBe(1);
     for (const papel of ["dia", "nutricion", "entreno", "app"]) expect((await haz(r, id, "situacion", { papel })).texto).not.toContain("secreta");
     expect((await haz(r, id, "formato_plan", {})).texto).toContain("nutricion");
   });
