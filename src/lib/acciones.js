@@ -1,7 +1,7 @@
 // Lo que haces en la app. Cada acción toca todo lo que arrastra y devuelve cómo deshacerlo.
 import { escribe, estado } from "./store.js";
 import { lista, nuevoId, val } from "./registros.js";
-import { cinta, tramoDe, despensa, ejercicio, pauta, planEntreno, prever, tocaEntreno, raciones, recetas, suplementosActivos, tandas, menu } from "./motor.js";
+import { cajonLibre, congelador, cinta, tramoDe, despensa, ejercicio, pauta, planEntreno, prever, tocaEntreno, raciones, recetas, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { iso, masDias } from "./fecha.js";
 import { perfil } from "./nutricion.js";
@@ -23,25 +23,57 @@ export function descomer(f, slot) {
   if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = { ...v, quedan: v.quedan + 1 }; } }
   return escribe(out);
 }
-export function cocinar(rid, nevera, congelador) {
-  const R = estado(), r = recetas(R)[rid], c = gasta(R, r.ing, nevera + congelador);
-  if (r.base) return escribe({ ...c, ["despensa/" + r.base]: { g: despensa(R, r.base) + r.rinde * (nevera + congelador) } });
+export function cocinar(rid, nevera, congela2) {
+  const R = estado(), r = recetas(R)[rid], c = gasta(R, r.ing, nevera + congela2);
+  if (r.base) return escribe({ ...c, ["despensa/" + r.base]: { g: despensa(R, r.base) + r.rinde * (nevera + congela2) } });
   if (!r.tanda) return escribe({});
   if (nevera) c["tanda/" + nuevoId()] = { r: rid, quedan: nevera, de: nevera, sitio: "nevera", fecha: hoy() };
-  if (congelador) c["tanda/" + nuevoId()] = { r: rid, quedan: congelador, de: congelador, sitio: "congelador", fecha: hoy() };
+  if (congela2) c["tanda/" + nuevoId()] = { r: rid, quedan: congela2, de: congela2, fecha: hoy(), ...alHielo(R) };
   return escribe(c);
 }
-export function descongela(id) {
+export function descongela(id, n = 1) {
   const t = val(estado(), "tanda/" + id);
-  return escribe({ ["tanda/" + id]: { ...t, quedan: t.quedan - 1 }, ["tanda/" + nuevoId()]: { r: t.r, quedan: 1, de: 1, sitio: "nevera", fecha: hoy(), desc: true } });
+  return escribe({ ["tanda/" + id]: { ...t, quedan: t.quedan - n }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, sitio: "nevera", fecha: hoy(), desc: true } });
 }
-export const congela = (id) => escribe({ ["tanda/" + id]: { ...val(estado(), "tanda/" + id), sitio: "congelador" } });
+const alFinal = (R, nivel) => 1 + Math.max(0, ...congelador(R).filter((t) => t.nivel === nivel).map((t) => t.pos));
+const alHielo = (R, nivel = cajonLibre(R)) => ({ sitio: "congelador", nivel, pos: alFinal(R, nivel) });
+export const congela = (id) => escribe({ ["tanda/" + id]: { ...val(estado(), "tanda/" + id), ...alHielo(estado()) } });
+export const meteTaper = (r, n, nivel) => escribe({ ["tanda/" + nuevoId()]: { r, quedan: n, de: n, fecha: hoy(), ...alHielo(estado(), nivel) } });
+export const cuentaTaper = (id, n) => escribe({ ["tanda/" + id]: { ...val(estado(), "tanda/" + id), quedan: n } });
+// Lleva n táperes de una pila a otro cajón, detrás de otra pila (tras) o encima de una igual (junta).
+export function mueveTaper(id, n, { nivel, tras, junta }) {
+  const R = estado(), t = val(R, "tanda/" + id), c = {}, entera = n >= t.quedan;
+  if (junta) {
+    const o = val(R, "tanda/" + junta);
+    c["tanda/" + junta] = { ...o, quedan: o.quedan + n, fecha: o.fecha < t.fecha ? o.fecha : t.fecha }; // manda la más vieja
+    c["tanda/" + id] = entera ? null : { ...t, quedan: t.quedan - n };
+    return escribe(c);
+  }
+  const l = congelador(R).filter((x) => x.nivel === nivel && !(entera && x.id === id)), i = tras === undefined ? l.length - 1 : l.findIndex((x) => x.id === tras);
+  const a = l[i]?.pos, b = l[i + 1]?.pos;
+  if (a !== undefined && a === b || i < 0 && b === 0) l.forEach((x, k) => { c["tanda/" + x.id] = { ...val(R, "tanda/" + x.id), pos: k + 1 + (k > i ? 1 : 0) }; });
+  const pos = Object.keys(c).length ? i + 2 : a === undefined ? (b === undefined ? 1 : b / 2) : b === undefined ? a + 1 : (a + b) / 2;
+  if (entera) c["tanda/" + id] = { ...t, nivel, pos };
+  else { c["tanda/" + id] = { ...t, ...c["tanda/" + id], quedan: t.quedan - n }; c["tanda/" + nuevoId()] = { ...t, quedan: n, de: n, nivel, pos }; }
+  return escribe(c);
+}
+export function separaTaper(id) {
+  const t = congelador(estado()).find((x) => x.id === id), { id: _, ...v } = t, c = { ["tanda/" + id]: { ...v, quedan: 1 } };
+  for (let i = 1; i < t.quedan; i++) c["tanda/" + nuevoId()] = { ...v, quedan: 1, de: 1, pos: t.pos + i / 1000 };
+  return escribe(c);
+}
+export function juntaTaper(id) {
+  const R = estado(), t = val(R, "tanda/" + id), l = congelador(R).filter((x) => x.r === t.r), c = {};
+  l.forEach((x) => { c["tanda/" + x.id] = null; });
+  c["tanda/" + id] = { ...t, quedan: l.reduce((a, x) => a + x.quedan, 0), fecha: l.map((x) => x.fecha).sort()[0] };
+  return escribe(c);
+}
 export function ajustaTanda(rid, sitio, n) {
   const R = estado();
   if (n > 0) {
     const t = tandas(R).find((t) => t.r === rid && t.sitio === sitio);
     if (t) { const { id, ...v } = t; return escribe({ ["tanda/" + id]: { ...v, quedan: v.quedan + n } }); }
-    return escribe({ ["tanda/" + nuevoId()]: { r: rid, quedan: n, de: n, sitio, fecha: hoy() } });
+    return escribe({ ["tanda/" + nuevoId()]: { r: rid, quedan: n, de: n, sitio, fecha: hoy(), ...(sitio === "congelador" ? alHielo(R) : {}) } });
   }
   const t = tandas(R).find((t) => t.r === rid && t.sitio === sitio);
   if (t) { const { id, ...v } = t; return escribe({ ["tanda/" + id]: { ...v, quedan: v.quedan + n } }); }

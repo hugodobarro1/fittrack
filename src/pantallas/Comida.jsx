@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, CookingPot, Plus, RefreshCw } from "lucide-react";
 import { Contador, di, fluido, Hoja, vt } from "../ui/comun.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
+import Congelador from "../ui/Congelador.jsx";
 import { Comida as HojaComida } from "../ui/hojas.jsx";
 import { generaSemana, menu, porCocinar, prever, raciones, recetas, repaso, tandas, comidos } from "../lib/motor.js";
 import { macros, suma } from "../lib/nutricion.js";
@@ -14,15 +15,12 @@ import * as A from "../lib/acciones.js";
 const fuera = (R, id, sitio) => tandas(R).filter((t) => t.r === id && t.sitio === sitio);
 const cuantas = (n) => `${n} ${n === 1 ? "ración" : "raciones"}`;
 
-// Lo que hay hecho en casa. Tú dices qué congelas; al sacarlo o al comértelo se descuenta solo.
-function EnCasa({ R, hoy, abre }) {
+// Lo que ya está fuera del congelador.
+function Nevera({ R, hoy, abre }) {
   const rs = recetas(R), l = tandas(R).filter((t) => rs[t.r]), grupo = (s) => Object.entries(l.filter((t) => t.sitio === s).reduce((g, t) => ({ ...g, [t.r]: [...(g[t.r] || []), t] }), {})), suman = (ts) => ts.reduce((a, t) => a + t.quedan, 0);
-  const hielo = grupo("congelador"), nevera = grupo("nevera"), tot = suman(l.filter((t) => t.sitio === "congelador"));
-  return <section className="casa"><h2>Congelador{tot > 0 && <small>{cuantas(tot)}</small>}</h2>
-    {!hielo.length && <p className="flojo">Vacío. Cuando congeles algo, apúntalo aquí.</p>}
-    <ul>{hielo.map(([id, ts]) => { const n = suman(ts); return <li key={id} style={vt("hielo" + id)}><button type="button" className="que" onClick={() => abre(id)}><b className="cifra" key={n}>{n}</b><span><b>{rs[id].n}</b><small>Congelado {cuando(ts[0].fecha, hoy)}</small></span></button><button type="button" className="sec" onClick={() => fluido(() => di(`${rs[id].n}: una fuera, ${n > 1 ? `quedan ${n - 1}` : "no quedan más"}`, A.descongela(ts[0].id)))}>Saco una</button></li>; })}</ul>
-    {nevera.length > 0 && <><h3>Ya en la nevera</h3><ul>{nevera.map(([id, ts]) => { const t = ts[0], dias = difDias(hoy, masDias(t.fecha, t.desc ? 2 : 3)); return <li key={id} style={vt("nevera" + id)}><button type="button" className="que" onClick={() => abre(id)}><b className="cifra">{suman(ts)}</b><span><b>{rs[id].n}</b><small className={dias <= 0 ? "ojo" : ""}>{dias < 0 ? "Se ha pasado de días" : dias === 0 ? "Cómela hoy" : `Aguanta hasta ${cuando(masDias(hoy, dias), hoy)}`}</small></span></button></li>; })}</ul></>}
-    <button type="button" className="enlace" onClick={() => abre("")}><Plus size={18} />He congelado algo</button></section>;
+  const nevera = grupo("nevera");
+  if (!nevera.length) return null;
+  return <section className="casa"><h2>Fuera, en la nevera</h2><ul>{nevera.map(([id, ts]) => { const t = ts[0], dias = difDias(hoy, masDias(t.fecha, t.desc ? 2 : 3)); return <li key={id} style={vt("nevera" + id)}><button type="button" className="que" onClick={() => abre(id)}><b className="cifra">{suman(ts)}</b><span><b>{rs[id].n}</b><small className={dias <= 0 ? "ojo" : ""}>{dias < 0 ? "Se ha pasado de días" : dias === 0 ? "Cómela hoy" : `Aguanta hasta ${cuando(masDias(hoy, dias), hoy)}`}</small></span></button></li>; })}</ul></section>;
 }
 
 // Otro menú para los días que quedan: se ve entero antes de cambiar nada.
@@ -50,7 +48,8 @@ export default function Comida({ R, hoy, cocina, mide }) {
         <li key={s}><button type="button" onClick={() => ponAb(s)} className={ya[s] ? "hecho" : ""}><Dibujo key={x?.id} de={cual(x?.r)} size={54} grueso={1.8} /><span><small>{s}</small><b>{x ? x.r.n : "Sin plato"}</b>{x && <small className={de === "cocinar" ? "ojo" : ""}>{Math.round(x.m.kcal)} kcal{de === "congelador" ? ", en el congelador" : de === "nevera" ? ", en la nevera" : de === "cocinar" ? ", por cocinar" : ""}</small>}</span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>); })}</ul>
         <button type="button" className="sec ancho" onClick={() => ponO(true)}><RefreshCw size={18} strokeWidth={1.7} />Ver otro menú para {sem ? "la semana que viene" : "esta semana"}</button></section>
 
-      <EnCasa R={R} hoy={hoy} abre={ponCaja} />
+      <Congelador R={R} hoy={hoy} />
+      <Nevera R={R} hoy={hoy} abre={ponCaja} />
 
       {pc1.length > 0 && <section><h2>Te tocará cocinar</h2><ul className="avisos">{pc1.map((c, i) => <li key={i} className={difDias(hoy, c.dia) < 1 ? "p1" : ""}><button type="button" onClick={() => cocina(c.r, c.raciones)}><CookingPot size={22} strokeWidth={1.7} /><span><b>{rs[c.r].n}</b><small>{cuando(c.dia, hoy).replace(/^./, (x) => x.toUpperCase())}, {rs[c.r].min} min{c.base ? "" : `, ${cuantas(c.raciones)}`}{rs[c.r].remojo ? ". En remojo la noche antes" : ""}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul></section>}
 
@@ -61,17 +60,15 @@ export default function Comida({ R, hoy, cocina, mide }) {
       <section><h2>Cómo va la semana</h2><ul className="metas">{rep.map((m) => <li key={m.id} className={m.ok ? "ok" : ""}><span>{m.n}</span><span className="pts" aria-hidden="true">{Array.from({ length: Math.max(m.min || m.max, m.van) }, (_, i) => <i key={i} className={i < m.van ? (m.max && i >= m.max ? "mal" : "si") : ""} />)}</span><small>{m.van} de {m.min ? `${m.min} o más` : `${m.max} como mucho`}{m.ideal ? `. Ideal: ${m.ideal}` : ""}</small></li>)}</ul>
         <p className="flojo chico">Contado en comidas y cenas. El ideal es el de la <a href="https://www.consumer.es/alimentacion/recomendaciones-dieteticas-cesta-basica-alimentos-saludables" target="_blank" rel="noreferrer">AESAN</a>; nos iremos acercando.</p></section>
       {ab && <HojaComida f={f} slot={ab} cerrar={() => ponAb(null)} cocina={cocina} mide={mide} />}
-      {caja !== null && <Caja R={R} id={caja} pon={ponCaja} cerrar={() => ponCaja(null)} />}
+      {caja !== null && <Caja R={R} id={caja} cerrar={() => ponCaja(null)} />}
       {otra && <OtraSemana R={R} l={l} hoy={hoy} cerrar={() => ponO(false)} />}
     </>
   );
 }
 
-function Caja({ R, id, pon, cerrar }) {
-  const rs = recetas(R);
-  if (!id) return <Hoja titulo="¿Qué has congelado?" cerrar={cerrar}><ul className="platos">{Object.entries(rs).filter(([, r]) => r.tanda).map(([i, r]) => <li key={i}><button type="button" onClick={() => pon(i)}><Dibujo de={cual(r)} size={40} /><b>{r.n}</b></button></li>)}</ul></Hoja>;
-  const n = (s) => fuera(R, id, s).reduce((a, t) => a + t.quedan, 0);
-  return <Hoja titulo={rs[id].n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={cerrar}>Listo</button>}>
-    <p className="flojo">Pon cuántas raciones hay. Lo que saques o te comas se resta solo.</p>
-    {["congelador", ...(n("nevera") ? ["nevera"] : [])].map((s) => <div className="fila" key={s}><b>{s === "nevera" ? "En la nevera" : "En el congelador"}</b><Contador label={`raciones en ${s}`} v={n(s)} pon={(x) => A.ajustaTanda(id, s, x - n(s))} /></div>)}</Hoja>;
+function Caja({ R, id, cerrar }) {
+  const n = fuera(R, id, "nevera").reduce((a, t) => a + t.quedan, 0);
+  return <Hoja titulo={recetas(R)[id].n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={cerrar}>Listo</button>}><p className="flojo">Lo que te comas del menú se resta solo.</p>
+    <div className="fila"><b>En la nevera</b><Contador label="raciones en la nevera" v={n} pon={(x) => A.ajustaTanda(id, "nevera", x - n)} /></div>
+    {n > 0 && <button type="button" className="enlace" onClick={() => { cerrar(); fluido(() => di("De vuelta al congelador", A.congela(fuera(R, id, "nevera")[0].id))); }}>Volver a congelar</button>}</Hoja>;
 }

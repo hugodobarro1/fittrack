@@ -10,10 +10,11 @@ export function demo(siembra) {
   if (estadoLocal().demo === hoy) return;
   const c = {}, pon = (k, v) => { c[k] = { v, t: 2 }; };
   [[28, 74], [21, 74.2], [14, 74.3], [8, 74.6], [2, 74.8]].forEach(([d, kg]) => pon("peso/" + masDias(hoy, -d), { kg }));
-  pon("tanda/d1", { r: "lentejas", quedan: 3, de: 4, sitio: "congelador", fecha: masDias(hoy, -12) });
-  pon("tanda/d2", { r: "curry", quedan: 4, de: 6, sitio: "congelador", fecha: masDias(hoy, -6) });
-  pon("tanda/d3", { r: "bolo", quedan: 1, de: 4, sitio: "congelador", fecha: masDias(hoy, -20) });
+  pon("tanda/d1", { r: "lentejas", quedan: 3, de: 4, sitio: "congelador", nivel: 0, pos: 1, fecha: masDias(hoy, -12) });
+  pon("tanda/d2", { r: "curry", quedan: 4, de: 6, sitio: "congelador", nivel: 1, pos: 1, fecha: masDias(hoy, -6) });
+  pon("tanda/d3", { r: "bolo", quedan: 1, de: 4, sitio: "congelador", nivel: 0, pos: 2, fecha: masDias(hoy, -20) });
   pon("tanda/d4", { r: "carrilleras", quedan: 2, de: 4, sitio: "nevera", fecha: masDias(hoy, -1) });
+  pon("tanda/d5", { r: "lentejas", quedan: 1, de: 4, sitio: "congelador", nivel: 2, pos: 1, fecha: masDias(hoy, -30) });
   pon("cfg/perfil", { edad: 30, altura: 178, peso: 74, meta: 78, semanas: 20, actividad: 1.45, ajuste: 0 });
   pon("nota/d1", { de: "entrenador", titulo: "Tu entrenador: esta semana, sin prisa", texto: "Deja 2 o 3 repeticiones en la recámara. La semana que viene subimos.", fecha: hoy });
   pon("cfg/horario", { diasCinta: [1, 3, 5], diasCocina: [dow(hoy), dow(masDias(hoy, 1)), 6] });

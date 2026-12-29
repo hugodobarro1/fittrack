@@ -158,6 +158,11 @@ export const llevas = (R, f) => suma([...Object.values(comidos(R, f)).map((c) =>
 export const tandas = (R) => lista(R, "tanda/").filter((t) => t.quedan > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
 export const quedan = (R, rid) => tandas(R).filter((t) => t.r === rid).reduce((a, t) => a + t.quedan, 0);
 
+// El congelador por cajones: cada tanda es una pila con su cajón (nivel) y su sitio dentro (pos).
+export const cajones = (R) => Math.max(1, Math.min(5, val(R, "cfg/congelador", {}).niveles || 3));
+export const congelador = (R) => tandas(R).filter((t) => t.sitio === "congelador").map((t) => ({ ...t, nivel: Math.min(cajones(R) - 1, t.nivel || 0), pos: t.pos ?? 0 })).sort((a, b) => a.pos - b.pos || a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id));
+export const cajonLibre = (R) => { const n = Array(cajones(R)).fill(0); congelador(R).forEach((t) => { n[t.nivel]++; }); return n.indexOf(Math.min(...n)); };
+
 const diaDeCocina = (R, hoy, para) => {
   const dias = horario(R).diasCocina;
   for (let f = para; f >= hoy; f = masDias(f, -1)) if (dias.includes(dow(f))) return f;
