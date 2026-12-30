@@ -1,6 +1,5 @@
 // El guerrero en movimiento: pasea, mira de reojo, pega y lanza la bola de ki. No sabe nada de la app: solo recibe órdenes.
 // Unidades: «celdas» = píxeles del dibujo, con el origen entre los pies. c = lo que mide una celda en píxeles de CSS.
-import H from "./hoja.json";
 import { motor } from "./ki.js";
 
 const FPS = 24, ALTO = 240, PASO = 185 / 26, MEDIO = 92.5, PALETA = ["#ffffff", "#c9f3ff", "#74d8ff", "#2f8cff", "#1a55e0", "#1230a0", "#0a1a5c", "#0b0b0b", "#3b3d45", "#8b8f9a", "#d6d8dd", "#ff6a5e", "#e8322b", "#9c1f1b", "#4f1210"]; // los cuatro últimos, para los botones rojos del entreno
@@ -14,11 +13,11 @@ export async function carga(url) {
   q.globalCompositeOperation = "source-in"; q.fillStyle = "#606e96"; q.fillRect(0, 0, o.width, o.height); q.globalCompositeOperation = "source-over"; q.drawImage(i, 0, 0);
   return [i, o];
 }
-export function dibuja(q, hoja, id, x, y, n) { const [a, b, w, h, dx, dy] = H.B[id]; q.drawImage(hoja, a, b, w, h, Math.round(x + dx * n), Math.round(y + dy * n), w * n, h * n); }
+export function dibuja(H, q, hoja, id, x, y, n) { const [a, b, w, h, dx, dy] = H.B[id]; q.drawImage(hoja, a, b, w, h, Math.round(x + dx * n), Math.round(y + dy * n), w * n, h * n); }
 // Cuántos píxeles de pantalla ocupa cada uno del dibujo: siempre enteros, salvo en pantallas de poca densidad
 export const escala = (d, alto = 90) => [0.5, 1, 2, 3].reduce((m, n) => (Math.abs((ALTO * n) / d - alto) < Math.abs((ALTO * m) / d - alto) ? n : m));
 
-export function crea(lienzo, ef, hojas, op) {
+export function crea(lienzo, ef, { H, hojas }, op) {
   const g = lienzo.getContext("2d"); let W = 0, A = 0, d = 1, n = 1, c = 1, GX = 1, pxf = 0, px = 0, M, cel = 1, lentos = 0, vivo = true, id = 0, antes = 0, resto = 0, tk = 0, respi = 0, sucio = true, pintado = "";
   let listo = false, mov = null, accion = null, ojeo = null, ocio = 12, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, sobra = 0, encima = false, tajo = null, ultimo = "", toque = null, tem = -99;
   const calma = matchMedia("(prefers-reduced-motion:reduce)"), oscuro = () => document.documentElement.matches(".oscuro,.pelea"), cabe = (x) => entre(84, x, GX - 84), rango = () => op.rango().map((v) => v * GX);
@@ -60,10 +59,22 @@ export function crea(lienzo, ef, hojas, op) {
   const tapa = (X, L) => L.reduce((v, [a, b, y, z, k]) => v + CUERPO.reduce((m, [p, q, i, j]) => m + (Math.max(0, Math.min(b, X + q) - Math.max(a, X + p)) * Math.max(0, Math.min(z, j) - Math.max(y, i))) / 9000, 0) * k, 0);
   // Los sitios de la pantalla, del que menos molesta al que más
   const huecos = (L = mapa()) => { const [a, b] = rango(), N = 17; return Array.from({ length: N }, (_, i) => cabe(a + ((b - a) * i) / (N - 1))).map((X) => ({ X, v: tapa(X, L) })).sort((m, n) => m.v - n.v); };
+  // El día completo (carga el ki y le arde el aura) y el día fallado (cabizbajo). Una vez por cada vez que se abre la app; cualquier toque los corta. Si se corta nada más empezar, no cuenta como visto.
+  let visto = ""; const cabeA = (x) => x >= 130 && x <= GX - 130;
+  const vuelta = (L, desde, veces) => { let t = 0; const B = L.filter(([, d]) => (t += d) > desde); return Array.from({ length: veces }, () => B).flat(); };
+  function dia(k) {
+    visto = k; mov = null; let t = 0; const L = H[k], L0 = mapa(), lejos = (x) => !L0.some(([a, b, , , v]) => v === 10 && x > a - 100 && x < b + 100); // el aura no llega a ningún botón pequeño
+    const X = k !== "completo" || (lejos(pxf) && cabeA(pxf)) ? pxf : (huecos(L0).find((m) => cabeA(m.X) && lejos(m.X)) || { X: entre(130, pxf, GX - 130) }).X;
+    if (k === "completo") { if (Math.abs(X - pxf) > 20) salta(X); crece(230, suelo().y + 1); accion = { L: [...L, ...vuelta(L, 100, 2)].map(([f, d]) => { const e = [t <= 50 && t + d > 50 ? "pico" : "", [f], d]; t += d; return e; }), dia: tk }; accion.fin = tk + t; }
+    else accion = { L: [...L, ...L.slice(0, 24).reverse().map(([f]) => [f, 1])].map(([f, d]) => ["", [f], d]) };
+    Object.assign(accion, { i: 0, j: 0, rato: true, t0: tk });
+  }
+  const pronto = () => { if (tk - accion?.t0 < 72) { visto = ""; return true; } };
   function solo() {
+    const D = op.dia(); if (!D) visto = ""; else if (D !== visto && H[D] && !op.vivo() && document.visibilityState === "visible") return dia(D);
     const k = turno++ % 4; ocio = Math.round(azar(60, 130));
     if (!op.vivo()) { const L = mapa(), H = huecos(L), aqui = tapa(pxf, L), buenos = H.filter((m) => m.v <= H[0].v + 0.15); if (aqui > H[0].v + 0.3 && ir(H[0].X, true)) return; if (!op.quieto() && (k === 0 || k === 2)) { const m = buenos.filter((m) => Math.abs(m.X - pxf) > 170); if (m.length && ir(m[(Math.random() * m.length) | 0].X)) return; } }
-    if (k === 3 && turno % 8 === 0 && !op.vivo()) accion = { L: H.espaldas.map(([f, t]) => ["", [f], t]), i: 0, j: 0, rato: true }; // de espaldas: de vez en cuando, y se corta con cualquier toque
+    if (k === 3 && turno % 8 === 0 && H.espaldas && !op.vivo()) accion = { L: H.espaldas.map(([f, t]) => ["", [f], t]), i: 0, j: 0, rato: true }; // de espaldas: de vez en cuando, y se corta con cualquier toque
     else if (k === 3) mira(); else ojeo = { t: tk + 30, lado: Math.random() < 0.5 ? -1 : 1 };
   }
   const mira = () => { accion = { L: H.reojo.map(([f, t]) => ["", [f], t]), i: 0, j: 0 }; };
@@ -73,13 +84,13 @@ export function crea(lienzo, ef, hojas, op) {
   const TIRO = (L) => { let k = 0; return L.filter((e, i) => i > 0 && !(e[0] === "tira" && k++ === 0)).map((e, i) => (i === 2 ? [e[0], e[1], 2, e[3]] : e)); };
   // Patada y espadazo: dibujos y tiempos aprobados. Si la patada sale de un salto alto, solo se alarga la caída.
   const FASES = (L) => { let a = ""; return L.map(([f, t, fase]) => { const m = fase !== a && /golpe|guarda|clic|suelta|cae|suelo/.test(fase) ? (fase === "golpe" ? "pega" : fase) : ""; a = fase; return [m, [f], t]; }); };
-  const PATADA = FASES(H.patada.L), ESPADA = FASES(H.espada.L), PRE = (L) => L.slice(0, L.findIndex((e) => e[0] === "pega")).reduce((v, e) => v + e[2], 0), CAIDA = PATADA.findIndex((e) => e[0] === "pega") + 3;
+  const PATADA = FASES(H.patada.L), ESPADA = H.espada && FASES(H.espada.L), PRE = (L) => L.slice(0, L.findIndex((e) => e[0] === "pega")).reduce((v, e) => v + e[2], 0), CAIDA = PATADA.findIndex((e) => e[0] === "pega") + 3;
   const vuelo = (q, Z) => { // dónde va el cuerpo en la patada; q cuenta desde el golpe
     const D = Z > 20 ? 5.25 : 2.25; if (q < -4 || q >= 6.75 + D) return [0, 0];
     if (q < 0) return [-(q + 4) * 1.5, -Math.min(26, (q + 4) * 11) - Z * (1 - (q / 4) ** 2)];
     const u = Math.max(0, (q - 6.75) / D); return [Math.exp(-q * 0.8) * -5, u * 14 - Z * (1 - u * u)];
   };
-  const GIRO = FASES(H.girada.L), SALTO = FASES(H.salto.L);
+  const GIRO = H.girada && FASES(H.girada.L), SALTO = H.salto && FASES(H.salto.L), tiene = { puno: PUNO, patada: PATADA, espada: ESPADA, giro: GIRO, salto: SALTO }; // no todos los niveles los llevan todos
   // El salto: cae encima del botón, que cede bajo los pies, se parte y lo deja en el suelo. En píxeles de la pantalla, d cuenta desde que lo pisa.
   const cede = (d) => (d < 1.5 ? 4 + d * 5.4 : 9 + 3.1 * Math.exp(-(d - 1.5) * 0.8) * Math.cos((d - 1.5) * 1.5) + (d - 1.5) * 0.95) * 0.763, DOBLA = 8, pisa = (d) => (cede(d) + DOBLA * 0.92 + 4) / c;
   function donde(a, q) { // lo que se aparta el cuerpo de su sitio, en celdas; q cuenta desde el golpe
@@ -95,31 +106,31 @@ export function crea(lienzo, ef, hojas, op) {
   const LARGO = 480; // celdas que llega a saltar para dar una patada
   function elige(q, tipo) {
     const S = suelo(), alto = (S.y - q.y) / c, x = (q.x - S.x) / c, r = q.r, V = [];
-    if (tipo === "empieza" && r && q.foto) return { golpe: "espada", llega: "tp", X: cabe(entre(118, (r.left + r.width / 2 - S.x) / c, GX - 118)) };
+    if (tipo === "empieza" && r && q.foto) { const m = (r.left + r.width / 2 - S.x) / c; return ESPADA ? { golpe: "espada", llega: "tp", X: cabe(entre(118, m, GX - 118)) } : { golpe: "patada", llega: "tp", X: Math.max(70, m - H.patada.toca[0]), Z: 0 }; }
     if (q.en && r && r.width >= 70 && tipo !== "fin") {
       const en = (y, m) => r.top < S.y - y * c - m && r.bottom > S.y - y * c + m;
       const X = x - H.puno.toca[0], K = Math.max(70, x - H.patada.toca[0]), Z = entre(0, (S.y - (r.top + r.height / 2)) / c + H.patada.toca[1], LARGO), lejos = tipo === "sigue" || tipo === "paso", E = entre(118, x, GX - 118);
       if (en(-H.puno.toca[1], 4) && X >= 60) V.push({ golpe: "puno", X });
       if (K + H.patada.toca[0] < (r.right - S.x) / c - 20 && (lejos || Z <= 160)) V.push({ golpe: "patada", X: K, Z });
-      const G = x - H.girada.toca[0]; if (en(-H.girada.toca[1], 4) && G >= 60) V.push({ golpe: "giro", X: G });
+      const G = GIRO && x - H.girada.toca[0]; if (GIRO && en(-H.girada.toca[1], 4) && G >= 60) V.push({ golpe: "giro", X: G });
       const t = M && busca(q.x, q.y) && !(q.el.querySelector("svg") || getComputedStyle(q.el).backgroundColor === "rgba(0, 0, 0, 0)" && !q.foto) && r, Q = entre(130, x, GX - 100); // el salto necesita un botón que pisar
-      if (t && S.y - t.top > 36 && S.y - t.top < (tipo === "paso" ? 230 : 110) && Math.abs(Q - x) * c < 60) V.push({ golpe: "salto", X: Q, Z: (S.y - t.top) / c });
-      if (Math.abs(S.y - 68 * c - r.top - r.height / 2) < 26 && Math.abs(E - x) * c < 90) V.push({ golpe: "espada", X: E });
+      if (SALTO && t && S.y - t.top > 36 && S.y - t.top < (tipo === "paso" ? 230 : 110) && Math.abs(Q - x) * c < 60) V.push({ golpe: "salto", X: Q, Z: (S.y - t.top) / c });
+      if (ESPADA && Math.abs(S.y - 68 * c - r.top - r.height / 2) < 26 && Math.abs(E - x) * c < 90) V.push({ golpe: "espada", X: E });
     }
     if (q.en && M && !V.length && alto > ALTO * 0.6) { const L = op.vivo() ? null : mapa(), m = L && huecos(L)[0], ya = !m || (!mov && tapa(pxf, L) <= m.v + 0.3); return { golpe: "tiro", llega: ya ? "" : "tp", X: ya ? pxf : m.X }; }
-    const aire = !V.length; if (aire) for (const g of ["puno", "patada", "espada", "giro"]) V.push({ golpe: g, X: Math.max(120, Math.min(pxf, GX - 170)), Z: 0, aire });
+    const aire = !V.length; if (aire) for (const g of ["puno", "patada", "espada", "giro"].filter((g) => tiene[g])) V.push({ golpe: g, X: Math.max(120, Math.min(pxf, GX - 170)), Z: 0, aire });
     const N = V.filter((v) => (tipo === "sigue" ? v.golpe === "patada" : v.golpe !== ultimo)), P = (N.length ? N : V)[(Math.random() * (N.length || V.length)) | 0]; ultimo = P.golpe;
     P.llega = mov || Math.abs(P.X - pxf) > 30 ? "tp" : ""; return P;
   }
   const libre = () => !(accion?.ataque && !accion.dado) && !bolas.some((b) => tk - b.t < b.d);
   function ataca(q, tipo) {
     entero(); tajo = null; ojeo = null; if (franja) crece(0);
-    if (tipo === "empieza" && q.foto) { const m = q.r.top + q.r.height / 2; crece(230, m + 68 * c, 100); sube(true); } // la pantalla ya es la cuenta atrás: él se planta a la altura del botón que acabas de tocar
+    if (tipo === "empieza" && q.foto) { const m = q.r.top + q.r.height / 2; crece(230, m + (ESPADA ? 68 : -H.patada.toca[1]) * c, 100); sube(true); } // la pantalla ya es la cuenta atrás: él se planta a la altura del botón que acabas de tocar
     const P = elige(q, tipo), L = [];
     if (P.llega === "tp") { salta(P.X); L.push(["", [-2], 2]); }
     mov = null;
     if (P.golpe === "puno") { accion = { L: [...L, ...PUNO.slice(L.length * 2)], i: 0, j: 0, ataque: true, q2: P.aire ? null : q }; puno = null; return; }
-    if (P.golpe === "patada") { const Z = P.Z || 0; if (Z > 20) crece(112 + Z * c + 20, suelo().y + 1); const K = PATADA.map((e, i) => (i === CAIDA && Z > 20 ? [e[0], e[1], e[2] + 3] : e)); if (!P.aire) q.x = suelo().x + (P.X + H.patada.toca[0]) * c; accion = { L: [...L, ...K], i: 0, j: 0, ataque: true, k: "patada", Z, g: tk + PRE(K) + L.length * 2, q2: P.aire ? null : q }; puno = null; return; }
+    if (P.golpe === "patada") { const Z = P.Z || 0; if (Z > 20) crece(112 + Z * c + 20, suelo().y + 1); const K = PATADA.map((e, i) => (i === CAIDA && Z > 20 ? [e[0], e[1], e[2] + 3] : e)); if (!P.aire) q.x = suelo().x + (P.X + H.patada.toca[0]) * c; accion = { L: [...L, ...K], i: 0, j: 0, ataque: true, k: "patada", Z, g: tk + PRE(K) + L.length * 2, q2: P.aire ? null : q, foto: tipo === "empieza" && q.foto }; if (accion.foto) tajo = { ...q.foto, espera: true, fuera: true }; puno = null; return; }
     if (P.golpe === "giro" || P.golpe === "salto") {
       const L2 = P.golpe === "giro" ? GIRO : SALTO, Z = P.Z || 0; if (P.golpe === "salto") crece(1.12 * Z * c + 130, suelo().y + 1); q.x = suelo().x + (P.X + (P.golpe === "giro" ? H.girada.toca[0] : 0)) * c;
       const g = tk + PRE(L2) + L.length * 2; accion = { L: [...L, ...L2], i: 0, j: 0, ataque: true, k: P.golpe, Z, g, x0: undefined, q2: P.aire ? null : q }; if (P.golpe === "salto") accion.x0 = -Math.min(0.2 * GX, P.X - 60); puno = { k: P.golpe, g, x: px, x0: accion.x0 || 0, Z }; return;
@@ -158,9 +169,12 @@ export function crea(lienzo, ef, hojas, op) {
     return { cv, r, x: r.left - mx, y: r.top - my, w: w + 2 * mx, h: h + 2 * my, rad: br ? h * 0.3 : Math.min(h / 2, parseFloat(s.borderTopLeftRadius) || 1), color: br ? [232, 50, 43] : co.slice(0, 3) };
   }
   function rompe(b) {
-    if (roto || !b.q.el) return; const e = busca(b.p2[0], b.p2[1]), F = e && retrata(e); if (!F) return;
+    if (roto || !b.q.el) return;
+    // el botón de Empezar ya no está en la pantalla: se rompe su copia, entera, y los trozos no vuelven
+    const ido = tajo?.fuera && tajo, e = ido ? { style: {}, isConnected: true, getBoundingClientRect: () => ido.r } : busca(b.p2[0], b.p2[1]), F = ido || (e && retrata(e)); if (!F) return; if (ido) tajo = null;
     const sal = b.salto, { w, h, r } = F, x = F.x - zona.x, y = F.y - zona.y, ix = b.p2[0] - zona.x, iy = b.p2[1] - zona.y;
-    roto = { t: tk, e, r, dura: sal ? 9 : 1.72, pisado: sal, bajo: r.top - 6 > suelo().y + sobra - A, tx: M.textura(F.cv), T: M.trocea({ x, y, w, h, ix: entre(x + 14, ix, x + w - 14), iy: entre(y + 10, iy, y + h - 10), R: sal ? 90 : 62, ang: Math.atan2(b.p2[1] - b.p1[1], b.p2[0] - b.p1[0]), sem: b.sem, alto: sal ? 0.25 : 0.8, rad: F.rad, color: F.color.map((v) => v / 255) }) };
+    roto = { t: tk, e, r, dura: ido ? 0.88 : sal ? 9 : 1.72, pisado: sal, bajo: r.top - 6 > suelo().y + sobra - A, tx: M.textura(F.cv), T: M.trocea({ x, y, w, h, ix: entre(x + 14, ix, x + w - 14), iy: entre(y + 10, iy, y + h - 10), R: ido || sal ? 90 : 62, ang: Math.atan2(b.p2[1] - b.p1[1], b.p2[0] - b.p1[0]), sem: b.sem, alto: sal ? 0.25 : 0.8, rad: F.rad, color: F.color.map((v) => v / 255) }) };
+    if (ido) for (const o of roto.T.L) o.lejos = false;
     e.style.opacity = 0;
   }
   function entero() { if (!roto) return; roto.e.style.opacity = ""; if (roto.tx) try { M?.gl.deleteTexture(roto.tx); } catch {} roto = null; }
@@ -192,6 +206,7 @@ export function crea(lienzo, ef, hojas, op) {
         S.j = 0; S.i++; const s = S.L[S.i];
         if (!s) { accion = null; if (franja) crece(0); if (S.foto) { tajo = null; } if (op.vivo()) ir(rango()[0]); respi = 0; ocio = S.ataque ? 1 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
         else if (S.q) { if (s[0] === "carga") S.tc ??= tk; if (s[0] === "sale") { suelta(); S.dado = true; } }
+        else if (s[0] === "pico") tem = tk;
         else if (s[0] === "sale") puno = { t0: tk, x: px };
         else if (s[0] === "pega") { S.dado = true; if (S.k === "giro" || S.k === "salto") { tem = tk; const q = S.q2; if (q && M) { abre(); if (S.k === "salto") { const y = suelo().y - S.Z * c + 8; rompe({ p1: [q.x, y - 9], p2: [q.x, y], sem: 2, q, salto: true }); if (roto) S.Z = puno.Z = (suelo().y - roto.r.top) / c; } else rompe({ p1: [q.x - 9, q.y + 3], p2: [q.x, q.y], sem: 88, q }); } return; } if (S.k) { puno = { k: S.k, t0: tk, x: px, Z: S.Z || 0 }; if (S.k === "espada" && S.q2) { const q = S.q2, F = tajo || (M && (busca(q.x, q.y) ? retrata(busca(q.x, q.y)) : null)); if (F) { tajo = F; F.espera = true; const m = F.r; F.cx = entre(m.left + 34, suelo().x + px * c, m.right - 34); F.cy = m.top + m.height / 2; } } } puno.t1 = tk; tem = tk; const q = S.k === "espada" ? null : S.q2; if (q) { puno.y = q.y; if (M) { abre(); rompe({ p1: [q.x - 9, q.y], p2: [q.x, q.y], sem: 4, q }); } } }
         else if (S.k === "salto" && (s[0] === "cae" || s[0] === "suelo")) { tem = tk; if (s[0] === "cae" && roto?.pisado) { roto.pisado = false; roto.salto = true; roto.t = tk; roto.dura = 1.68; } }
@@ -225,6 +240,7 @@ export function crea(lienzo, ef, hojas, op) {
       if (roto.salto) { const h = cede(8), v = entre(0, (t + 0.05 - 0.9) / 0.4, 1), k = 1 - v * v * (3 - 2 * v), T = roto.T; T.dy = h * k; for (const o of T.L) o.dy = (h + DOBLA * Math.exp(-((Math.hypot(o.c[0] - T.ix, o.c[1] - T.iy) / (T.R * 0.62)) ** 2))) * (o.lejos ? k : 1); }
       M.rotura(roto.T, t + (roto.salto ? 0.05 : 0.004), roto.tx, "quieto", roto.salto ? { brillo: 0.62 * Math.exp(-t * 3) } : {});
     };
+    if (accion?.dia) return aura(tt - accion.dia, accion.fin - tt, X(S.x) + px * c, su, o, detras);
     if (roto?.bajo && roto.T) { M.limpia(); quieta(); detras(); }
     if (k) { M.limpia(); M.aura({ x: X(S.x) + px * c, y: su, h: 187 * c * (0.98 + 0.2 * k), t: tt / FPS + 0.33, k, sem: 3, inc: carga || !ul ? 0 : Math.sign(ul.p2[0] - ul.p0[0]) * Math.min(1, de / 3) * 0.55, ido: carga ? 0 : entre(0, (de - 1) / 7, 1) }); detras(); }
     M.limpia();
@@ -266,15 +282,37 @@ export function crea(lienzo, ef, hojas, op) {
     M.cierra();
   }
 
+  // Día completo: prende baja, se encoge un instante, estalla por detrás de él y se queda ardiendo. Mismos tiempos y llamadas que la animación aprobada.
+  const PRENDE = 28, PICO = 50, QUEDA = 70, tinte = document.createElement("canvas"), ti = tinte.getContext("2d");
+  function aura(q, falta, x, su, o, detras) {
+    const sv = (a, b, v) => { v = entre(0, (v - a) / (b - a), 1); return v * v * (3 - 2 * v); }, T0 = (q - PICO) / FPS, fin = sv(0, 20, falta), sube = q < PICO, cae = sube ? sv(PICO - 8, PICO - 2, q) : 0, u = sube ? sv(PRENDE, PICO - 10, q) * 0.42 * (1 - 0.55 * cae) : 0.45 + 0.55 * sv(PICO, PICO + 4, q);
+    const fz = sube ? -0.25 - 0.75 * cae : 1.25 * sv(PICO - 1, PICO + 3, q) * (1 - sv(PICO + 7, QUEDA + 16, q)), K = (q < PRENDE ? 0 : 0.1 + 0.9 * u) * fin, ta = (q - PRENDE) / FPS + 2, ts = (q - 18) / FPS;
+    if (K > 0.5 && k0 >= 0) { // la luz del aura en él: el canto de abajo y, en claro, un reborde para que no se pierda dentro
+      const w = (tinte.width = Math.round(240 * n)), h = (tinte.height = Math.round(250 * n)), X0 = px * n - Math.round(120 * n), Y0 = lienzo.height - Math.round(d) - Math.round(sobra * d) - Math.round(244 * n), fig = (a, b) => dibuja(H, ti, hojas[0], k0, Math.round(120 * n) + a * n, Math.round(244 * n) + b * n, n), tiñe = () => { ti.globalCompositeOperation = "source-in"; ti.fillStyle = "#74d8ff"; ti.fillRect(0, 0, w, h); };
+      ti.imageSmoothingEnabled = false; fig(0, 0); ti.globalCompositeOperation = "destination-out"; fig(0, -1); tiñe(); g.drawImage(tinte, X0, Y0);
+      if (!o) { tinte.width = w; ti.imageSmoothingEnabled = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) fig(a, b); tiñe(); g.save(); g.globalCompositeOperation = "destination-over"; g.drawImage(tinte, X0, Y0); g.restore(); }
+    }
+    M.limpia(); for (const [a, b] of [[0, 0], [1.6, 2]]) M.anillo({ x, y: su, r: (118 + a * 22) * c, u: (q - PICO - b) / 15 });
+    if (ts >= 0 && fin > 0.3) M.flota({ x, y: su, h: 187 * c, t: ts, sem: 4, p: T0 });
+    if (K > 0) M.auraPie({ x, y: su, h: 246 * c, t: ta, fz, g: K, sem: 3 });
+    if (T0 >= 0) { M.estallido({ x, y: su - 92 * c, r: 58 * c, t: T0, ang: -Math.PI / 2, sem: 5, suelo: su, oscuro: o }); }
+    detras(); M.limpia();
+    if (T0 >= 0) for (const l of [0, 1]) M.golpe({ x: x + (l ? -1 : 1) * 34 * c, y: su - 3 * c, r: 26 * c, t: T0, ang: l ? Math.PI : 0, sem: 2 + l, luz: 0, polvo: 1.15, vida: 0.75, plano: 1, zona: [-1e4, su + 3 * c] });
+    if (K > 0) M.auraPie({ x, y: su, h: 246 * c, t: ta, fz: Math.min(fz, 0.5), g: K, sem: 3, de: 1 });
+    if (ts >= 0 && fin > 0.3) M.flota({ x, y: su, h: 187 * c, t: ts, sem: 4, p: T0, de: 1 });
+    M.cierra();
+  }
+  let k0 = -1; // el dibujo que se ve
+
   function pinta(fr) {
     // Si el móvil no puede con la energía: primero el doble de gruesa y, si ni así, se queda en pegar sin ella
     if (lentos > 240 && !zona && M) { M = null; bolas = []; }
-    const hay = M && (bolas.length || roto || puno || tajo || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
+    const hay = M && (bolas.length || roto || puno || tajo || accion?.dia || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
     if (k === -1) { k = H.reposo[calma.matches ? 0 : i]; mi = ojeo && tk < ojeo.t ? ojeo.lado : mov ? mov.lado : 0; }
-    const t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.g ? donde(accion, tk + (hay ? fr : 0) - accion.g) : [0, 0], firma = [k, px, mi, o, ty, ra, ...vu].join();
+    k0 = k; const t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.g ? donde(accion, tk + (hay ? fr : 0) - accion.g) : [0, 0], firma = [k, px, mi, o, ty, ra, ...vu].join();
     if (sucio || hay || firma !== pintado) {
-      pintado = firma; sucio = false; g.clearRect(0, 0, lienzo.width, lienzo.height); const x = px * n, y = lienzo.height - Math.round(d) - Math.round(sobra * d) + ty; if (tajo && (tajo.fuera || !tajo.espera)) mitades(tajo, tajo.espera ? -1 : (tk + fr - tajo.t) / FPS, tajo.cx ?? 0); if (rastro) for (const w of rastro.letras ? ["efecto", "letras"] : ["efecto"]) { let m = ra; for (const [f, t] of H.tp[rastro.lado][w]) { if (m < t) { if (f >= 0 && m >= 0) dibuja(g, hojas[o], f, rastro.x * n, y, n); break; } m -= t; } }
-      if (k >= 0) dibuja(g, hojas[o], k, x + Math.round(vu[0] * n), y + Math.round(vu[1] * n), n);
+      pintado = firma; sucio = false; g.clearRect(0, 0, lienzo.width, lienzo.height); const x = px * n, y = lienzo.height - Math.round(d) - Math.round(sobra * d) + ty; if (tajo && (tajo.fuera || !tajo.espera)) mitades(tajo, tajo.espera ? -1 : (tk + fr - tajo.t) / FPS, tajo.cx ?? 0); if (rastro) for (const w of rastro.letras ? ["efecto", "letras"] : ["efecto"]) { let m = ra; for (const [f, t] of H.tp[rastro.lado][w]) { if (m < t) { if (f >= 0 && m >= 0) dibuja(H, g, hojas[o], f, rastro.x * n, y, n); break; } m -= t; } }
+      if (k >= 0) dibuja(H, g, hojas[o], k, x + Math.round(vu[0] * n), y + Math.round(vu[1] * n), n);
       if (mi) for (const [a, b, col] of H.ojos[mi]) { g.fillStyle = col; g.fillRect(Math.round(x + a * n), Math.round(y + (b - H.alza[i]) * n), Math.ceil(n), Math.ceil(n)); }
     }
     if (hay) { if (!roto) abre(); if (zona) energia(tk + fr); } else if (zona) cierra();
@@ -293,15 +331,16 @@ export function crea(lienzo, ef, hojas, op) {
   const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4 }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
   const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
-  const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { accion = null; respi = 0; ocio = 40; }
+  const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; accion = null; respi = 0; if (franja) crece(0); }
     if (!accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
-  const cambia = () => { corta(true); ocio = 8; }, desliza = (e) => { if (e.target === document) { corta(); ocio = 6; } };
+  const cambia = () => { ocio = pronto() ? 150 : 8; corta(true); }, desliza = (e) => { if (e.target === document) { corta(); ocio = 6; } };
   addEventListener("hashchange", cambia); addEventListener("scroll", desliza, { passive: true, capture: true });
   addEventListener("pointerdown", tocado, { passive: true, capture: true });
   id = requestAnimationFrame((t) => { antes = t; rueda(t); });
   function fin() { vivo = false; cancelAnimationFrame(id); clearTimeout(prepara); ro.disconnect(); removeEventListener("pointerdown", tocado, { capture: true }); removeEventListener("hashchange", cambia); removeEventListener("scroll", desliza, { capture: true }); ef.removeEventListener("webglcontextlost", perdida); entero(); g.clearRect(0, 0, lienzo.width, lienzo.height); ef.style.display = "none"; }
   return {
     fin,
+    ocupado: () => !!(accion || roto || bolas.length),
     // Algo hecho: si acaba de tocar un botón, va a por él; si no, puñetazo al aire. Si ya está en ello, este no se cuenta: nada de colas.
     hecho(tipo) { if (calma.matches || !W || !libre()) return; const q = toque && performance.now() - toque.en < 1500 ? toque : {}; toque = null; if (tipo === "sigue" || tipo === "paso" || tipo === "empieza") if (!q.el) return; ocio = 120; ataca(q, tipo); },
     // Entra o sale del entreno: cambia de sitio, pero si está en mitad de un golpe lo acaba antes

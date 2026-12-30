@@ -1,0 +1,12 @@
+// Una hoja de dibujos por nivel (0 Novato … 4 Leyenda). Solo se baja y se guarda en memoria la del nivel de ahora.
+// Para añadir un nivel: su hoja, sacada con el mismo empaquetador, y una línea aquí. El que falte se ve como el Guerrero.
+// A una hoja le pueden faltar golpes o gestos (Novato no lleva espada): cuerpo.js hace los que haya.
+import { carga } from "./cuerpo.js";
+
+const HOJAS = {
+  // Novato espera a tener todos los movimientos; al quitar las barras, sale él:
+  // 0: () => [import("./hoja-0.json"), import("./hoja-0.webp")],
+  2: () => [import("./hoja.json"), import("./hoja.webp")],
+};
+export const figura = (n) => (HOJAS[n] ? n : 2);
+export async function trae(f) { const [{ default: H }, { default: url }] = await Promise.all((HOJAS[f] || HOJAS[2])()); return { H, hojas: await carga(url) }; }
