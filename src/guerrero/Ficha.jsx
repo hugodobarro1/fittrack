@@ -5,26 +5,32 @@ import { NIVELES, nivel, semana } from "../lib/niveles.js";
 import { iso, lunes } from "../lib/fecha.js";
 import { val } from "../lib/registros.js";
 import { escribe } from "../lib/store.js";
-import { HOJAS, MS, pinta } from "./dibujo.js";
 
 const guarda = (R, x) => escribe({ "cfg/guerrero": { ...val(R, "cfg/guerrero", {}), ...x } });
-function Retrato({ n, pose = "guardia" }) {
+function Retrato() {
   const ref = useRef(null);
-  useEffect(() => { let on = true, id; HOJAS[n]().then((m) => { const i = new Image(); i.src = m.default; return i.decode().then(() => i); }).then((i) => { const c = ref.current, x = c?.getContext("2d"), q = matchMedia("(prefers-reduced-motion:reduce)").matches; const f = (t) => { if (!on) return; x.clearRect(0, 0, c.width, c.height); pinta(x, i, n, pose, q ? 0 : t / MS[pose], 230, 420, 1); if (!q) id = requestAnimationFrame(f); }; if (on && x) f(0); }).catch(() => {}); return () => { on = false; cancelAnimationFrame(id); }; }, [n, pose]);
-  return <canvas ref={ref} width="560" height="430" className="retrato" aria-hidden="true" />;
+  useEffect(() => {
+    let on = true, id; const q = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    Promise.all([import("./cuerpo.js"), import("./hoja.webp"), import("./hoja.json")]).then(async ([m, h, { default: D }]) => {
+      const hojas = await m.carga(h.default), c = ref.current, x = c?.getContext("2d"); if (!on || !x) return; const d = devicePixelRatio || 1, n = m.escala(d, 200); let a = -1; c.width = Math.round(c.clientWidth * d); c.height = Math.round(c.clientHeight * d); x.imageSmoothingEnabled = n < 1;
+      const f = (t) => { if (!on) return; const i = q ? 0 : Math.floor(t / 83) % 48; if (i !== a) { a = i; x.clearRect(0, 0, c.width, c.height); m.dibuja(x, hojas[document.documentElement.matches(".oscuro,.pelea") ? 1 : 0], D.reposo[i], c.width / 2, c.height - 2, n); } if (!q) id = requestAnimationFrame(f); }; f(0);
+    }).catch(() => {});
+    return () => { on = false; cancelAnimationFrame(id); };
+  }, []);
+  return <canvas ref={ref} className="retrato" aria-hidden="true" />;
 }
 
 export function Nombre({ R, cerrar }) {
   const [t, pon] = useState(""), ok = t.trim().slice(0, 20), listo = () => { if (ok) guarda(R, { nombre: ok }); cerrar(); };
   return <Hoja titulo="Este eres tú" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!ok} onClick={listo}>Es su nombre</button>}>
-    <Retrato n={nivel(R).n} /><p>Se hace fuerte contigo: con cada entreno y cada comida. ¿Cómo se llama?</p>
+    <Retrato /><p>Se hace fuerte contigo: con cada entreno y cada comida. ¿Cómo se llama?</p>
     <input id="nombre-guerrero" value={t} maxLength={20} onChange={(e) => pon(e.target.value)} onKeyDown={(e) => e.key === "Enter" && listo()} placeholder="Su nombre" aria-label="Nombre del guerrero" autoComplete="off" /></Hoja>;
 }
 
 export function Ficha({ R }) {
   const g = val(R, "cfg/guerrero", {}), N = nivel(R), s = N.sig, S = semana(R, lunes(iso(new Date()))), [t, pon] = useState(g.nombre || "");
   const Paso = ({ v, max, n }) => <div className="paso-nivel"><p><b>{Math.min(v, max)}</b> de {max} {n}</p><i><b style={{ width: `${Math.min(100, (v / max) * 100)}%` }} /></i></div>;
-  return <><Retrato n={N.n} /><h3 className="rango">{N.nombre}</h3>
+  return <><Retrato /><h3 className="rango">{N.nombre}</h3>
     {s ? <><p className="flojo">Para ser {s.n}:</p><Paso v={N.w} max={s.semanas} n="semanas cumplidas" />{s.dom && <><Paso v={N.d.sin} max={s.dom} n="dominadas seguidas" />{s.lastre && <p className="flojo chico">O 5 dominadas con {s.lastre} kg{N.d.lastre ? `. Llevas ${N.d.lastre} kg` : ""}.</p>}</>}
       {!S.neutra && <p className="flojo chico">Esta semana llevas {S.e} de {S.pideE} entrenos y {S.c} de {S.pideC} comidas. Una semana mala no quita nada.</p>}</> : <p>No hay nadie por encima.</p>}
     <label>Su nombre<input id="guerrero" value={t} maxLength={20} onChange={(e) => pon(e.target.value)} onBlur={() => t.trim() !== (g.nombre || "") && guarda(R, { nombre: t.trim() })} autoComplete="off" /></label>
