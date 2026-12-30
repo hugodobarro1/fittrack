@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { animo, dominadas, nivel, semana, semanasNuevas } from "../src/lib/niveles.js";
+import { animo, dominadas, nivel, rato, semana, semanasNuevas } from "../src/lib/niveles.js";
 import { SLOTS } from "../src/data/recetas.js";
 import { masDias } from "../src/lib/fecha.js";
 
@@ -49,5 +49,11 @@ describe("niveles del guerrero", () => {
   it("el día completo carga ki, y en descanso basta con comer", () => {
     const o = {}; come(o, LUN); expect(animo(r(o), LUN)).toBe("bien"); entrena(o, LUN); expect(animo(r(o), LUN)).toBe("lleno");
     const d = masDias(LUN, 6); come(o, d); expect(animo(r(o), d)).toBe("lleno");
+  });
+  it("en los ratos muertos come cerca de la comida y hace curl antes de entrenar; en pausa, nada", () => {
+    const h = { ...H["cfg/horario"], Comida: "13:30", entreno: "08:00" }, a = (hh, mm, o = {}, f = LUN) => rato(r({ "cfg/horario": h, ...o }), f, new Date(`${f}T${hh}:${mm}:00`)), ya = {}; entrena(ya, LUN);
+    expect(a("07", "30")).toBe("curl"); expect(a("07", "30", ya)).toBe(""); expect(a("07", "30", {}, masDias(LUN, 1))).toBe(""); expect(a("06", "50")).toBe("");
+    expect(a("13", "00")).toBe("boles"); expect(a("14", "10")).toBe("boles"); expect(a("16", "00")).toBe("");
+    expect(a("13", "30", { "cfg/pausa": { on: true, desde: LUN } })).toBe("");
   });
 });

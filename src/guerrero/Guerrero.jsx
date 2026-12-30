@@ -1,7 +1,7 @@
 // El guerrero que pasea por abajo en todas las pantallas. No se puede tocar ni tapa ningún botón: solo se mira.
 // Llega después que la app y, si algo le falla, desaparece él solo.
 import { useEffect, useRef, useState } from "react";
-import { animo, nivel, semanasNuevas } from "../lib/niveles.js";
+import { animo, nivel, rato, semanasNuevas } from "../lib/niveles.js";
 import { cintas, comidos, sesiones } from "../lib/motor.js";
 import { val } from "../lib/registros.js";
 import { ponLocal, siembra, useLocal } from "../lib/store.js";
@@ -17,7 +17,7 @@ export default function Guerrero({ R, hoy, donde = "" }) {
   useEffect(() => { const o = Object.entries(JSON.parse(nuevas)).map(([k, v]) => [k, { v, t: 1 }]); if (o.length) siembra(Object.fromEntries(o)); }, [nuevas]);
   useEffect(() => { if (N.sube) siembra({ "nivel/alto": { v: { n: N.n, f: hoy }, t: 1 + N.n } }); }, [N.sube, N.n]);
   const hecho = Object.keys(comidos(R, hoy)).length + [...sesiones(R), ...cintas(R)].filter((x) => x.fecha === hoy).length, golpes = series(vivo ? val(R, "vivo") : null);
-  sitio.current = { vivo, rango: vivo ? [0.09, 0.09] : [0.1, 0.9], quieto: vivo || como === "cansado", dia: { lleno: "completo", cansado: "fallado" }[como] || "" }; // entrenando, solo en la esquina libre
+  sitio.current = { vivo, rango: vivo ? [0.09, 0.09] : [0.1, 0.9], quieto: vivo || como === "cansado", dia: { lleno: "completo", cansado: "fallado" }[como] || "", rato: () => (vivo || como === "cansado" ? "" : rato(R, hoy, new Date())) }; // entrenando, solo en la esquina libre
 
   // Lo que pasa en el entreno: empezar, seguir tras el descanso, pasar de asalto o de ejercicio y terminar
   const v = val(R, "vivo"), e = JSON.stringify([!!(v || val(R, "corriendo")), !!v?.descanso, v?.asalto?.i || 0, v?.ej || 0, !!v?.cal, series(v)]);
@@ -33,7 +33,7 @@ export default function Guerrero({ R, hoy, donde = "" }) {
     if (g.fuera) return; let on = true;
     Promise.all([import("./cuerpo.js"), import("./figuras.js")]).then(async ([m, f]) => {
       const n = f.figura(N.n); if (el.current && puesta.current === n) return; const F = await f.trae(n); while (on && el.current?.ocupado()) await new Promise((r) => setTimeout(r, 200)); if (!on || !lienzo.current) return;
-      el.current?.fin(); puesta.current = n; el.current = m.crea(lienzo.current, ef.current, F, { rango: () => sitio.current.rango, quieto: () => sitio.current.quieto, vivo: () => sitio.current.vivo, dia: () => sitio.current.dia });
+      el.current?.fin(); puesta.current = n; el.current = m.crea(lienzo.current, ef.current, F, { rango: () => sitio.current.rango, quieto: () => sitio.current.quieto, vivo: () => sitio.current.vivo, dia: () => sitio.current.dia, rato: () => sitio.current.rato(), trae: (k) => f.rato(n, k) });
     }).catch((e) => console.error(e));
     return () => { on = false; };
   }, [!g.fuera, N.n]);

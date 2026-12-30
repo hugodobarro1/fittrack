@@ -11,3 +11,9 @@ const HOJAS = {
 };
 export const figura = (n) => (HOJAS[n] ? n : 2);
 export async function trae(f) { const [{ default: H }, { default: url }] = await Promise.all((HOJAS[f] || HOJAS[2])()); return { H, hojas: await carga(url) }; }
+
+// Gestos sueltos de su día, cada uno en su hoja: solo se bajan cuando se acerca su hora. El nivel que no los tenga, no los hace.
+const RATOS = {
+  0: { boles: () => [import("./rato-0-boles.json"), import("./rato-0-boles.webp")], curl: () => [import("./rato-0-curl.json"), import("./rato-0-curl.webp")] },
+};
+export async function rato(f, k) { const r = RATOS[f]?.[k]; if (!r) return null; const [{ default: H }, { default: url }] = await Promise.all(r()); return { k, H, hojas: await carga(url) }; }
