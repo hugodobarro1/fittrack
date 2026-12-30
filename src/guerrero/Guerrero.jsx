@@ -17,18 +17,22 @@ export default function Guerrero({ R, hoy, donde = "" }) {
   useEffect(() => { const o = Object.entries(JSON.parse(nuevas)).map(([k, v]) => [k, { v, t: 1 }]); if (o.length) siembra(Object.fromEntries(o)); }, [nuevas]);
   useEffect(() => { if (N.sube) siembra({ "nivel/alto": { v: { n: N.n, f: hoy }, t: 1 + N.n } }); }, [N.sube, N.n]);
   const hecho = Object.keys(comidos(R, hoy)).length + [...sesiones(R), ...cintas(R)].filter((x) => x.fecha === hoy).length, golpes = series(vivo ? val(R, "vivo") : null);
-  sitio.current = { rango: vivo ? [0.09, 0.09] : [0.1, 0.9], quieto: vivo || como === "cansado" }; // entrenando, solo en la esquina libre
+  sitio.current = { vivo, rango: vivo ? [0.09, 0.09] : [0.1, 0.9], quieto: vivo || como === "cansado" }; // entrenando, solo en la esquina libre
 
-  const antes = useRef({ hecho, golpes, n: N.n, hoy });
+  // Lo que pasa en el entreno: empezar, seguir tras el descanso, pasar de asalto o de ejercicio y terminar
+  const v = val(R, "vivo"), e = JSON.stringify([!!(v || val(R, "corriendo")), !!v?.descanso, v?.asalto?.i || 0, v?.ej || 0, !!v?.cal, series(v)]);
+  const antes = useRef({ hecho, golpes, n: N.n, hoy, e });
   useEffect(() => {
-    const A = antes.current; antes.current = { hecho, golpes, n: N.n, hoy };
-    if (N.n > A.n) { ponG(N.n); el.current?.hecho(); } else if (A.hoy === hoy && (hecho > A.hecho || golpes > A.golpes)) el.current?.hecho();
-  }, [hecho, golpes, N.n, hoy]);
+    const A = antes.current; antes.current = { hecho, golpes, n: N.n, hoy, e }; const [en, des, as, ej, cal, se] = JSON.parse(e), [en0, des0, as0, ej0, cal0, se0] = JSON.parse(A.e);
+    if (N.n > A.n) { ponG(N.n); el.current?.hecho(); } else if (A.hoy === hoy && (hecho > A.hecho || golpes > A.golpes)) el.current?.hecho(en0 && !en ? "fin" : undefined);
+    else if (en && !en0) el.current?.hecho("empieza"); else if (en && se === se0) { if (des0 && !des && ej === ej0) el.current?.hecho("sigue"); else if (ej !== ej0 || as !== as0 || (cal && !cal0)) el.current?.hecho("paso"); }
+  }, [hecho, golpes, N.n, hoy, e]);
+  useEffect(() => { el.current?.cambia(); }, [vivo]);
   useEffect(() => {
     if (g.fuera) return; let on = true;
-    Promise.all([import("./cuerpo.js"), import("./hoja.webp")]).then(async ([m, h]) => { const hojas = await m.carga(h.default); if (on && lienzo.current) el.current = m.crea(lienzo.current, ef.current, hojas, { rango: () => sitio.current.rango, quieto: () => sitio.current.quieto, vivo: () => vivo }); }).catch((e) => console.error(e));
+    Promise.all([import("./cuerpo.js"), import("./hoja.webp")]).then(async ([m, h]) => { const hojas = await m.carga(h.default); if (on && lienzo.current) el.current = m.crea(lienzo.current, ef.current, hojas, { rango: () => sitio.current.rango, quieto: () => sitio.current.quieto, vivo: () => sitio.current.vivo }); }).catch((e) => console.error(e));
     return () => { on = false; el.current?.fin(); el.current = null; };
-  }, [!g.fuera, vivo]); // si se apaga y se enciende, o se entra al entreno, empieza de nuevo en su sitio
+  }, [!g.fuera]);
   useEffect(() => { if (grito === null) return; const t = setTimeout(() => ponG(null), 4200); return () => clearTimeout(t); }, [grito]);
   if (g.fuera) return null;
   return <><canvas ref={lienzo} className={"guerrero" + (donde && " en-" + donde)} aria-hidden="true" /><canvas ref={ef} className="guerrero-ki" aria-hidden="true" />
