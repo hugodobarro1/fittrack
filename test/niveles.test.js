@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { animo, dominadas, nivel, rato, semana, semanasNuevas } from "../src/lib/niveles.js";
+import { POR_APROBAR, animo, dominadas, nivel, rato, semana, semanasNuevas } from "../src/lib/niveles.js";
 import { SLOTS } from "../src/data/recetas.js";
 import { masDias } from "../src/lib/fecha.js";
 
@@ -50,11 +50,21 @@ describe("niveles del guerrero", () => {
     const o = {}; come(o, LUN); expect(animo(r(o), LUN)).toBe("bien"); entrena(o, LUN); expect(animo(r(o), LUN)).toBe("lleno");
     const d = masDias(LUN, 6); come(o, d); expect(animo(r(o), d)).toBe("lleno");
   });
+  it("de noche duerme: desde una hora antes de acostarte hasta que te levantas, pasada la medianoche también", () => {
+    const h = { ...H["cfg/horario"], Comida: "13:30", Cena: "20:30", entreno: "08:00", despertar: "07:00", dormir: "23:30" }, a = (t, o = {}) => rato(r({ "cfg/horario": h, ...o }), LUN, new Date(`${LUN}T${t}:00`), []).join(), p = { "cfg/pausa": { on: true, desde: LUN } };
+    expect(a("22:29")).toBe("medita,pie,limpia"); expect(a("22:30")).toBe("siesta"); expect(a("00:10")).toBe("siesta"); expect(a("06:59")).toBe("siesta"); expect(a("07:00")).toBe("curl,press,dominada"); expect(a("12:00")).toBe("medita,pie,limpia");
+    expect(a("22:29", p)).toBe("curl"); expect(a("23:00", p)).toBe("siesta"); expect(a("20:30", p)).toBe("boles");
+    expect(a("23:59", { "cfg/horario": { ...h, dormir: "00:30" } })).toBe("siesta"); expect(a("23:29", { "cfg/horario": { ...h, dormir: "00:30" } })).toBe("medita,pie,limpia");
+  });
+  it("lo que espera el sí de Hugo no sale: de noche y a media tarde, nada; en pausa, lo de siempre", () => {
+    const h = { ...H["cfg/horario"], Comida: "13:30", Cena: "20:30", entreno: "08:00", despertar: "07:00", dormir: "23:30" }, a = (t, o = {}) => rato(r({ "cfg/horario": h, ...o }), LUN, new Date(`${LUN}T${t}:00`), ["siesta", "medita", "pie", "press", "batido", "dominada", "limpia"]).join(), p = { "cfg/pausa": { on: true, desde: LUN } };
+    expect(a("23:45")).toBe(""); expect(a("17:00")).toBe(""); expect(a("13:30")).toBe("boles"); expect(a("23:45", p)).toBe("curl"); expect(a("07:30")).toBe("curl"); expect(Array.isArray(POR_APROBAR)).toBe(true);
+  });
   it("en los ratos muertos come cerca de la comida y hace curl antes de entrenar; en pausa también, y sin reproches", () => {
-    const h = { ...H["cfg/horario"], Comida: "13:30", entreno: "08:00" }, a = (hh, mm, o = {}, f = LUN) => rato(r({ "cfg/horario": h, ...o }), f, new Date(`${f}T${hh}:${mm}:00`)), ya = {}; entrena(ya, LUN);
-    expect(a("07", "30")).toBe("curl"); expect(a("07", "30", ya)).toBe(""); expect(a("07", "30", {}, masDias(LUN, 1))).toBe(""); expect(a("06", "50")).toBe("");
-    expect(a("13", "00")).toBe("boles"); expect(a("14", "10")).toBe("boles"); expect(a("16", "00")).toBe("");
+    const h = { ...H["cfg/horario"], Comida: "13:30", entreno: "08:00" }, a = (hh, mm, o = {}, f = LUN) => rato(r({ "cfg/horario": h, ...o }), f, new Date(`${f}T${hh}:${mm}:00`), []).join(), ya = {}; entrena(ya, LUN);
+    expect(a("07", "30")).toBe("curl,press,dominada"); expect(a("07", "30", ya)).toBe("medita,pie,limpia"); expect(a("09", "30", ya)).toBe("batido"); expect(a("09", "30")).toBe("medita,pie,limpia"); expect(a("13", "30", ya)).toBe("boles"); expect(a("07", "30", {}, masDias(LUN, 1))).toBe("medita,pie,limpia"); expect(a("06", "50")).toBe("siesta"); // aún no se ha levantado
+    expect(a("13", "00")).toBe("boles"); expect(a("14", "10")).toBe("boles"); expect(a("16", "00")).toBe("medita,pie,limpia");
     const p = { "cfg/horario": { ...h, Cena: "20:30" }, "cfg/pausa": { on: true, desde: LUN } };
-    expect(a("13", "30", p)).toBe("boles"); expect(a("20", "30", p)).toBe("boles"); expect(a("17", "00", p)).toBe("curl"); expect(a("20", "30")).toBe(""); expect(animo(r(p), LUN)).toBe("bien");
+    expect(a("13", "30", p)).toBe("boles"); expect(a("20", "30", p)).toBe("boles"); expect(a("17", "00", p)).toBe("curl"); expect(a("20", "30")).toBe("medita,pie,limpia"); expect(animo(r(p), LUN)).toBe("bien");
   });
 });
