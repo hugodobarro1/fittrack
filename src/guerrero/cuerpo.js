@@ -4,7 +4,6 @@ import H from "./hoja.json";
 import { motor } from "./ki.js";
 
 const FPS = 24, ALTO = 240, PASO = 185 / 26, MEDIO = 92.5, PALETA = ["#ffffff", "#c9f3ff", "#74d8ff", "#2f8cff", "#1a55e0", "#1230a0", "#0a1a5c", "#0b0b0b", "#3b3d45", "#8b8f9a", "#d6d8dd", "#ff6a5e", "#e8322b", "#9c1f1b", "#4f1210"]; // los cuatro últimos, para los botones rojos del entreno
-const PASEA = false; // el perfil del andar se está redibujando: mientras, cambia de sitio con teletransporte
 const azar = (a, b) => a + Math.random() * (b - a), entre = (a, x, b) => Math.max(a, Math.min(b, x));
 
 export async function carga(url) {
@@ -37,13 +36,14 @@ export function crea(lienzo, ef, hojas, op) {
   const ro = new ResizeObserver(mide); ro.observe(lienzo); mide();
 
   // ── andar: gira, da los pasos justos y vuelve a mirar de frente
-  function ir(X) { X = cabe(X); if (Math.abs(X - pxf) < MEDIO * 0.55) return false; if (!PASEA) { salta(X); accion = { L: [["", [-2], 2]], i: 0, j: 0 }; ojeo = { t: tk + 16, lado: X < pxf ? -1 : 1 }; return true; } mov = { f: "sale", lado: X < pxf ? -1 : 1, X, i: -1, j: 0, k: 6, n: 0 }; return true; }
+  function ir(X, ya) { // ya: tiene que quitarse de en medio, así que no va andando
+     X = cabe(X); if (Math.abs(X - pxf) < MEDIO * 0.55) return false; if (ya || op.vivo()) { salta(X); accion = { L: [["", [-2], 2]], i: 0, j: 0 }; ojeo = { t: tk + 16, lado: X < pxf ? -1 : 1 }; return true; } mov = { f: "sale", lado: X < pxf ? -1 : 1, X, i: -1, j: 0, k: 6, n: 0 }; return true; }
   // teletransporte: la copia azul se queda donde estaba y él ya está en X
   function salta(X) { X = Math.round(X); rastro = { t: tk - 2, x: px, lado: X < pxf ? "-1" : "1" }; pxf = px = X; }
   function anda() {
     const m = mov, G = H.giro[m.lado];
-    if (m.f === "sale") { if (++m.j >= (m.i < 0 ? 3 : G[m.i][1])) { m.j = 0; if (++m.i >= G.length) { const q = (m.X - pxf) * m.lado; m.n = Math.max(0, Math.round(q / MEDIO)); m.f = "anda"; m.k = 7; if (m.n) { pxf -= m.lado * 4; px = Math.round(pxf); } else { m.f = "entra"; m.i = G.length - 1; } } } }
-    else if (m.f === "anda") { if (m.n <= 1 && (m.q = (m.q || 0) + 1) % 4 === 0) return; m.k = (m.k + 1) % 26; pxf += m.lado * PASO; px = Math.round(pxf); if (m.k === 7 || m.k === 20) { m.n--; if (m.n <= 0) { pxf += m.lado * 4; px = Math.round(pxf); m.f = "entra"; m.i = G.length - 1; m.j = 0; } } }
+    if (m.f === "sale") { if (++m.j >= (m.i < 0 ? 3 : G[m.i][1])) { m.j = 0; if (++m.i >= G.length) { const q = (m.X - pxf) * m.lado; m.n = Math.max(0, Math.round(q / MEDIO)); m.f = "anda"; m.k = 7; if (!m.n) { m.f = "entra"; m.i = G.length - 1; } } } }
+    else if (m.f === "anda") { if (m.n <= 1 && (m.q = (m.q || 0) + 1) % 4 === 0) return; m.k = (m.k + 1) % 26; pxf += m.lado * PASO; px = Math.round(pxf); if (m.k === 7 || m.k === 20) { m.n--; if (m.n <= 0) { m.f = "entra"; m.i = G.length - 1; m.j = 0; } } }
     else { if (++m.j >= G[m.i][1]) { m.j = 0; m.i--; if (m.i < 0) { ojeo = { t: tk + 7, lado: m.lado }; mov = null; respi = 0; } } }
   }
   // ── lo que hace cuando nadie toca
@@ -62,8 +62,9 @@ export function crea(lienzo, ef, hojas, op) {
   const huecos = (L = mapa()) => { const [a, b] = rango(), N = 17; return Array.from({ length: N }, (_, i) => cabe(a + ((b - a) * i) / (N - 1))).map((X) => ({ X, v: tapa(X, L) })).sort((m, n) => m.v - n.v); };
   function solo() {
     const k = turno++ % 4; ocio = Math.round(azar(60, 130));
-    if (!op.vivo()) { const L = mapa(), H = huecos(L), aqui = tapa(pxf, L), buenos = H.filter((m) => m.v <= H[0].v + 0.15); if (aqui > H[0].v + 0.3 && ir(H[0].X)) return; if (!op.quieto() && (k === 0 || (k === 2 && PASEA))) { const m = buenos.filter((m) => Math.abs(m.X - pxf) > 170); if (m.length && ir(m[(Math.random() * m.length) | 0].X)) return; } }
-    if (k === 3) mira(); else ojeo = { t: tk + 30, lado: Math.random() < 0.5 ? -1 : 1 };
+    if (!op.vivo()) { const L = mapa(), H = huecos(L), aqui = tapa(pxf, L), buenos = H.filter((m) => m.v <= H[0].v + 0.15); if (aqui > H[0].v + 0.3 && ir(H[0].X, true)) return; if (!op.quieto() && (k === 0 || k === 2)) { const m = buenos.filter((m) => Math.abs(m.X - pxf) > 170); if (m.length && ir(m[(Math.random() * m.length) | 0].X)) return; } }
+    if (k === 3 && turno % 8 === 0 && !op.vivo()) accion = { L: H.espaldas.map(([f, t]) => ["", [f], t]), i: 0, j: 0, rato: true }; // de espaldas: de vez en cuando, y se corta con cualquier toque
+    else if (k === 3) mira(); else ojeo = { t: tk + 30, lado: Math.random() < 0.5 ? -1 : 1 };
   }
   const mira = () => { accion = { L: H.reojo.map(([f, t]) => ["", [f], t]), i: 0, j: 0 }; };
 
@@ -260,7 +261,7 @@ export function crea(lienzo, ef, hojas, op) {
   const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4 }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
   const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
-  const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta();
+  const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { accion = null; respi = 0; ocio = 40; }
     if (!accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
   const cambia = () => { corta(true); ocio = 8; }, desliza = (e) => { if (e.target === document) { corta(); ocio = 6; } };
   addEventListener("hashchange", cambia); addEventListener("scroll", desliza, { passive: true, capture: true });
