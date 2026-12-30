@@ -21,12 +21,12 @@ export const escala = (d, alto = 90) => [0.5, 1, 2, 3].reduce((m, n) => (Math.ab
 
 export function crea(lienzo, ef, hojas, op) {
   const g = lienzo.getContext("2d"); let W = 0, A = 0, d = 1, n = 1, c = 1, GX = 1, pxf = 0, px = 0, M, cel = 1, lentos = 0, vivo = true, id = 0, antes = 0, resto = 0, tk = 0, respi = 0, sucio = true, pintado = "";
-  let mov = null, accion = null, ojeo = null, ocio = 30, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, toque = null, tem = -99;
+  let listo = false, mov = null, accion = null, ojeo = null, ocio = 12, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, toque = null, tem = -99;
   const calma = matchMedia("(prefers-reduced-motion:reduce)"), oscuro = () => document.documentElement.matches(".oscuro,.pelea"), cabe = (x) => entre(84, x, GX - 84), rango = () => op.rango().map((v) => v * GX);
 
   function mide() {
     const x = GX > 1 ? pxf / GX : op.rango()[0] + Math.min(0.12, op.rango()[1] - op.rango()[0]); d = devicePixelRatio || 1; W = lienzo.clientWidth; A = lienzo.clientHeight; if (!W) return; n = escala(d); c = n / d; GX = W / c;
-    lienzo.width = Math.round(W * d); lienzo.height = Math.round(A * d); g.imageSmoothingEnabled = n < 1; pxf = px = Math.round(cabe(x * GX)); mov = null; sucio = true;
+    lienzo.width = Math.round(W * d); lienzo.height = Math.round(A * d); g.imageSmoothingEnabled = n < 1; pxf = px = Math.round(cabe(x * GX)); mov = null; sucio = true; if (listo && !op.vivo()) pxf = px = Math.round(huecos()[0].X);
   }
   const ro = new ResizeObserver(mide); ro.observe(lienzo); mide();
 
@@ -41,44 +41,47 @@ export function crea(lienzo, ef, hojas, op) {
     else { if (++m.j >= G[m.i][1]) { m.j = 0; m.i--; if (m.i < 0) { ojeo = { t: tk + 7, lado: m.lado }; mov = null; respi = 0; } } }
   }
   // ── lo que hace cuando nadie toca
-  // Cuánto taparía parado en X: los botones pesan más que el texto. Así se va a esperar donde no molesta.
-  function tapa(X) {
-    const S = suelo(); let v = 0;
-    for (const dy of [30, 80, 130, 175, 215]) for (const dx of [-42, 0, 42]) {
-      const x = S.x + (X + dx) * c, y = S.y - dy * c, e = document.elementFromPoint(x, y); if (!e) continue;
-      if (e.closest("button,a,input,textarea,select,[role=switch]")) v++;
-      for (const t of e.childNodes) if (t.nodeType === 3 && t.data.trim()) { const r = document.createRange(); r.selectNodeContents(t); if ([...r.getClientRects()].some((q) => x > q.left - 4 && x < q.right + 4 && y > q.top && y < q.bottom)) { v += 2; break; } }
-    }
-    return v;
+  // Lo que hay en la franja donde se pone: botones, campos, el aviso de «Deshacer» y los textos, cada uno con lo que molesta taparlo
+  // Dónde está el aviso de «Deshacer», o dónde va a salir. Va siempre centrado: su medida engaña mientras entra.
+  const aviso = (previsto) => { const a = lienzo.parentElement?.querySelector(".mensaje>div"); if (!a && (!previsto || op.vivo())) return null; const S = suelo(), m = S.x + W / 2, l = (a?.offsetWidth || 250) / 2; return { left: m - l, right: m + l, top: S.y - 80, bottom: S.y - 24, width: 2 * l }; };
+  function mapa(previsto) {
+    const S = suelo(), y0 = S.y - ALTO * c, L = [], mete = (r, v) => { if (r.width && r.bottom > y0 && r.top < S.y) L.push([(r.left - S.x) / c, (r.right - S.x) / c, (S.y - r.bottom) / c, (S.y - r.top) / c, v]); }, raiz = lienzo.parentElement; if (!raiz) return L; const av = aviso(previsto); if (av) mete(av, 12);
+    for (const e of raiz.querySelectorAll("main :is(button,a,input,textarea,select,summary,[role=switch],svg,img,canvas)")) { const r = e.getBoundingClientRect(); mete(r, e.ownerSVGElement ? 0 : /svg|img|canvas/i.test(e.tagName) ? 4 : r.width < 150 ? 10 : 1.5); if (e.placeholder && !e.value && r.width) { const s = getComputedStyle(e); g.save(); g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; mete({ left: r.left, right: r.left + parseFloat(s.paddingLeft) + g.measureText(e.placeholder).width, top: r.top, bottom: r.bottom, width: 1 }, 4); g.restore(); } }
+    const w = document.createTreeWalker(raiz.querySelector("main") || raiz, 4), R = document.createRange();
+    for (let t; (t = w.nextNode()); ) { if (!t.data.trim()) continue; const q = t.parentElement.getBoundingClientRect(); if (q.bottom < y0 || q.top > S.y) continue; R.selectNodeContents(t); for (const r of R.getClientRects()) mete(r, 4); }
+    return L;
   }
+  // Cuánto molesta parado en X: 0 es un hueco libre
+  const CUERPO = [[-54, 52, 0, 150], [-40, 44, 150, 238]];
+  const tapa = (X, L) => L.reduce((v, [a, b, y, z, k]) => v + CUERPO.reduce((m, [p, q, i, j]) => m + (Math.max(0, Math.min(b, X + q) - Math.max(a, X + p)) * Math.max(0, Math.min(z, j) - Math.max(y, i))) / 9000, 0) * k, 0);
+  // Los sitios de la pantalla, del que menos molesta al que más
+  const huecos = (L = mapa()) => { const [a, b] = rango(), N = 17; return Array.from({ length: N }, (_, i) => cabe(a + ((b - a) * i) / (N - 1))).map((X) => ({ X, v: tapa(X, L) })).sort((m, n) => m.v - n.v); };
   function solo() {
-    const [a, b] = rango(), k = turno++ % 4; ocio = Math.round(azar(60, 130));
-    if (op.quieto()) { if (k === 2) mira(); else ojeo = { t: tk + 30, lado: k % 2 ? 1 : -1 }; return; }
-    const aqui = tapa(pxf), L = Array.from({ length: 9 }, (_, i) => cabe(a + ((b - a) * (i + Math.random() * 0.6)) / 8.6)).map((X) => ({ X, v: tapa(X) - Math.min(1.5, Math.abs(X - pxf) / GX) * 1.2 })).sort((m, n) => m.v - n.v);
-    if (k === 0 || (k === 2 && PASEA)) { const m = L.find((m) => Math.abs(m.X - pxf) > 170); if (m && ir(m.X)) return; } // un paseo, al sitio más libre de los que quedan lejos
-    if (aqui > L[0].v + 2 && ir(L[0].X)) return;
+    const k = turno++ % 4; ocio = Math.round(azar(60, 130));
+    if (!op.vivo()) { const L = mapa(), H = huecos(L), aqui = tapa(pxf, L), buenos = H.filter((m) => m.v <= H[0].v + 0.15); if (aqui > H[0].v + 0.3 && ir(H[0].X)) return; if (!op.quieto() && (k === 0 || (k === 2 && PASEA))) { const m = buenos.filter((m) => Math.abs(m.X - pxf) > 170); if (m.length && ir(m[(Math.random() * m.length) | 0].X)) return; } }
     if (k === 3) mira(); else ojeo = { t: tk + 30, lado: Math.random() < 0.5 ? -1 : 1 };
   }
   const mira = () => { accion = { L: H.reojo.map(([f, t]) => ["", [f], t]), i: 0, j: 0 }; };
 
   // ── ataques. Del toque al impacto, menos de medio segundo: en la app las cargas van recortadas; los dibujos son los mismos.
-  const RAPIDO = { 4: 1, 5: 1, 6: 2, 7: 2, 8: 1 }, PUNO = H.puno.L.flatMap(([f, t], i) => (i < 4 ? [] : [[i === 8 ? "sale" : i === 9 ? "pega" : "", [f], RAPIDO[i] || t]]));
+  let pega = 0; const PUNO = H.puno.app.map(([f, t, fase]) => [fase === "sale" ? "sale" : fase === "golpe" && !pega++ ? "pega" : "", [f], t]);
   const TIRO = (L) => { let k = 0; return L.filter((e, i) => i > 0 && !(e[0] === "tira" && k++ === 0)).map((e, i) => (i === 2 ? [e[0], e[1], 2, e[3]] : e)); };
   // ÚNICO sitio donde se decide cómo llega y con qué pega. Aquí se añaden variantes por distancia o al azar.
   function elige(q) {
     const S = suelo(), alto = (S.y - q.y) / c, x = (q.x - S.x) / c, X = x - H.puno.toca[0], r = q.r, hy = S.y + H.puno.toca[1] * c;
+    const av = aviso(true), tope = av && av.bottom > S.y - ALTO * c ? (av.left - S.x) / c - 54 : 1e9; // el aviso se tiene que leer: él se pone a su izquierda
     if (q.en && M) {
-      if (r && r.width >= 70 && r.top < hy - 4 && r.bottom > hy + 4 && X >= 60) return { golpe: "puno", llega: Math.abs(X - pxf) > 30 ? "tp" : "", X };
-      if (alto > ALTO * 0.6) { const Y = mov ? cabe(pxf + (pxf > GX / 2 ? -240 : 240)) : pxf; return { golpe: "tiro", llega: mov ? "tp" : "", X: Y }; }
+      if (r && r.width >= 70 && r.top < hy - 4 && r.bottom > hy + 4 && X >= 60) { const Z = tope > 84 ? Math.min(X, tope) : X; q.x = S.x + (Z + H.puno.toca[0]) * c; return { golpe: "puno", llega: Math.abs(Z - pxf) > 30 ? "tp" : "", X: Z }; }
+      if (alto > ALTO * 0.6) { const L = op.vivo() ? null : mapa(true), m = L && huecos(L)[0], ya = !m || (!mov && tapa(pxf, L) <= m.v + 0.3); return { golpe: "tiro", llega: ya ? "" : "tp", X: ya ? pxf : m.X }; }
     }
-    const Y = Math.max(84, Math.min(pxf, GX - 170)); return { golpe: "puno", llega: mov || Math.abs(Y - pxf) > 30 ? "tp" : "", X: Y, aire: true };
+    const Y = Math.max(84, Math.min(pxf, GX - 170, tope)); return { golpe: "puno", llega: mov || Math.abs(Y - pxf) > 30 ? "tp" : "", X: Y, aire: true };
   }
   const libre = () => !(accion?.ataque && !accion.dado) && !bolas.some((b) => tk - b.t < b.d);
   function ataca(q) {
     const P = elige(q), L = []; entero(); ojeo = null;
     if (P.llega === "tp") { salta(P.X); L.push(["", [-2], 2]); }
     mov = null;
-    if (P.golpe === "puno") { accion = { L: [...L, ...PUNO], i: 0, j: 0, ataque: true, q2: P.aire ? null : q }; puno = null; return; }
+    if (P.golpe === "puno") { accion = { L: [...L, ...PUNO.slice(L.length * 2)], i: 0, j: 0, ataque: true, q2: P.aire ? null : q }; puno = null; return; }
     const S = suelo(), hx = (q.x - S.x) / c - px, lado = hx < 0 ? -1 : 1, a = (Math.atan2((S.y - q.y) / c - 158, Math.abs(hx) - Math.min(24, Math.abs(hx))) * 180) / Math.PI, gr = a < 15 ? 0 : a < 45 ? 30 : 60;
     accion = { L: [...L, ...TIRO(H.tiro[lado + "," + gr])], i: 0, j: 0, lado, gr, q, tc: null, ataque: true };
   }
@@ -118,7 +121,7 @@ export function crea(lienzo, ef, hojas, op) {
       const S = accion, e = S.L[S.i];
       if (++S.j >= e[2]) {
         S.j = 0; S.i++; const s = S.L[S.i];
-        if (!s) { accion = null; respi = 0; ocio = S.ataque ? 20 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
+        if (!s) { accion = null; respi = 0; ocio = S.ataque ? 1 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
         else if (S.q) { if (s[0] === "carga") S.tc ??= tk; if (s[0] === "sale") { suelta(); S.dado = true; } }
         else if (s[0] === "sale") puno = { t0: tk, x: px };
         else if (s[0] === "pega") { S.dado = true; puno.t1 = tk; tem = tk; const q = S.q2; if (q) { puno.y = q.y; if (M) { abre(); rompe({ p1: [q.x - 9, q.y], p2: [q.x, q.y], sem: 4, q }); } } }
@@ -184,14 +187,14 @@ export function crea(lienzo, ef, hojas, op) {
       resto += dt; let k = 0; while (resto >= 1000 / FPS) { resto -= 1000 / FPS; paso(); k = 1; } if (k || zona) pinta((resto * FPS) / 1000);
     } catch (e) { console.error(e); M = null; zona = null; ef.style.display = "none"; entero(); accion = mov = puno = rastro = null; bolas = []; if (++fallos > 2) fin(); }
   }
-  let fallos = 0;
+  let fallos = 0; listo = true; if (W && !op.vivo()) pxf = px = Math.round(huecos()[0].X);
   // La tarjeta gráfica se prepara en un rato libre, nunca mientras se usa la app
   const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0 }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
   const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
   const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta();
-    if (!accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
-  const cambia = () => corta(true), desliza = (e) => { if (e.target === document) corta(); };
+    if (!accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
+  const cambia = () => { corta(true); ocio = 8; }, desliza = (e) => { if (e.target === document) { corta(); ocio = 6; } };
   addEventListener("hashchange", cambia); addEventListener("scroll", desliza, { passive: true, capture: true });
   addEventListener("pointerdown", tocado, { passive: true, capture: true });
   id = requestAnimationFrame((t) => { antes = t; rueda(t); });

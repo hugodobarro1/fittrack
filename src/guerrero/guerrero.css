@@ -15,5 +15,3 @@
 .guerrero.en-vivo{bottom:env(safe-area-inset-bottom,0px);height:112px}
 @media(min-height:740px){.envivo:has(.en-vivo) .abajo{padding-bottom:calc(50px + env(safe-area-inset-bottom,0px))}}
 .envivo:has(.guerrero) .vecinos>:first-child{margin-left:76px}
-/* El aviso de «Deshacer» sale por encima de su cabeza, para que se lea siempre */
-.movil:has(>.guerrero) .mensaje{bottom:calc(164px + env(safe-area-inset-bottom,0px))}.movil:has(>.en-charla) .mensaje{bottom:calc(222px + env(safe-area-inset-bottom,0px))}
