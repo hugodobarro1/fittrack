@@ -1,10 +1,10 @@
 // Los niveles del guerrero. Se suben con semanas cumplidas y con dominadas de verdad; una semana mala no quita nada
 // y lo ganado no se pierde nunca. No cuentan ni el peso ni comer menos. Funciones puras sobre los registros R.
 import { SLOTS } from "../data/recetas.js";
-import { comidos, sesiones, cintas, tocaCinta, tocaEntreno } from "./motor.js";
+import { comidos, sesiones, cintas, horario, tocaCinta, tocaEntreno } from "./motor.js";
 import { enPausa, inicio } from "./pausa.js";
 import { lista, val } from "./registros.js";
-import { lunes, masDias } from "./fecha.js";
+import { aMin, lunes, masDias, minDe } from "./fecha.js";
 
 // Marcas del entrenador (29 dic 2026): seguidas y completas, o 5 con lastre.
 export const NIVELES = [
@@ -59,4 +59,13 @@ export function animo(R, hoy) {
   const ayer = masDias(hoy, -1), prim = [...hechos].sort()[0];
   if (c || hechos.has(hoy) || !prim || ayer < prim || ayer < inicio(R) || enPausa(R, ayer)) return "bien";
   return (toca(ayer) && !hechos.has(ayer)) || comidas(R, ayer) < SLOTS.length / 2 ? "cansado" : "bien";
+}
+
+// Lo que hace en un rato muerto según tu día: «curl» en la hora de antes de entrenar, si aún no has entrenado, o «boles» alrededor de la comida.
+// En pausa también, que es un gesto suyo y no un aviso: boles cerca de la comida y de la cena, y curl el resto del día.
+export function rato(R, hoy, d) {
+  const h = horario(R), m = minDe(d), e = m - aMin(h.entreno), c = m - aMin(h.Comida), n = m - aMin(h.Cena);
+  if (enPausa(R, hoy) || hoy < inicio(R)) return (c >= -45 && c < 45) || (n >= -45 && n < 45) ? "boles" : "curl";
+  if (e >= -60 && e < 15 && tocaEntreno(R, hoy) && !hechosDe(R).has(hoy)) return "curl";
+  return c >= -45 && c < 45 ? "boles" : "";
 }
