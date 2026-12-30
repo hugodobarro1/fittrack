@@ -22,6 +22,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   let listo = false, mov = null, accion = null, ojeo = null, ocio = 12, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, sobra = 0, encima = false, tajo = null, ultimo = "", toque = null, tem = -99;
   const calma = matchMedia("(prefers-reduced-motion:reduce)"), oscuro = () => document.documentElement.matches(".oscuro,.pelea"), cabe = (x) => entre(84, x, GX - 84), rango = () => op.rango().map((v) => v * GX);
 
+  const KI = H.ki || PALETA.slice(1, 7); // los seis tonos de su energía, del más claro al más oscuro: azules, salvo que su hoja traiga otros
   let d0 = 0; const TOPE = Math.max(...[...H.reposo, ...Object.values(H.anda).flat(), ...["reojo", "espaldas", "fallado"].flatMap((k) => (H[k] || []).map(([f]) => f))].map((f) => -H.B[f][5])); // lo más alto que llega
   function mide() {
     const x = GX > 1 ? pxf / GX : op.rango()[0] + Math.min(0.12, op.rango()[1] - op.rango()[0]); d = devicePixelRatio || 1; if (W === lienzo.clientWidth && A === lienzo.clientHeight && d === d0) return; d0 = d; W = lienzo.clientWidth; A = lienzo.clientHeight; if (!W) return; n = escala(d); c = n / d; GX = W / c;
@@ -206,7 +207,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
       g.save(); g.imageSmoothingEnabled = true; g.translate(Math.round(X0 + ox * d), Math.round(Y0 + oy * d)); g.rotate(gi);
       g.save(); g.translate(1.5 * d, 2.3 * d); corte(); g.drawImage(F.negro, (-w * d) / 2, (-h * d) / 2, w * d, h * d); g.restore();
       corte(); g.drawImage(F.cv, (-w * d) / 2, (-h * d) / 2, w * d, h * d);
-      const br = v0 > 0 ? Math.min(1, v0 * 1.5) : Math.max(0, 1 - t * 3); if (br > 0.15) { const k = (h * d) / 2 / dy; g.beginPath(); g.strokeStyle = br > 0.6 ? "#c9f3ff" : "#2f8cff"; g.lineWidth = 2.3 * d; g.moveTo(lx - dx * k, -dy * k); g.lineTo(lx + dx * k, dy * k); g.stroke(); }
+      const br = v0 > 0 ? Math.min(1, v0 * 1.5) : Math.max(0, 1 - t * 3); if (br > 0.15) { const k = (h * d) / 2 / dy; g.beginPath(); g.strokeStyle = br > 0.6 ? KI[0] : KI[2]; g.lineWidth = 2.3 * d; g.moveTo(lx - dx * k, -dy * k); g.lineTo(lx + dx * k, dy * k); g.stroke(); }
       g.restore();
     }
   }
@@ -301,7 +302,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     const sv = (a, b, v) => { v = entre(0, (v - a) / (b - a), 1); return v * v * (3 - 2 * v); }, T0 = (q - PICO) / FPS, fin = sv(0, 20, falta), sube = q < PICO, cae = sube ? sv(PICO - 8, PICO - 2, q) : 0, u = sube ? sv(PRENDE, PICO - 10, q) * 0.42 * (1 - 0.55 * cae) : 0.45 + 0.55 * sv(PICO, PICO + 4, q);
     const fz = sube ? -0.25 - 0.75 * cae : 1.25 * sv(PICO - 1, PICO + 3, q) * (1 - sv(PICO + 7, QUEDA + 16, q)), K = (q < PRENDE ? 0 : 0.1 + 0.9 * u) * fin, ta = (q - PRENDE) / FPS + 2, ts = (q - 18) / FPS;
     if (K > 0.5 && k0 >= 0) { // la luz del aura en él: el canto de abajo y, en claro, un reborde para que no se pierda dentro
-      const w = (tinte.width = Math.round(240 * n)), h = (tinte.height = Math.round(250 * n)), X0 = px * n - Math.round(120 * n), Y0 = lienzo.height - Math.round(d) - Math.round(sobra * d) - Math.round(244 * n), fig = (a, b) => dibuja(H, ti, hojas[0], k0, Math.round(120 * n) + a * n, Math.round(244 * n) + b * n, n), tiñe = () => { ti.globalCompositeOperation = "source-in"; ti.fillStyle = "#74d8ff"; ti.fillRect(0, 0, w, h); };
+      const w = (tinte.width = Math.round(240 * n)), h = (tinte.height = Math.round(250 * n)), X0 = px * n - Math.round(120 * n), Y0 = lienzo.height - Math.round(d) - Math.round(sobra * d) - Math.round(244 * n), fig = (a, b) => dibuja(H, ti, hojas[0], k0, Math.round(120 * n) + a * n, Math.round(244 * n) + b * n, n), tiñe = () => { ti.globalCompositeOperation = "source-in"; ti.fillStyle = KI[1]; ti.fillRect(0, 0, w, h); };
       ti.imageSmoothingEnabled = false; fig(0, 0); ti.globalCompositeOperation = "destination-out"; fig(0, -1); tiñe(); g.drawImage(tinte, X0, Y0);
       if (!o) { tinte.width = w; ti.imageSmoothingEnabled = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) fig(a, b); tiñe(); g.save(); g.globalCompositeOperation = "destination-over"; g.drawImage(tinte, X0, Y0); g.restore(); }
     }
@@ -343,7 +344,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   }
   let fallos = 0; listo = true; if (W && !op.vivo()) pxf = px = Math.round(huecos()[0].X);
   // La tarjeta gráfica se prepara en un rato libre, nunca mientras se usa la app
-  const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4 }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
+  const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4, ...(H.ki && { sale: PALETA.map((c, i) => (i > 0 && i < 7 ? KI[i - 1] : c)), tinta: H.ki[6] }) }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
   const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
   const tocado = (e) => { tocaRato = Math.max(tocaRato, tk + 12 * FPS); const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; deja(); if (franja) crece(0); }
