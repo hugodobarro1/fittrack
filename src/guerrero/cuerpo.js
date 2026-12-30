@@ -85,11 +85,11 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     const L = []; for (const e of v.querySelectorAll(".real,.prev")) { const n = e.getTotalLength(); for (let s = 0; s <= n; s += 3) { const q = e.getPointAtLength(s); L.push([r.left + q.x * u, r.top + q.y * u]); } }
     const yo = r.left + v.querySelector(".aqui").cx.baseVal.value * u, libre = (x, y) => document.elementFromPoint(x, y)?.closest(".escalera"), alza = (S.y - eje) / c;
     if (H.agarre) { // colgado: la mano, a su margen del borde; si la línea está a otra altura, se estira o se acorta la caída
-      const x = Math.min(r.right, innerWidth) - H.margen, y = L.reduce((m, q) => (q[0] > m[0] ? q : m))[1], T = L.filter((q) => q[0] > x - 6), de = (eje - y) / c - H.cae; if (T.some((q) => Math.abs(q[1] - y) > 1.5) || Math.abs(de) > 90 || yo > x - 40 * c || !libre(x, y + 40)) return null;
+      const x = Math.min(r.right, innerWidth) - H.margen, y = L.reduce((m, q) => (q[0] > m[0] ? q : m))[1], T = L.filter((q) => q[0] > x - 6), de = (eje - y) / c - H.cae; if (T.some((q) => Math.abs(q[1] - y) > 1.5) || Math.abs(de) > 90 || yo > x - 40 * c || x + 60 * c > S.x + W || !libre(x, y + 40)) return null;
       return { X: (x - S.x) / c, alza: (S.y - y) / c, de };
     }
     const [p, q] = H.caja.map((x) => x * c), alto = -Math.min(...H.B.map((b) => b[5])) * c + 5;
-    for (let x = r.right - q - 4; x + p > yo + 6; x -= 4) if (!L.some(([a, b]) => a > x + p - 3 && a < x + q + 3 && b > eje - alto) && libre(x, eje - 30)) return { X: (x - S.x) / c, alza };
+    for (let x = Math.min(r.right, S.x + W) - q - 4; x + p > yo + 6; x -= 4) if (!L.some(([a, b]) => a > x + p - 3 && a < x + q + 3 && b > eje - alto) && libre(x, eje - 30)) return { X: (x - S.x) / c, alza };
     return null;
   }
   function suRato() {
