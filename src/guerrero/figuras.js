@@ -5,6 +5,8 @@ import { carga } from "./cuerpo.js";
 
 const HOJAS = {
   0: () => [import("./hoja-0.json"), import("./hoja-0.webp")],
+  // Aprendiz: preparado, falta el sí de Hugo a sus movimientos y las hojas definitivas. Al quitar las barras, sale él.
+  // 1: () => [import("./hoja-1.json"), import("./hoja-1.webp")],
   2: () => [import("./hoja.json"), import("./hoja.webp")],
 };
 export const figura = (n) => (HOJAS[n] ? n : 2);

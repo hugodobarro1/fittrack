@@ -142,8 +142,9 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   }
   // Si le tocan a él, no está: teletransporte, copia azul y mirada
   function esquiva() {
-    const sitio = (l) => (l > 0 ? pxf > 126 && GX - pxf > 245 : pxf > 243 && GX - pxf > 129), l = sitio(1) && (!sitio(-1) || Math.random() < 0.5) ? 1 : sitio(-1) ? -1 : 0; if (!l) return mira();
-    rastro = { t: tk, x: px, lado: String(l), letras: true }; accion = { L: H.tp[l].el.map(([f, t, x]) => ["", [f < 0 ? -2 : f], t, null, x]), i: 0, j: 0, x0: pxf }; pxf = px; ocio = 150;
+    const sitio = (l) => (l > 0 ? pxf > 126 && GX - pxf > 245 : pxf > 243 && GX - pxf > 129), L = op.vivo() ? [] : mapa(), cae = (l) => tapa(cabe(pxf + H.tp[l].el[H.tp[l].el.length - 1][2]), L), d = sitio(1) && sitio(-1) ? cae(1) - cae(-1) : 0; // cae del lado que menos tapa
+    const l = sitio(1) && (!sitio(-1) || (Math.abs(d) < 0.3 ? Math.random() < 0.5 : d < 0)) ? 1 : sitio(-1) ? -1 : 0; if (!l) return mira();
+    rastro = { t: tk, x: px, lado: String(l), letras: true }; accion = { L: H.tp[l].el.map(([f, t, x]) => ["", [f < 0 ? -2 : f], t, null, x]), i: 0, j: 0, x0: pxf, mal: cae(l) > 1 }; pxf = px; ocio = 150; // si aun así tapa algo, se aparta enseguida
   }
   // Cambia de pantalla, desliza o toca otra cosa: se acaba el numerito en el acto
   function corta(todo) { if (tajo?.fuera && !todo) return; entero(); tajo = null; bolas = bolas.filter((b) => !todo && tk - b.t < b.d); if (todo) { puno = null; rastro = null; if (accion) { accion = null; respi = 0; } if (franja) crece(0); if (encima) sube(false); } }
@@ -204,7 +205,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
       const S = accion, e = S.L[S.i];
       if (++S.j >= e[2]) {
         S.j = 0; S.i++; const s = S.L[S.i];
-        if (!s) { accion = null; if (franja) crece(0); if (S.foto) { tajo = null; } if (op.vivo()) ir(rango()[0]); respi = 0; ocio = S.ataque ? 1 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
+        if (!s) { accion = null; if (franja) crece(0); if (S.foto) { tajo = null; } if (op.vivo()) ir(rango()[0]); respi = 0; ocio = S.ataque || S.mal ? 1 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
         else if (S.q) { if (s[0] === "carga") S.tc ??= tk; if (s[0] === "sale") { suelta(); S.dado = true; } }
         else if (s[0] === "pico") tem = tk;
         else if (s[0] === "sale") puno = { t0: tk, x: px };
