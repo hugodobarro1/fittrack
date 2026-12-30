@@ -4,7 +4,8 @@
 import { carga } from "./cuerpo.js";
 
 const HOJAS = {
-  0: () => [import("./hoja-0.json"), import("./hoja-0.webp")],
+  // Novato espera a tener todos los movimientos; al quitar las barras, sale él:
+  // 0: () => [import("./hoja-0.json"), import("./hoja-0.webp")],
   2: () => [import("./hoja.json"), import("./hoja.webp")],
 };
 export const figura = (n) => (HOJAS[n] ? n : 2);
