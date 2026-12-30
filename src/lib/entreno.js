@@ -9,6 +9,17 @@ export const ultimaVez = (R, ej) => {
   const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
   return s?.ejercicios.find((e) => e.n === ej).series || null;
 };
+// Lo que te suelta el guerrero en la cuenta atrás, por nivel: con marca (la primera frase la hace `reta` con tu dato) y la primera vez.
+// El nivel que no está aquí no tiene planos: sigue con la cuenta de siempre.
+const RETOS = { 0: { marca: ["LA ÚLTIMA VEZ, #", "¿ESO ERA TODO?", "ATRÉVETE"], nueva: ["PRIMERA VEZ, ¿EH?", "YA VEREMOS", "ATRÉVETE"] } };
+export const conPlanos = (n) => n in RETOS;
+// `#` es tu mejor serie del último día, sin contar las de aproximación
+export function reta(R, ej, n = 0) {
+  const S = (ultimaVez(R, ej) || []).filter((s) => s.ok !== false && s.t !== "aprox" && s.reps > 0), bw = ejercicio(R, ej).bw, x = Math.max(0, ...S.map((s) => (bw ? s.reps : s.kg) || 0));
+  const que = ej === "Plancha" ? "SEGUNDO" : bw ? "REPETICION" : "KILO", una = que === "REPETICION" ? "REPETICIÓN" : que;
+  const dato = `${String(x).replace(".", ",")} ${x === 1 ? una : que + (que === "REPETICION" ? "ES" : "S")}`;
+  return x ? RETOS[n].marca.map((f) => f.replace("#", dato)) : RETOS[n].nueva;
+}
 export { sugiere };
 export function nuevoEjercicio(R, n, sesion) {
   const P = pauta(R, sesion, n);
