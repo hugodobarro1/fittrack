@@ -1,6 +1,7 @@
 // La cuenta atrás en tres planos: 3 los ojos, 2 el reojo, 1 «Atrévete». Dibuja cualquier instante `t` (ms) en orden; dura lo mismo que la de ahora.
 import { deCifra, pinta, llena, vierte, TONOS } from "../lib/brocha.js";
-import JU from "./planos/capas.json";
+// Lo que puede cambiar de un nivel a otro, si su `capas.json` lo trae: brillo de los ojos, piel de la rendija y dónde caen los ojos en el 3 y en el 1
+const SUYO={brillo:"#6cc8ff",piel:"#c58571",ojos3:[31,97],ojos1:[[47,167],[109,182]]};
 export const T3=1250,T2=1050,T1=1350,TOTAL=T3+T2+T1;
 // El dibujo está pensado en 384x832. `EX` y `EY` es lo que la pantalla enseña de más a cada lado; `MX` y `MY`, lo que se dibuja de más para que el temblor no destape el borde.
 let D=2,EX=0,EY=0,MX=40,MY=40,ax=14,ay2=14;
@@ -16,10 +17,10 @@ export function mide(w,h,dpr=1){const an=Math.min(w,h*.6),k=Math.min(an/W,h/H),d
 const borra=(o,y)=>{y.save();y.setTransform(1,0,0,1,0,0);y.clearRect(0,0,o.width,o.height);y.restore()};
 const tri=(y,p,c)=>{const Y=p.map(q=>q[1]);y.fillStyle=c;for(let j=Math.max(-40,Math.floor(Math.min(...Y)));j<=Math.min(340,Math.max(...Y));j++){const k=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if((a[1]<=j+.5)!==(b[1]<=j+.5))k.push(a[0]+(j+.5-a[1])/(b[1]-a[1])*(b[0]-a[0]))}k.sort((a,b)=>a-b);for(let i=0;i+1<k.length;i+=2){const l=Math.round(k[i]),r=Math.round(k[i+1]);if(r>l)y.fillRect(l,j,r-l,1)}}};
 const rayos=(y,cx,cy,r0,n,g,c,R,L=700)=>{for(let k=0;k<n;k++){const a=(k+R()*.8)/n*6.283,r=r0*(.85+R()*.5),w=g*(.3+R());tri(y,[[cx+Math.cos(a)*r,cy+Math.sin(a)*r*1.25],[cx+Math.cos(a-w)*L,cy+Math.sin(a-w)*L],[cx+Math.cos(a+w)*L,cy+Math.sin(a+w)*L]],c)}};
-export async function monta({medida=mide(384,832,2),frases=FRASES,quieta=false,src=n=>"planos/"+n+".png"}={}){
-  ({D,EX,EY}=medida);MX=EX+40;MY=EY+40;ax=Math.ceil(MX/3);ay2=Math.ceil(MY/3);const PW=medida.pw,PH=medida.ph;
+export async function monta({medida=mide(384,832,2),frases=FRASES,quieta=false,capas:JU,src=n=>"planos/"+n+".png"}={}){
+  const{brillo,piel,ojos3,ojos1}={...SUYO,...JU};({D,EX,EY}=medida);MX=EX+40;MY=EY+40;ax=Math.ceil(MX/3);ay2=Math.ceil(MY/3);const PW=medida.pw,PH=medida.ph;
   const I={};const pon=n=>new Promise((r,x)=>{const i=new Image();i.onload=()=>{I[n]=i;r()};i.onerror=()=>x(new Error(n));i.src=src(n)});
-  await Promise.all(["t0","t1","t2","t3","tm0","tm1","tm2","tm3","d0","d1","dm0","dm1","dm2","dm3","dm4","u0","u1","u2","um0","um1","um2","um3","uk0","uk1","uk2","uk3","uo"].map(pon));
+  await Promise.all(["t0","t1","t2","t3","d0","d1","u0","u1","u2","uo",...JU.t.map((_,i)=>"tm"+i),...JU.d.map((_,i)=>"dm"+i),...JU.u.flatMap((_,i)=>["um"+i,"uk"+i])].map(pon));
   // capas de pintura hechas una vez
   const banda=(Y,al,s,o,inc=-.05)=>llena(Array.from({length:90},(_,i)=>{const t=i/89;const a=Math.max(al*.9,MX+12),b=Math.max(al,MX+12);return[-a+t*(W+a+b),Y+(t-.5)*W*inc*2]}),al/2,s,o);
   const tajo=[.2,.62,1].map(k=>[118,103].map(a=>llena(Array.from({length:90},(_,i)=>{const t=i/89;return[-190+t*(W+400),540+(.5-t)*46]}),a*k+(a>110?(1-k)*6:0),5,{huecos:0})));
@@ -73,8 +74,8 @@ export async function monta({medida=mide(384,832,2),frases=FRASES,quieta=false,s
     if(pr<1){borra(bo,by);by.save();by.beginPath();const X=pr*(W+160);by.rect(-MX,0,X+MX*2,H);by.clip();vierte(by,tajo[k][0],TONOS[0]);by.restore();pega(x,bo)}else pega(x,seca("f"+k,y=>vierte(y,tajo[k][0],TONOS[0])));
     if(u>=150){borra(bo,by);pega(by,seca("h"+k,y=>vierte(y,tajo[k][1],"#000")));by.globalCompositeOperation="source-in";
       const ab=u<470?2:u<512?1:u<800?0:3,z=u<470?1:u<800?1.04:u<817?1.07:u<1030?1.1:u<1047?1.14:1.17;const d=dibujo("t"+ab,"t","tm",pasoDe(u,12),u>470&&u<560?1:u>800&&u<880?-1:0);
-      borra(to,ty);ty.save();ty.imageSmoothingEnabled=false;ty.translate(64*3,181*3);ty.scale(z,z);ty.translate(-64*3,-181*3);ty.fillStyle="#c58571";ty.fillRect(-MX-60,0,W+2*MX+120,H);ty.drawImage(d,-32*3,95*3,600,960);
-      if(ab===0){una("ojos",()=>{tem=22;sonidos.push([3,1])});const g=u-512;if(g<150){const s=g<40?1:g<90?.7:.35;for(const X of[31,97])destello(ty,X,181,Math.round(30*s),Math.round(9*s))}}
+      borra(to,ty);ty.save();ty.imageSmoothingEnabled=false;ty.translate(64*3,181*3);ty.scale(z,z);ty.translate(-64*3,-181*3);ty.fillStyle=piel;ty.fillRect(-MX-60,0,W+2*MX+120,H);ty.drawImage(d,-32*3,95*3,600,960);
+      if(ab===0){una("ojos",()=>{tem=22;sonidos.push([3,1])});const g=u-512;if(g<150){const s=g<40?1:g<90?.7:.35;for(const X of ojos3)destello(ty,X,181,Math.round(30*s),Math.round(9*s))}}
       if(ab===3){una('aprieta',()=>{tem=11;sonidos.push([3,2])});if(u>=1030)una('mas',()=>{tem=9;sonidos.push([3,2])})}ty.restore();pega(by,to);by.globalCompositeOperation="source-over";pega(x,bo)}
     x.restore();
     golpeTexto(x,u,290,frases[0],722,"#fff",.88,58,"x3",dx,dy);if(!quieta)brasas(x,u,512)};
@@ -104,7 +105,7 @@ export async function monta({medida=mide(384,832,2),frases=FRASES,quieta=false,s
     // se encienden los ojos
     if(u>=300&&u<330)camara(x,I.uo,-20,15,z,64,170,dx,dy);
     if(fl)una("fuego",()=>{tem=38;sonidos.push([1,2])});
-    if(u>=300&&u<520){const s=u<330?.6:u<390?1.25:u<450?.7:.35;x.save();x.translate(64*3+dx,170*3+dy);x.scale(z,z);x.translate(-64*3,-170*3);for(const[X,Y]of[[47,167],[109,182]]){destello(x,X,Y,Math.round(46*s),Math.round(9*s),"#6cc8ff");destello(x,X,Y,Math.round(30*s),Math.round(5*s),"#fff")}x.restore()}
+    if(u>=300&&u<520){const s=u<330?.6:u<390?1.25:u<450?.7:.35;x.save();x.translate(64*3+dx,170*3+dy);x.scale(z,z);x.translate(-64*3,-170*3);for(const[X,Y]of ojos1){destello(x,X,Y,Math.round(46*s),Math.round(9*s),brillo);destello(x,X,Y,Math.round(30*s),Math.round(5*s),"#fff")}x.restore()}
     golpeCifra(x,1,u,130,330,dx,dy);
     if(u>=400){const pr=aj((u-400)/100);let o=bo;if(pr<1){borra(bo,by);barrida(by,b1,"#0b0b0b",pr)}else o=seca("b1",y=>vierte(y,b1,"#0b0b0b"));pega(x,o,dx,dy)}
     golpeTexto(x,u,480,frases[2],786,"#fff",.82,54,"x1",dx,dy);

@@ -75,10 +75,10 @@ function monta(c, grito) {
 const SON = (n, k) => [[170, 0.35, 0.7], [130, 0.3, 0.6], n === 1 ? [220, 0.9, 0.9] : [95, 0.18, 0.35], [260, 0.25, 0.5]][k];
 
 // La entrada de un combate: nombre, 3, 2, 1 y el grito. Tocar la salta.
-// Con `frases`, la cuenta va en tres planos de él. Se preparan durante el nombre; si no llegan a tiempo o fallan, sale la de siempre.
-export default function Cuenta({ titulo, grito, fin, frases }) {
+// Con `frases`, la cuenta va en tres planos de él, que Entreno ya dejó preparados. Si no, se preparan durante el nombre; si no llegan a tiempo o fallan, sale la de siempre.
+export default function Cuenta({ titulo, grito, fin, frases, nivel }) {
   const [va, pon] = useState(false), lienzo = useRef(null), marco = useRef(null), planos = useRef(null), acaba = useRef(fin); acaba.current = fin;
-  useEffect(() => { if (!frases) return; let on = true; const q = marco.current; import("../guerrero/planos.js").then(async (P) => { const x = await P.prepara(q.clientWidth, q.clientHeight, frases, quieto()); if (on) planos.current ||= { ...P, ...x }; }).catch((e) => console.error(e)); return () => { on = false; }; }, []);
+  useEffect(() => { if (!frases) return; let on = true; const q = marco.current; import("../guerrero/planos.js").then(async (P) => { const x = await P.prepara(nivel, q.clientWidth, q.clientHeight, quieto()); if (!on) return; x.di(frases); P.suelta(); planos.current ||= { ...x, TOTAL: P.TOTAL, SALE: P.SALE }; }).catch((e) => console.error(e)); return () => { on = false; }; }, []);
   useEffect(() => { golpe(false); vibra(30); [3, 2, 1].forEach((n) => deCifra(n)); const t = setTimeout(() => pon(planos.current ? "planos" : true), TITULO); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (!va) return;
