@@ -4,12 +4,12 @@ import { CIFRAS, deCifra, llena, mancha, pinta, quieto, TONOS, trazos, vierte } 
 
 let audio;
 // Un golpe grave por número y otro largo al final. Suena sin ficheros.
-function golpe(fuerte) {
+function golpe(fuerte, [hz, d, v0] = fuerte ? [220, 0.9, 0.9] : [170, 0.35, 0.9]) {
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    const t = audio.currentTime, d = fuerte ? 0.9 : 0.35, o = audio.createOscillator(), v = audio.createGain();
-    o.type = "triangle"; o.frequency.setValueAtTime(fuerte ? 220 : 170, t); o.frequency.exponentialRampToValueAtTime(42, t + d);
-    o.connect(v).connect(audio.destination); v.gain.setValueAtTime(0.9, t); v.gain.exponentialRampToValueAtTime(0.001, t + d); o.start(t); o.stop(t + d);
+    const t = audio.currentTime, o = audio.createOscillator(), v = audio.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(42, t + d);
+    o.connect(v).connect(audio.destination); v.gain.setValueAtTime(v0, t); v.gain.exponentialRampToValueAtTime(0.001, t + d); o.start(t); o.stop(t + d);
   } catch { /* sin sonido */ }
 }
 const vibra = (x) => navigator.vibrate?.(x), R = Math.random, aj = (x) => Math.max(0, Math.min(1, x));
@@ -71,17 +71,32 @@ function monta(c, grito) {
   };
 }
 
+// Los golpes de los tres planos: el número pintado, la mirada, el salto de cámara (o los ojos que se encienden) y el corte final
+const SON = (n, k) => [[170, 0.35, 0.7], [130, 0.3, 0.6], n === 1 ? [220, 0.9, 0.9] : [95, 0.18, 0.35], [260, 0.25, 0.5]][k];
+
 // La entrada de un combate: nombre, 3, 2, 1 y el grito. Tocar la salta.
-export default function Cuenta({ titulo, grito, fin }) {
-  const [va, pon] = useState(false), lienzo = useRef(null), acaba = useRef(fin); acaba.current = fin;
-  useEffect(() => { golpe(false); vibra(30); [3, 2, 1].forEach((n) => deCifra(n)); const t = setTimeout(() => pon(true), TITULO); return () => clearTimeout(t); }, []);
+// Con `frases`, la cuenta va en tres planos de él. Se preparan durante el nombre; si no llegan a tiempo o fallan, sale la de siempre.
+export default function Cuenta({ titulo, grito, fin, frases }) {
+  const [va, pon] = useState(false), lienzo = useRef(null), marco = useRef(null), planos = useRef(null), acaba = useRef(fin); acaba.current = fin;
+  useEffect(() => { if (!frases) return; let on = true; const q = marco.current; import("../guerrero/planos.js").then(async (P) => { const x = await P.prepara(q.clientWidth, q.clientHeight, frases, quieto()); if (on) planos.current ||= { ...P, ...x }; }).catch((e) => console.error(e)); return () => { on = false; }; }, []);
+  useEffect(() => { golpe(false); vibra(30); [3, 2, 1].forEach((n) => deCifra(n)); const t = setTimeout(() => pon(planos.current ? "planos" : true), TITULO); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (!va) return;
+    if (va === "planos") {
+      const { m, izq, paso, TOTAL, SALE } = planos.current, c = lienzo.current, x = c.getContext("2d"), t0 = performance.now(); let a = t0, id;
+      c.width = m.pw; c.height = m.ph; c.style.width = m.ancho + "px"; c.style.left = izq + "px";
+      const f = () => {
+        const n = performance.now(), t = n - t0; if (t >= TOTAL) return acaba.current();
+        try { for (const [i, k] of paso(x, t, Math.min(60, n - a))) { golpe(false, SON(i, k)); if (!k) vibra(45); else if (i === 1 && k === 2) vibra([40, 30, 110]); } } catch (e) { console.error(e); return acaba.current(); }
+        if (t >= SALE && !quieto()) marco.current.style.background = "none"; a = n; id = requestAnimationFrame(f);
+      };
+      f(); return () => cancelAnimationFrame(id);
+    }
     if (quieto()) { const t = setTimeout(() => acaba.current(), 900); return () => clearTimeout(t); }
     const paso = monta(lienzo.current, grito), t0 = performance.now(); let a = t0, id;
     const f = () => { const n = performance.now(), sigue = paso(n - t0, Math.min(60, n - a)); a = n; if (sigue) id = requestAnimationFrame(f); else acaba.current(); };
     f(); return () => cancelAnimationFrame(id);
   }, [va]);
   const tx = va ? grito : titulo;
-  return createPortal(<button type="button" className="cuenta-atras" aria-label="Saltar la cuenta atrás" onClick={fin}>{va && !quieto() ? <canvas ref={lienzo} /> : <><i aria-hidden="true" /><b style={{ fontSize: `min(30dvh,${Math.max(13, Math.min(34, 185 / Math.max(...tx.split(" ").map((x) => x.length), 5)))}vw)` }}>{tx}</b></>}</button>, document.body);
+  return createPortal(<button ref={marco} type="button" className={"cuenta-atras" + (va === "planos" ? " planos" : "")} aria-label="Saltar la cuenta atrás" onClick={fin}>{va === "planos" || (va && !quieto()) ? <canvas ref={lienzo} /> : <><i aria-hidden="true" /><b style={{ fontSize: `min(30dvh,${Math.max(13, Math.min(34, 185 / Math.max(...tx.split(" ").map((x) => x.length), 5)))}vw)` }}>{tx}</b></>}</button>, document.body);
 }

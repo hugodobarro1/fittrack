@@ -35,7 +35,7 @@ export const fasePronto = con(H.fasePronto);
 export const mueveEntreno = (f) => { const { d, c } = H.mueveEntreno(estado(), f); return { d, antes: escribe(c) }; };
 
 // ── Entreno en vivo: un solo registro que comparten el móvil y la tele ──────
-export { mejor, records, sugiere, ultimaVez } from "./entreno.js";
+export { mejor, records, reta, sugiere, ultimaVez } from "./entreno.js";
 export const nuevoEjercicio = (n, sesion) => E.nuevoEjercicio(estado(), n, sesion);
 export const empieza = (nombre) => escribe(E.empieza(estado(), nombre));
 export const vivo = (fn) => escribe({ vivo: fn(structuredClone(val(estado(), "vivo"))) });

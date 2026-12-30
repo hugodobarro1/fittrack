@@ -9,6 +9,12 @@ export const ultimaVez = (R, ej) => {
   const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
   return s?.ejercicios.find((e) => e.n === ej).series || null;
 };
+// Lo que te suelta el guerrero en la cuenta atrás: tu mejor serie del último día, sin contar las de aproximación
+export function reta(R, ej) {
+  const S = (ultimaVez(R, ej) || []).filter((s) => s.ok !== false && s.t !== "aprox" && s.reps > 0), bw = ejercicio(R, ej).bw, x = Math.max(0, ...S.map((s) => (bw ? s.reps : s.kg) || 0));
+  const que = ej === "Plancha" ? "SEGUNDO" : bw ? "REPETICION" : "KILO", una = que === "REPETICION" ? "REPETICIÓN" : que;
+  return x ? [`LA ÚLTIMA VEZ, ${String(x).replace(".", ",")} ${x === 1 ? una : que + (que === "REPETICION" ? "ES" : "S")}`, "¿ESO ERA TODO?", "ATRÉVETE"] : ["PRIMERA VEZ, ¿EH?", "YA VEREMOS", "ATRÉVETE"];
+}
 export { sugiere };
 export function nuevoEjercicio(R, n, sesion) {
   const P = pauta(R, sesion, n);

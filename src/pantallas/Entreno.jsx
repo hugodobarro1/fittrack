@@ -10,6 +10,7 @@ import CintaViva, { pita } from "../ui/Cinta.jsx";
 import Figura from "../ui/Figura.jsx";
 import { MATIZ } from "../lib/figuras.js";
 import { cinta, cintas, tocaCinta, biblioteca, ejercicio, horario, pauta, metasEntreno, planEntreno, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
+import { nivel } from "../lib/niveles.js";
 import { objetivos, pesos } from "../lib/nutricion.js";
 import { cuando, deIso, lunes, masDias, MESES } from "../lib/fecha.js";
 import { ASALTO, comoSePesa, COOLDOWN_STEPS, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
@@ -113,6 +114,9 @@ function Fin({ R, v }) {
     {est && <Hoja titulo="Estira 5 minutos" cerrar={() => ponE(false)}><ol className="pasos">{COOLDOWN_STEPS.map((p) => <li key={p.name}><b>{p.name}</b><small>{p.duration}</small><p>{p.desc}</p></li>)}</ol></Hoja>}</>;
 }
 
+// Los tres planos de la cuenta atrás son de Novato: los demás niveles tienen otro pelo y siguen con la de siempre
+const conPlanos = (R) => nivel(R).n === 0 && !val(R, "cfg/guerrero", {}).fuera;
+
 function Vivo({ R, v }) {
   useAhora(500); useEffect(() => { calienta(); }, []);
   const [hoja, ponH] = useState(null), [cuenta, ponC] = useState(() => (!v.cal && !v.asalto && Date.now() - v.ini < 3000 ? "¡Calienta!" : null)), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
@@ -126,7 +130,7 @@ function Vivo({ R, v }) {
       <button type="button" className="redondo" aria-label="Ver todos los ejercicios" onClick={() => ponH("lista")}><List size={20} strokeWidth={1.7} /></button></header>
     {todas ? <Fin R={R} v={v} /> : !v.cal && !alguna ? <Calienta v={v} espera={!!cuenta || !!hoja} listo={() => { ponC("¡Dale!"); A.vivo((y) => ({ ...y, cal: true })); }} /> : descansa ? <Pausa R={R} v={v} ej={ej} /> : si >= 0 ? <Serie key={ej + "-" + si} R={R} v={v} ej={ej} si={si} />
       : <><div className="cuerpo"><div className="gesto"><Figura n={e.n} size="100%" /></div><h1><i className="t">{e.n}</i><small>Hecho: {e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></h1><button type="button" className="sec" onClick={() => A.vivo((y) => { const l = y.ejercicios[ej].series; l.push({ t: l.at(-1).t, kg: null, reps: null, ok: false }); return y; })}>Hacer otra serie</button></div><footer className="abajo"><Bot onClick={() => salta(v.ejercicios.findIndex((x) => hechas(x) < x.series.length))}>Ir a lo que falta</Bot><Vecinos v={v} ej={ej} /></footer></>}
-    {cuenta && <Cuenta titulo={cuenta === "¡Dale!" ? v.ejercicios[ej].n : v.nombre} grito={cuenta} fin={() => ponC(null)} />}
+    {cuenta && <Cuenta titulo={cuenta === "¡Dale!" ? v.ejercicios[ej].n : v.nombre} grito={cuenta} frases={cuenta === "¡Calienta!" && conPlanos(R) ? A.reta(R, v.ejercicios[0].n) : null} fin={() => ponC(null)} />}
     {hoja === "lista" && <Lista R={R} v={v} ej={ej} cerrar={() => ponH(null)} />}
     {hoja === "salir" && <Hoja titulo="¿Qué hacemos?" cerrar={() => ponH(null)}><div className="menu"><button type="button" onClick={() => { ponH(null); ir("hoy"); }}><b>Seguir luego</b><small>El entreno se queda abierto donde está</small></button>{alguna && <button type="button" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}><b>Terminar aquí</b><small>Se guardan las series que has hecho</small></button>}<button type="button" className="peligro" onClick={() => di("Entreno descartado", escribe({ vivo: null }))}><b>Descartar</b><small>No se guarda nada</small></button></div></Hoja>}
   </section>;
@@ -134,6 +138,7 @@ function Vivo({ R, v }) {
 
 // ── Antes de entrenar ───────────────────────────────────────────────────────
 function Plan({ R, hoy }) {
+  const planos = conPlanos(R); useEffect(() => { if (planos) import("../guerrero/planos.js").then((P) => P.guarda()).catch(() => {}); }, [planos]);
   const ci = cintas(R), h = sesiones(R), cintaHoy = tocaCinta(R, hoy) && !ci.some((c) => c.fecha === hoy), PL = planEntreno(R), sig = siguienteSesion(R), ops = [...Object.keys(PL.sesiones), ...(horario(R).diasCinta.length ? ["Cinta"] : [])];
   const [el, ponE] = useState(null), [tec, ponT] = useState(null), [otra, ponO] = useState(false), n = ops.includes(el) ? el : cintaHoy ? "Cinta" : sig, C = cinta(R);
   let prox = hoy; for (let i = 0; i < 8 && (!tocaEntreno(R, prox) || h.some((s) => s.fecha === prox)); i++) prox = masDias(prox, 1);
