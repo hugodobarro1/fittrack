@@ -7,7 +7,7 @@ import { fusiona } from "../src/lib/registros.js";
 import { interpreta } from "../src/lib/captura.js";
 import { abre, aRegistros, cierra, resumen, revisa } from "../src/lib/plan.js";
 import { masDias } from "../src/lib/fecha.js";
-import { reta } from "../src/lib/entreno.js";
+import { conPlanos, reta } from "../src/lib/entreno.js";
 
 const HOY = "2026-12-29"; // martes
 const r = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { v, t: 5 }]));
@@ -223,6 +223,7 @@ describe("lo que te dice en la cuenta atrás", () => {
   const dia = (n, series, fecha = "2026-12-28") => r({ ["sesion/" + fecha]: { id: fecha, fecha, ejercicios: [{ n, series }] } }), de = (n, series) => reta(dia(n, series), n)[0];
   it("sin marca, no se la inventa", () => { expect(reta(r({}), "Dominadas")).toEqual(["PRIMERA VEZ, ¿EH?", "YA VEREMOS", "ATRÉVETE"]); });
   it("coge la serie más alta y no cuenta las de aproximación ni las que no se hicieron", () => { expect(de("Press inclinado", [{ t: "aprox", kg: 30, reps: 6 }, { t: "tope", kg: 20, reps: 8 }, { t: "tope", kg: 25, reps: 8, ok: false }])).toBe("LA ÚLTIMA VEZ, 20 KILOS"); });
+  it("cada nivel tiene sus tres frases, con marca y sin ella", () => { const R = dia("Dominadas", [{ t: "tope", kg: 0, reps: 6 }]); for (let n = 0; n < 5; n++) { expect(conPlanos(n)).toBe(true); expect(reta(R, "Dominadas", n)[0]).toBe("LA ÚLTIMA VEZ, 6 REPETICIONES"); for (const x of [R, r({})]) { const f = reta(x, "Dominadas", n); expect(f.length).toBe(3); expect(f.join()).not.toContain("#"); } } });
   it("decimales con coma y singulares", () => { expect(de("Press inclinado", [{ t: "tope", kg: 12.5, reps: 8 }])).toBe("LA ÚLTIMA VEZ, 12,5 KILOS"); expect(de("Press inclinado", [{ t: "tope", kg: 1, reps: 8 }])).toBe("LA ÚLTIMA VEZ, 1 KILO"); expect(de("Dominadas", [{ t: "tope", kg: 0, reps: 1 }])).toBe("LA ÚLTIMA VEZ, 1 REPETICIÓN"); });
   it("con el cuerpo, repeticiones; la plancha, segundos", () => { expect(de("Dominadas", [{ t: "tope", kg: 0, reps: 6 }, { t: "tope", kg: 0, reps: 5 }])).toBe("LA ÚLTIMA VEZ, 6 REPETICIONES"); expect(de("Plancha", [{ t: "tope", kg: 0, reps: 40 }])).toBe("LA ÚLTIMA VEZ, 40 SEGUNDOS"); });
 });
