@@ -7,6 +7,8 @@ const HOJAS = {
   0: () => [import("./hoja-0.json"), import("./hoja-0.webp")],
   1: () => [import("./hoja-1.json"), import("./hoja-1.webp")],
   2: () => [import("./hoja.json"), import("./hoja.webp")],
+  3: () => [import("./hoja-3.json"), import("./hoja-3.webp")],
+  4: () => [import("./hoja-4.json"), import("./hoja-4.webp")],
 };
 export const figura = (n) => (HOJAS[n] ? n : 2);
 export async function trae(f) { const [{ default: H }, { default: url }] = await Promise.all((HOJAS[f] || HOJAS[2])()); return { H, hojas: await carga(url) }; }
