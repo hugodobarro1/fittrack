@@ -8,6 +8,8 @@ const HOJAS = {
   // Aprendiz: preparado, falta el sí de Hugo a sus movimientos y las hojas definitivas. Al quitar las barras, sale él.
   // 1: () => [import("./hoja-1.json"), import("./hoja-1.webp")],
   2: () => [import("./hoja.json"), import("./hoja.webp")],
+  // Maestro: preparado, falta el sí de Hugo a sus movimientos.
+  // 3: () => [import("./hoja-3.json"), import("./hoja-3.webp")],
 };
 export const figura = (n) => (HOJAS[n] ? n : 2);
 export async function trae(f) { const [{ default: H }, { default: url }] = await Promise.all((HOJAS[f] || HOJAS[2])()); return { H, hojas: await carga(url) }; }
