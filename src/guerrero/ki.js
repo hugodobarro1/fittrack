@@ -95,7 +95,7 @@ const FSP = `precision highp float;varying vec4 k;varying vec2 u;uniform sampler
 const VSQ = `attribute vec2 a;varying vec2 q;void main(){q=a*.5+.5;gl_Position=vec4(a,0.,1.);}`;
 const NEAR = (n, d) => `precision highp float;varying vec2 q;uniform sampler2D tx;uniform vec2 pan;uniform vec3 pal[${n}];uniform float tra;
 float bay(vec2 p){p=mod(floor(p),4.);vec2 a=mod(p,2.),b=floor(p/2.);float m=a.x*2.+a.y*3.-4.*a.x*a.y,k=b.x*2.+b.y*3.-4.*b.x*b.y;return (m*4.+k+.5)/16.;}
-void main(){vec4 c=texture2D(tx,q);float d=bay(q*pan);if(c.a<.5+(d-.5)*tra){gl_FragColor=vec4(0.);return;}vec3 v=c.rgb/max(c.a,.01),w=vec3(.35,.45,.30);v+=(d-.5)*.07*step(.01,tra);float m=9.,j=0.,cr=v.b-v.r;for(int i=0;i<${n};i++){if(${d}>0&&(cr<-.06)!=(i>=${n-d}))continue;if(i<${n-d}&&(cr>.13&&i>=${n-d-4}||cr<.05&&i>0&&i<${n-d-4}))continue;vec3 e=(v-pal[i])*w;float k=dot(e,e);if(k<m){m=k;j=float(i);}}gl_FragColor=vec4((j+1.)/32.,0.,0.,1.);}`;
+void main(){vec4 c=texture2D(tx,q);float d=bay(q*pan);if(c.a<.5+(d-.5)*tra){gl_FragColor=vec4(0.);return;}vec3 v=c.rgb/max(c.a,.01),w=vec3(.35,.45,.30);v+=(d-.5)*.07*step(.01,tra);float m=9.,j=0.,cr=v.b-v.r;for(int i=0;i<${n};i++){if(${d}>0&&(cr<-.2)!=(i>=${n-d}))continue;if(i<${n-d}&&(cr>.13&&i>=${n-d-4}||cr<.05&&i>0&&i<${n-d-4}))continue;vec3 e=(v-pal[i])*w;float k=dot(e,e);if(k<m){m=k;j=float(i);}}gl_FragColor=vec4((j+1.)/32.,0.,0.,1.);}`;
 const LIMPIO = (n, d, z) => `precision highp float;varying vec2 q;uniform sampler2D tx;uniform vec2 pan;uniform vec3 pal[${n}],tinta;uniform float borde;
 float g(vec2 d){vec2 u=q+d/pan;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 0.;return floor(texture2D(tx,u).r*32.+.5);}
 bool t1(float v){return v>${z}.5&&v<${n-d}.5;}
