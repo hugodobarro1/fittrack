@@ -17,7 +17,7 @@ export default function Guerrero({ R, hoy, donde = "" }) {
   useEffect(() => { const o = Object.entries(JSON.parse(nuevas)).map(([k, v]) => [k, { v, t: 1 }]); if (o.length) siembra(Object.fromEntries(o)); }, [nuevas]);
   useEffect(() => { if (N.sube) siembra({ "nivel/alto": { v: { n: N.n, f: hoy }, t: 1 + N.n } }); }, [N.sube, N.n]);
   const hecho = Object.keys(comidos(R, hoy)).length + [...sesiones(R), ...cintas(R)].filter((x) => x.fecha === hoy).length, golpes = series(vivo ? val(R, "vivo") : null);
-  sitio.current = { vivo, rango: vivo ? [0.09, 0.09] : [0.1, 0.9], quieto: vivo || como === "cansado" }; // entrenando, solo en la esquina libre
+  sitio.current = { vivo, rango: vivo ? [0.09, 0.09] : [0.1, 0.9], quieto: vivo || como === "cansado", dia: { lleno: "completo", cansado: "fallado" }[como] || "" }; // entrenando, solo en la esquina libre
 
   // Lo que pasa en el entreno: empezar, seguir tras el descanso, pasar de asalto o de ejercicio y terminar
   const v = val(R, "vivo"), e = JSON.stringify([!!(v || val(R, "corriendo")), !!v?.descanso, v?.asalto?.i || 0, v?.ej || 0, !!v?.cal, series(v)]);
@@ -30,7 +30,7 @@ export default function Guerrero({ R, hoy, donde = "" }) {
   useEffect(() => { el.current?.cambia(); }, [vivo]);
   useEffect(() => {
     if (g.fuera) return; let on = true;
-    Promise.all([import("./cuerpo.js"), import("./hoja.webp")]).then(async ([m, h]) => { const hojas = await m.carga(h.default); if (on && lienzo.current) el.current = m.crea(lienzo.current, ef.current, hojas, { rango: () => sitio.current.rango, quieto: () => sitio.current.quieto, vivo: () => sitio.current.vivo }); }).catch((e) => console.error(e));
+    Promise.all([import("./cuerpo.js"), import("./hoja.webp")]).then(async ([m, h]) => { const hojas = await m.carga(h.default); if (on && lienzo.current) el.current = m.crea(lienzo.current, ef.current, hojas, { rango: () => sitio.current.rango, quieto: () => sitio.current.quieto, vivo: () => sitio.current.vivo, dia: () => sitio.current.dia }); }).catch((e) => console.error(e));
     return () => { on = false; el.current?.fin(); el.current = null; };
   }, [!g.fuera]);
   useEffect(() => { if (grito === null) return; const t = setTimeout(() => ponG(null), 4200); return () => clearTimeout(t); }, [grito]);

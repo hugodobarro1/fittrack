@@ -60,7 +60,19 @@ export function crea(lienzo, ef, hojas, op) {
   const tapa = (X, L) => L.reduce((v, [a, b, y, z, k]) => v + CUERPO.reduce((m, [p, q, i, j]) => m + (Math.max(0, Math.min(b, X + q) - Math.max(a, X + p)) * Math.max(0, Math.min(z, j) - Math.max(y, i))) / 9000, 0) * k, 0);
   // Los sitios de la pantalla, del que menos molesta al que más
   const huecos = (L = mapa()) => { const [a, b] = rango(), N = 17; return Array.from({ length: N }, (_, i) => cabe(a + ((b - a) * i) / (N - 1))).map((X) => ({ X, v: tapa(X, L) })).sort((m, n) => m.v - n.v); };
+  // El día completo (carga el ki y le arde el aura) y el día fallado (cabizbajo). Una vez por cada vez que se abre la app; cualquier toque los corta. Si se corta nada más empezar, no cuenta como visto.
+  let visto = ""; const cabeA = (x) => x >= 130 && x <= GX - 130;
+  const vuelta = (L, desde, veces) => { let t = 0; const B = L.filter(([, d]) => (t += d) > desde); return Array.from({ length: veces }, () => B).flat(); };
+  function dia(k) {
+    visto = k; mov = null; let t = 0; const L = H[k], L0 = mapa(), lejos = (x) => !L0.some(([a, b, , , v]) => v === 10 && x > a - 100 && x < b + 100); // el aura no llega a ningún botón pequeño
+    const X = k !== "completo" || (lejos(pxf) && cabeA(pxf)) ? pxf : (huecos(L0).find((m) => cabeA(m.X) && lejos(m.X)) || { X: entre(130, pxf, GX - 130) }).X;
+    if (k === "completo") { if (Math.abs(X - pxf) > 20) salta(X); crece(230, suelo().y + 1); accion = { L: [...L, ...vuelta(L, 100, 2)].map(([f, d]) => { const e = [t <= 50 && t + d > 50 ? "pico" : "", [f], d]; t += d; return e; }), dia: tk }; accion.fin = tk + t; }
+    else accion = { L: [...L, ...L.slice(0, 24).reverse().map(([f]) => [f, 1])].map(([f, d]) => ["", [f], d]) };
+    Object.assign(accion, { i: 0, j: 0, rato: true, t0: tk });
+  }
+  const pronto = () => { if (tk - accion?.t0 < 72) { visto = ""; return true; } };
   function solo() {
+    const D = op.dia(); if (!D) visto = ""; else if (D !== visto && !op.vivo() && document.visibilityState === "visible") return dia(D);
     const k = turno++ % 4; ocio = Math.round(azar(60, 130));
     if (!op.vivo()) { const L = mapa(), H = huecos(L), aqui = tapa(pxf, L), buenos = H.filter((m) => m.v <= H[0].v + 0.15); if (aqui > H[0].v + 0.3 && ir(H[0].X, true)) return; if (!op.quieto() && (k === 0 || k === 2)) { const m = buenos.filter((m) => Math.abs(m.X - pxf) > 170); if (m.length && ir(m[(Math.random() * m.length) | 0].X)) return; } }
     if (k === 3 && turno % 8 === 0 && !op.vivo()) accion = { L: H.espaldas.map(([f, t]) => ["", [f], t]), i: 0, j: 0, rato: true }; // de espaldas: de vez en cuando, y se corta con cualquier toque
@@ -192,6 +204,7 @@ export function crea(lienzo, ef, hojas, op) {
         S.j = 0; S.i++; const s = S.L[S.i];
         if (!s) { accion = null; if (franja) crece(0); if (S.foto) { tajo = null; } if (op.vivo()) ir(rango()[0]); respi = 0; ocio = S.ataque ? 1 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
         else if (S.q) { if (s[0] === "carga") S.tc ??= tk; if (s[0] === "sale") { suelta(); S.dado = true; } }
+        else if (s[0] === "pico") tem = tk;
         else if (s[0] === "sale") puno = { t0: tk, x: px };
         else if (s[0] === "pega") { S.dado = true; if (S.k === "giro" || S.k === "salto") { tem = tk; const q = S.q2; if (q && M) { abre(); if (S.k === "salto") { const y = suelo().y - S.Z * c + 8; rompe({ p1: [q.x, y - 9], p2: [q.x, y], sem: 2, q, salto: true }); if (roto) S.Z = puno.Z = (suelo().y - roto.r.top) / c; } else rompe({ p1: [q.x - 9, q.y + 3], p2: [q.x, q.y], sem: 88, q }); } return; } if (S.k) { puno = { k: S.k, t0: tk, x: px, Z: S.Z || 0 }; if (S.k === "espada" && S.q2) { const q = S.q2, F = tajo || (M && (busca(q.x, q.y) ? retrata(busca(q.x, q.y)) : null)); if (F) { tajo = F; F.espera = true; const m = F.r; F.cx = entre(m.left + 34, suelo().x + px * c, m.right - 34); F.cy = m.top + m.height / 2; } } } puno.t1 = tk; tem = tk; const q = S.k === "espada" ? null : S.q2; if (q) { puno.y = q.y; if (M) { abre(); rompe({ p1: [q.x - 9, q.y], p2: [q.x, q.y], sem: 4, q }); } } }
         else if (S.k === "salto" && (s[0] === "cae" || s[0] === "suelo")) { tem = tk; if (s[0] === "cae" && roto?.pisado) { roto.pisado = false; roto.salto = true; roto.t = tk; roto.dura = 1.68; } }
@@ -225,6 +238,7 @@ export function crea(lienzo, ef, hojas, op) {
       if (roto.salto) { const h = cede(8), v = entre(0, (t + 0.05 - 0.9) / 0.4, 1), k = 1 - v * v * (3 - 2 * v), T = roto.T; T.dy = h * k; for (const o of T.L) o.dy = (h + DOBLA * Math.exp(-((Math.hypot(o.c[0] - T.ix, o.c[1] - T.iy) / (T.R * 0.62)) ** 2))) * (o.lejos ? k : 1); }
       M.rotura(roto.T, t + (roto.salto ? 0.05 : 0.004), roto.tx, "quieto", roto.salto ? { brillo: 0.62 * Math.exp(-t * 3) } : {});
     };
+    if (accion?.dia) return aura(tt - accion.dia, accion.fin - tt, X(S.x) + px * c, su, o, detras);
     if (roto?.bajo && roto.T) { M.limpia(); quieta(); detras(); }
     if (k) { M.limpia(); M.aura({ x: X(S.x) + px * c, y: su, h: 187 * c * (0.98 + 0.2 * k), t: tt / FPS + 0.33, k, sem: 3, inc: carga || !ul ? 0 : Math.sign(ul.p2[0] - ul.p0[0]) * Math.min(1, de / 3) * 0.55, ido: carga ? 0 : entre(0, (de - 1) / 7, 1) }); detras(); }
     M.limpia();
@@ -266,12 +280,34 @@ export function crea(lienzo, ef, hojas, op) {
     M.cierra();
   }
 
+  // Día completo: prende baja, se encoge un instante, estalla por detrás de él y se queda ardiendo. Mismos tiempos y llamadas que la animación aprobada.
+  const PRENDE = 28, PICO = 50, QUEDA = 70, tinte = document.createElement("canvas"), ti = tinte.getContext("2d");
+  function aura(q, falta, x, su, o, detras) {
+    const sv = (a, b, v) => { v = entre(0, (v - a) / (b - a), 1); return v * v * (3 - 2 * v); }, T0 = (q - PICO) / FPS, fin = sv(0, 20, falta), sube = q < PICO, cae = sube ? sv(PICO - 8, PICO - 2, q) : 0, u = sube ? sv(PRENDE, PICO - 10, q) * 0.42 * (1 - 0.55 * cae) : 0.45 + 0.55 * sv(PICO, PICO + 4, q);
+    const fz = sube ? -0.25 - 0.75 * cae : 1.25 * sv(PICO - 1, PICO + 3, q) * (1 - sv(PICO + 7, QUEDA + 16, q)), K = (q < PRENDE ? 0 : 0.1 + 0.9 * u) * fin, ta = (q - PRENDE) / FPS + 2, ts = (q - 18) / FPS;
+    if (K > 0.5 && k0 >= 0) { // la luz del aura en él: el canto de abajo y, en claro, un reborde para que no se pierda dentro
+      const w = (tinte.width = Math.round(240 * n)), h = (tinte.height = Math.round(250 * n)), X0 = px * n - Math.round(120 * n), Y0 = lienzo.height - Math.round(d) - Math.round(sobra * d) - Math.round(244 * n), fig = (a, b) => dibuja(ti, hojas[0], k0, Math.round(120 * n) + a * n, Math.round(244 * n) + b * n, n), tiñe = () => { ti.globalCompositeOperation = "source-in"; ti.fillStyle = "#74d8ff"; ti.fillRect(0, 0, w, h); };
+      ti.imageSmoothingEnabled = false; fig(0, 0); ti.globalCompositeOperation = "destination-out"; fig(0, -1); tiñe(); g.drawImage(tinte, X0, Y0);
+      if (!o) { tinte.width = w; ti.imageSmoothingEnabled = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) fig(a, b); tiñe(); g.save(); g.globalCompositeOperation = "destination-over"; g.drawImage(tinte, X0, Y0); g.restore(); }
+    }
+    M.limpia(); for (const [a, b] of [[0, 0], [1.6, 2]]) M.anillo({ x, y: su, r: (118 + a * 22) * c, u: (q - PICO - b) / 15 });
+    if (ts >= 0 && fin > 0.3) M.flota({ x, y: su, h: 187 * c, t: ts, sem: 4, p: T0 });
+    if (K > 0) M.auraPie({ x, y: su, h: 246 * c, t: ta, fz, g: K, sem: 3 });
+    if (T0 >= 0) { M.estallido({ x, y: su - 92 * c, r: 58 * c, t: T0, ang: -Math.PI / 2, sem: 5, suelo: su, oscuro: o }); }
+    detras(); M.limpia();
+    if (T0 >= 0) for (const l of [0, 1]) M.golpe({ x: x + (l ? -1 : 1) * 34 * c, y: su - 3 * c, r: 26 * c, t: T0, ang: l ? Math.PI : 0, sem: 2 + l, luz: 0, polvo: 1.15, vida: 0.75, plano: 1, zona: [-1e4, su + 3 * c] });
+    if (K > 0) M.auraPie({ x, y: su, h: 246 * c, t: ta, fz: Math.min(fz, 0.5), g: K, sem: 3, de: 1 });
+    if (ts >= 0 && fin > 0.3) M.flota({ x, y: su, h: 187 * c, t: ts, sem: 4, p: T0, de: 1 });
+    M.cierra();
+  }
+  let k0 = -1; // el dibujo que se ve
+
   function pinta(fr) {
     // Si el móvil no puede con la energía: primero el doble de gruesa y, si ni así, se queda en pegar sin ella
     if (lentos > 240 && !zona && M) { M = null; bolas = []; }
-    const hay = M && (bolas.length || roto || puno || tajo || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
+    const hay = M && (bolas.length || roto || puno || tajo || accion?.dia || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
     if (k === -1) { k = H.reposo[calma.matches ? 0 : i]; mi = ojeo && tk < ojeo.t ? ojeo.lado : mov ? mov.lado : 0; }
-    const t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.g ? donde(accion, tk + (hay ? fr : 0) - accion.g) : [0, 0], firma = [k, px, mi, o, ty, ra, ...vu].join();
+    k0 = k; const t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.g ? donde(accion, tk + (hay ? fr : 0) - accion.g) : [0, 0], firma = [k, px, mi, o, ty, ra, ...vu].join();
     if (sucio || hay || firma !== pintado) {
       pintado = firma; sucio = false; g.clearRect(0, 0, lienzo.width, lienzo.height); const x = px * n, y = lienzo.height - Math.round(d) - Math.round(sobra * d) + ty; if (tajo && (tajo.fuera || !tajo.espera)) mitades(tajo, tajo.espera ? -1 : (tk + fr - tajo.t) / FPS, tajo.cx ?? 0); if (rastro) for (const w of rastro.letras ? ["efecto", "letras"] : ["efecto"]) { let m = ra; for (const [f, t] of H.tp[rastro.lado][w]) { if (m < t) { if (f >= 0 && m >= 0) dibuja(g, hojas[o], f, rastro.x * n, y, n); break; } m -= t; } }
       if (k >= 0) dibuja(g, hojas[o], k, x + Math.round(vu[0] * n), y + Math.round(vu[1] * n), n);
@@ -293,9 +329,9 @@ export function crea(lienzo, ef, hojas, op) {
   const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4 }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
   const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
-  const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { accion = null; respi = 0; ocio = 40; }
+  const tocado = (e) => { const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; accion = null; respi = 0; if (franja) crece(0); }
     if (!accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
-  const cambia = () => { corta(true); ocio = 8; }, desliza = (e) => { if (e.target === document) { corta(); ocio = 6; } };
+  const cambia = () => { ocio = pronto() ? 150 : 8; corta(true); }, desliza = (e) => { if (e.target === document) { corta(); ocio = 6; } };
   addEventListener("hashchange", cambia); addEventListener("scroll", desliza, { passive: true, capture: true });
   addEventListener("pointerdown", tocado, { passive: true, capture: true });
   id = requestAnimationFrame((t) => { antes = t; rueda(t); });
