@@ -41,11 +41,9 @@ export function crea(lienzo, ef, hojas, op) {
     else { if (++m.j >= G[m.i][1]) { m.j = 0; m.i--; if (m.i < 0) { ojeo = { t: tk + 7, lado: m.lado }; mov = null; respi = 0; } } }
   }
   // ── lo que hace cuando nadie toca
-  // Lo que hay en la franja donde se pone: botones, campos, el aviso de «Deshacer» y los textos, cada uno con lo que molesta taparlo
-  // Dónde está el aviso de «Deshacer», o dónde va a salir. Va siempre centrado: su medida engaña mientras entra.
-  const aviso = (previsto) => { const a = lienzo.parentElement?.querySelector(".mensaje>div"); if (!a && (!previsto || op.vivo())) return null; const S = suelo(), m = S.x + W / 2, l = (a?.offsetWidth || 250) / 2; return { left: m - l, right: m + l, top: S.y - 80, bottom: S.y - 24, width: 2 * l }; };
-  function mapa(previsto) {
-    const S = suelo(), y0 = S.y - ALTO * c, L = [], mete = (r, v) => { if (r.width && r.bottom > y0 && r.top < S.y) L.push([(r.left - S.x) / c, (r.right - S.x) / c, (S.y - r.bottom) / c, (S.y - r.top) / c, v]); }, raiz = lienzo.parentElement; if (!raiz) return L; const av = aviso(previsto); if (av) mete(av, 12);
+  // Lo que hay en la franja donde se pone: botones, campos y textos, cada uno con lo que molesta taparlo
+  function mapa() {
+    const S = suelo(), y0 = S.y - ALTO * c, L = [], mete = (r, v) => { if (r.width && r.bottom > y0 && r.top < S.y) L.push([(r.left - S.x) / c, (r.right - S.x) / c, (S.y - r.bottom) / c, (S.y - r.top) / c, v]); }, raiz = lienzo.parentElement; if (!raiz) return L;
     for (const e of raiz.querySelectorAll("main :is(button,a,input,textarea,select,summary,[role=switch],svg,img,canvas)")) { const r = e.getBoundingClientRect(); mete(r, e.ownerSVGElement ? 0 : /svg|img|canvas/i.test(e.tagName) ? 4 : r.width < 150 ? 10 : 1.5); if (e.placeholder && !e.value && r.width) { const s = getComputedStyle(e); g.save(); g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; mete({ left: r.left, right: r.left + parseFloat(s.paddingLeft) + g.measureText(e.placeholder).width, top: r.top, bottom: r.bottom, width: 1 }, 4); g.restore(); } }
     const w = document.createTreeWalker(raiz.querySelector("main") || raiz, 4), R = document.createRange();
     for (let t; (t = w.nextNode()); ) { if (!t.data.trim()) continue; const q = t.parentElement.getBoundingClientRect(); if (q.bottom < y0 || q.top > S.y) continue; R.selectNodeContents(t); for (const r of R.getClientRects()) mete(r, 4); }
@@ -69,12 +67,11 @@ export function crea(lienzo, ef, hojas, op) {
   // ÚNICO sitio donde se decide cómo llega y con qué pega. Aquí se añaden variantes por distancia o al azar.
   function elige(q) {
     const S = suelo(), alto = (S.y - q.y) / c, x = (q.x - S.x) / c, X = x - H.puno.toca[0], r = q.r, hy = S.y + H.puno.toca[1] * c;
-    const av = aviso(true), tope = av && av.bottom > S.y - ALTO * c ? (av.left - S.x) / c - 54 : 1e9; // el aviso se tiene que leer: él se pone a su izquierda
     if (q.en && M) {
-      if (r && r.width >= 70 && r.top < hy - 4 && r.bottom > hy + 4 && X >= 60) { const Z = tope > 84 ? Math.min(X, tope) : X; q.x = S.x + (Z + H.puno.toca[0]) * c; return { golpe: "puno", llega: Math.abs(Z - pxf) > 30 ? "tp" : "", X: Z }; }
-      if (alto > ALTO * 0.6) { const L = op.vivo() ? null : mapa(true), m = L && huecos(L)[0], ya = !m || (!mov && tapa(pxf, L) <= m.v + 0.3); return { golpe: "tiro", llega: ya ? "" : "tp", X: ya ? pxf : m.X }; }
+      if (r && r.width >= 70 && r.top < hy - 4 && r.bottom > hy + 4 && X >= 60) return { golpe: "puno", llega: Math.abs(X - pxf) > 30 ? "tp" : "", X };
+      if (alto > ALTO * 0.6) { const L = op.vivo() ? null : mapa(), m = L && huecos(L)[0], ya = !m || (!mov && tapa(pxf, L) <= m.v + 0.3); return { golpe: "tiro", llega: ya ? "" : "tp", X: ya ? pxf : m.X }; }
     }
-    const Y = Math.max(84, Math.min(pxf, GX - 170, tope)); return { golpe: "puno", llega: mov || Math.abs(Y - pxf) > 30 ? "tp" : "", X: Y, aire: true };
+    const Y = Math.max(84, Math.min(pxf, GX - 170)); return { golpe: "puno", llega: mov || Math.abs(Y - pxf) > 30 ? "tp" : "", X: Y, aire: true };
   }
   const libre = () => !(accion?.ataque && !accion.dado) && !bolas.some((b) => tk - b.t < b.d);
   function ataca(q) {

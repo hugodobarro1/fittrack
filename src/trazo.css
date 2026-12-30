@@ -48,6 +48,10 @@ nav a i{background:var(--marca);color:var(--tinta)}nav .mas{width:54px;height:54
 /* Hojas y mensajes */
 .velo{background:#0b0b0b66}.hoja{border-radius:28px 28px 0 0;animation:sube .42s var(--sale)}@keyframes sube{from{transform:translateY(100%)}}.hoja header{padding:22px 20px 10px}.dentro{padding:4px 20px 24px}.hoja footer{padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px))}.hoja footer .sec{flex:1}
 .mensaje div{border-radius:99px;animation:entra .3s var(--sale)}.mensaje button{color:var(--marca)}
+/* Sale arriba, bajo la cabecera, donde no hay botones. En Hoy, a la derecha: a la izquierda está lo que llevas comido. */
+.movil:has(.hoy1) .mensaje{justify-items:end}
+/* Si la cabecera solo tiene el título, a su derecha: así no tapa las pestañas ni el primer ajuste. */
+.movil:not(.envivo):has(main .cab>h1:only-child) .mensaje{top:calc(58px + env(safe-area-inset-top,0px));justify-items:end}
 
 /* Figuras */
 .figura{fill:none;stroke:var(--tinta);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}.figura .marca{stroke:var(--marca);stroke-width:19}.figura .suelo{stroke-width:1.5}.figura .mueble{stroke-width:3;stroke:#b4b4b4}.figura .lejos{stroke:#9a9a9a}.figura .antes{opacity:.15}.figura .lleno{fill:var(--fondo)}.figura .pesa,.figura .pesa2{stroke-width:3.5}.figura .cabeza,.figura .torso{fill:var(--fondo)}
