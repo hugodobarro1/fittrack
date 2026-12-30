@@ -4,6 +4,7 @@
 import { carga } from "./cuerpo.js";
 
 const HOJAS = {
+  0: () => [import("./hoja-0.json"), import("./hoja-0.webp")],
   2: () => [import("./hoja.json"), import("./hoja.webp")],
 };
 export const figura = (n) => (HOJAS[n] ? n : 2);
