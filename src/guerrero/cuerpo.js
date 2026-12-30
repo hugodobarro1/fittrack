@@ -72,13 +72,24 @@ export function crea(lienzo, ef, hojas, op) {
   let pega = 0; const PUNO = H.puno.app.map(([f, t, fase]) => [fase === "sale" ? "sale" : fase === "golpe" && !pega++ ? "pega" : "", [f], t]);
   const TIRO = (L) => { let k = 0; return L.filter((e, i) => i > 0 && !(e[0] === "tira" && k++ === 0)).map((e, i) => (i === 2 ? [e[0], e[1], 2, e[3]] : e)); };
   // Patada y espadazo: dibujos y tiempos aprobados. Si la patada sale de un salto alto, solo se alarga la caída.
-  const FASES = (L) => { let a = ""; return L.map(([f, t, fase]) => { const m = fase !== a && /golpe|guarda|clic|suelta/.test(fase) ? (fase === "golpe" ? "pega" : fase) : ""; a = fase; return [m, [f], t]; }); };
+  const FASES = (L) => { let a = ""; return L.map(([f, t, fase]) => { const m = fase !== a && /golpe|guarda|clic|suelta|cae|suelo/.test(fase) ? (fase === "golpe" ? "pega" : fase) : ""; a = fase; return [m, [f], t]; }); };
   const PATADA = FASES(H.patada.L), ESPADA = FASES(H.espada.L), PRE = (L) => L.slice(0, L.findIndex((e) => e[0] === "pega")).reduce((v, e) => v + e[2], 0), CAIDA = PATADA.findIndex((e) => e[0] === "pega") + 3;
   const vuelo = (q, Z) => { // dónde va el cuerpo en la patada; q cuenta desde el golpe
     const D = Z > 20 ? 5.25 : 2.25; if (q < -4 || q >= 6.75 + D) return [0, 0];
     if (q < 0) return [-(q + 4) * 1.5, -Math.min(26, (q + 4) * 11) - Z * (1 - (q / 4) ** 2)];
     const u = Math.max(0, (q - 6.75) / D); return [Math.exp(-q * 0.8) * -5, u * 14 - Z * (1 - u * u)];
   };
+  const GIRO = FASES(H.girada.L), SALTO = FASES(H.salto.L);
+  // El salto: cae encima del botón, que cede bajo los pies, se parte y lo deja en el suelo. En píxeles de la pantalla, d cuenta desde que lo pisa.
+  const cede = (d) => (d < 1.5 ? 4 + d * 5.4 : 9 + 3.1 * Math.exp(-(d - 1.5) * 0.8) * Math.cos((d - 1.5) * 1.5) + (d - 1.5) * 0.95) * 0.763, DOBLA = 8, pisa = (d) => (cede(d) + DOBLA * 0.92 + 4) / c;
+  function donde(a, q) { // lo que se aparta el cuerpo de su sitio, en celdas; q cuenta desde el golpe
+    if (a.k === "patada") return vuelo(q, a.Z);
+    if (a.k === "giro") return q >= -5 && q < 0 ? [0, -26 * (4 * ((q + 5) / 5) * (-q / 5)) ** 0.8] : [0, 0];
+    if (a.k !== "salto" || q >= 13) return [0, 0];
+    const al = 1.12 * a.Z; if (q < -6) return [a.x0, 0];
+    if (q < 0) { const u = (q + 6) / 6; return [a.x0 * (1 - u), u < 0.7 ? -al * (1 - (1 - u / 0.7) ** 2.2) : -(al + (a.Z - al) * ((u - 0.7) / 0.3) ** 2)]; }
+    if (q < 8) return [0, -a.Z + pisa(q)]; const u = (q - 8) / 5; return [0, -(a.Z - pisa(8)) * (1 - u ** 1.8) + 5 * Math.max(0, 1 - (q - 8) / 2.5)];
+  }
   // ÚNICO sitio donde se decide cómo llega y con qué pega. Aquí se añaden variantes por distancia o al azar.
   // `tipo` es lo que acaba de hacer Hugo: empieza un entreno, sigue tras el descanso, pasa de ejercicio, termina... o nada especial.
   const LARGO = 480; // celdas que llega a saltar para dar una patada
@@ -90,10 +101,13 @@ export function crea(lienzo, ef, hojas, op) {
       const X = x - H.puno.toca[0], K = Math.max(70, x - H.patada.toca[0]), Z = entre(0, (S.y - (r.top + r.height / 2)) / c + H.patada.toca[1], LARGO), lejos = tipo === "sigue" || tipo === "paso", E = entre(118, x, GX - 118);
       if (en(-H.puno.toca[1], 4) && X >= 60) V.push({ golpe: "puno", X });
       if (K + H.patada.toca[0] < (r.right - S.x) / c - 20 && (lejos || Z <= 160)) V.push({ golpe: "patada", X: K, Z });
+      const G = x - H.girada.toca[0]; if (en(-H.girada.toca[1], 4) && G >= 60) V.push({ golpe: "giro", X: G });
+      const t = M && busca(q.x, q.y) && !(q.el.querySelector("svg") || getComputedStyle(q.el).backgroundColor === "rgba(0, 0, 0, 0)" && !q.foto) && r, Q = entre(130, x, GX - 100); // el salto necesita un botón que pisar
+      if (t && S.y - t.top > 36 && S.y - t.top < (tipo === "paso" ? 230 : 110) && Math.abs(Q - x) * c < 60) V.push({ golpe: "salto", X: Q, Z: (S.y - t.top) / c });
       if (Math.abs(S.y - 68 * c - r.top - r.height / 2) < 26 && Math.abs(E - x) * c < 90) V.push({ golpe: "espada", X: E });
     }
     if (q.en && M && !V.length && alto > ALTO * 0.6) { const L = op.vivo() ? null : mapa(), m = L && huecos(L)[0], ya = !m || (!mov && tapa(pxf, L) <= m.v + 0.3); return { golpe: "tiro", llega: ya ? "" : "tp", X: ya ? pxf : m.X }; }
-    const aire = !V.length; if (aire) for (const g of ["puno", "patada", "espada"]) V.push({ golpe: g, X: Math.max(120, Math.min(pxf, GX - 170)), Z: 0, aire });
+    const aire = !V.length; if (aire) for (const g of ["puno", "patada", "espada", "giro"]) V.push({ golpe: g, X: Math.max(120, Math.min(pxf, GX - 170)), Z: 0, aire });
     const N = V.filter((v) => (tipo === "sigue" ? v.golpe === "patada" : v.golpe !== ultimo)), P = (N.length ? N : V)[(Math.random() * (N.length || V.length)) | 0]; ultimo = P.golpe;
     P.llega = mov || Math.abs(P.X - pxf) > 30 ? "tp" : ""; return P;
   }
@@ -106,6 +120,10 @@ export function crea(lienzo, ef, hojas, op) {
     mov = null;
     if (P.golpe === "puno") { accion = { L: [...L, ...PUNO.slice(L.length * 2)], i: 0, j: 0, ataque: true, q2: P.aire ? null : q }; puno = null; return; }
     if (P.golpe === "patada") { const Z = P.Z || 0; if (Z > 20) crece(112 + Z * c + 20, suelo().y + 1); const K = PATADA.map((e, i) => (i === CAIDA && Z > 20 ? [e[0], e[1], e[2] + 3] : e)); if (!P.aire) q.x = suelo().x + (P.X + H.patada.toca[0]) * c; accion = { L: [...L, ...K], i: 0, j: 0, ataque: true, k: "patada", Z, g: tk + PRE(K) + L.length * 2, q2: P.aire ? null : q }; puno = null; return; }
+    if (P.golpe === "giro" || P.golpe === "salto") {
+      const L2 = P.golpe === "giro" ? GIRO : SALTO, Z = P.Z || 0; if (P.golpe === "salto") crece(1.12 * Z * c + 130, suelo().y + 1); q.x = suelo().x + (P.X + (P.golpe === "giro" ? H.girada.toca[0] : 0)) * c;
+      const g = tk + PRE(L2) + L.length * 2; accion = { L: [...L, ...L2], i: 0, j: 0, ataque: true, k: P.golpe, Z, g, x0: undefined, q2: P.aire ? null : q }; if (P.golpe === "salto") accion.x0 = -Math.min(0.2 * GX, P.X - 60); puno = { k: P.golpe, g, x: px, x0: accion.x0 || 0, Z }; return;
+    }
     if (P.golpe === "espada") { accion = { L: [...L, ...ESPADA], i: 0, j: 0, ataque: true, k: "espada", q2: P.aire ? null : q, foto: tipo === "empieza" && q.foto }; if (accion.foto) tajo = { ...q.foto, espera: true, fuera: true }; puno = null; return; }
     q.gordo = tipo === "fin";
     const S = suelo(), hx = (q.x - S.x) / c - px, lado = hx < 0 ? -1 : 1, a = (Math.atan2((S.y - q.y) / c - 158, Math.abs(hx) - Math.min(24, Math.abs(hx))) * 180) / Math.PI, gr = a < 15 ? 0 : a < 45 ? 30 : 60;
@@ -141,8 +159,8 @@ export function crea(lienzo, ef, hojas, op) {
   }
   function rompe(b) {
     if (roto || !b.q.el) return; const e = busca(b.p2[0], b.p2[1]), F = e && retrata(e); if (!F) return;
-    const { w, h, r } = F, x = F.x - zona.x, y = F.y - zona.y, ix = b.p2[0] - zona.x, iy = b.p2[1] - zona.y;
-    roto = { t: tk, e, r, dura: 1.72, bajo: r.top - 6 > suelo().y + sobra - A, tx: M.textura(F.cv), T: M.trocea({ x, y, w, h, ix: entre(x + 14, ix, x + w - 14), iy: entre(y + 10, iy, y + h - 10), R: 62, ang: Math.atan2(b.p2[1] - b.p1[1], b.p2[0] - b.p1[0]), sem: b.sem, alto: 0.8, rad: F.rad, color: F.color.map((v) => v / 255) }) };
+    const sal = b.salto, { w, h, r } = F, x = F.x - zona.x, y = F.y - zona.y, ix = b.p2[0] - zona.x, iy = b.p2[1] - zona.y;
+    roto = { t: tk, e, r, dura: sal ? 9 : 1.72, pisado: sal, bajo: r.top - 6 > suelo().y + sobra - A, tx: M.textura(F.cv), T: M.trocea({ x, y, w, h, ix: entre(x + 14, ix, x + w - 14), iy: entre(y + 10, iy, y + h - 10), R: sal ? 90 : 62, ang: Math.atan2(b.p2[1] - b.p1[1], b.p2[0] - b.p1[0]), sem: b.sem, alto: sal ? 0.25 : 0.8, rad: F.rad, color: F.color.map((v) => v / 255) }) };
     e.style.opacity = 0;
   }
   function entero() { if (!roto) return; roto.e.style.opacity = ""; if (roto.tx) try { M?.gl.deleteTexture(roto.tx); } catch {} roto = null; }
@@ -175,7 +193,8 @@ export function crea(lienzo, ef, hojas, op) {
         if (!s) { accion = null; if (franja) crece(0); if (S.foto) { tajo = null; } if (op.vivo()) ir(rango()[0]); respi = 0; ocio = S.ataque ? 1 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
         else if (S.q) { if (s[0] === "carga") S.tc ??= tk; if (s[0] === "sale") { suelta(); S.dado = true; } }
         else if (s[0] === "sale") puno = { t0: tk, x: px };
-        else if (s[0] === "pega") { S.dado = true; if (S.k) { puno = { k: S.k, t0: tk, x: px, Z: S.Z || 0 }; if (S.k === "espada" && S.q2) { const q = S.q2, F = tajo || (M && (busca(q.x, q.y) ? retrata(busca(q.x, q.y)) : null)); if (F) { tajo = F; F.espera = true; const m = F.r; F.cx = entre(m.left + 34, suelo().x + px * c, m.right - 34); F.cy = m.top + m.height / 2; } } } puno.t1 = tk; tem = tk; const q = S.k === "espada" ? null : S.q2; if (q) { puno.y = q.y; if (M) { abre(); rompe({ p1: [q.x - 9, q.y], p2: [q.x, q.y], sem: 4, q }); } } }
+        else if (s[0] === "pega") { S.dado = true; if (S.k === "giro" || S.k === "salto") { tem = tk; const q = S.q2; if (q && M) { abre(); if (S.k === "salto") { const y = suelo().y - S.Z * c + 8; rompe({ p1: [q.x, y - 9], p2: [q.x, y], sem: 2, q, salto: true }); if (roto) S.Z = puno.Z = (suelo().y - roto.r.top) / c; } else rompe({ p1: [q.x - 9, q.y + 3], p2: [q.x, q.y], sem: 88, q }); } return; } if (S.k) { puno = { k: S.k, t0: tk, x: px, Z: S.Z || 0 }; if (S.k === "espada" && S.q2) { const q = S.q2, F = tajo || (M && (busca(q.x, q.y) ? retrata(busca(q.x, q.y)) : null)); if (F) { tajo = F; F.espera = true; const m = F.r; F.cx = entre(m.left + 34, suelo().x + px * c, m.right - 34); F.cy = m.top + m.height / 2; } } } puno.t1 = tk; tem = tk; const q = S.k === "espada" ? null : S.q2; if (q) { puno.y = q.y; if (M) { abre(); rompe({ p1: [q.x - 9, q.y], p2: [q.x, q.y], sem: 4, q }); } } }
+        else if (S.k === "salto" && (s[0] === "cae" || s[0] === "suelo")) { tem = tk; if (s[0] === "cae" && roto?.pisado) { roto.pisado = false; roto.salto = true; roto.t = tk; roto.dura = 1.68; } }
         else if (s[0] === "guarda" && puno) puno.tg = tk;
         else if (s[0] === "clic" && puno) puno.tc = tk;
         else if (s[0] === "suelta" && puno) { puno.ts = tk; const F = tajo; if (F) { F.espera = false; F.t = tk; if (!F.fuera) { const e = busca(F.cx, F.cy), G = e && retrata(e); if (!G) tajo = null; else { Object.assign(F, G); F.negro = null; roto = { t: tk, e, r: G.r, dura: 1.36, corte: true }; e.style.opacity = 0; } } } }
@@ -183,7 +202,7 @@ export function crea(lienzo, ef, hojas, op) {
       }
     } else if (mov) anda(); else if (!bolas.length && !roto && --ocio <= 0) solo();
     for (const b of bolas) if (tk - b.t === b.d) { tem = tk; if (M && zona) rompe(b); }
-    bolas = bolas.filter((b) => tk - b.t < b.d + 40); if (puno && tk - (puno.ts ?? puno.t1 ?? tk) > (puno.k === "espada" && !puno.ts ? 60 : 40)) puno = null; if (rastro && tk - rastro.t > 24) rastro = null;
+    bolas = bolas.filter((b) => tk - b.t < b.d + 40); if (puno && tk - (puno.g ?? puno.ts ?? puno.t1 ?? tk) > ((puno.k === "espada" && !puno.ts) || puno.g ? 60 : 40)) puno = null; if (rastro && tk - rastro.t > 24) rastro = null;
     if (roto) { const r = roto.e.isConnected && roto.e.getBoundingClientRect(); if (!r || Math.abs(r.top - roto.r.top) > 3 || Math.abs(r.left - roto.r.left) > 3 || (tk - roto.t) / FPS >= roto.dura) { if (roto.corte) tajo = null; entero(); } }
     if (encima && !accion && tk % 6 === 0 && !document.querySelector(".cuenta-atras")) sube(false);
   }
@@ -201,17 +220,30 @@ export function crea(lienzo, ef, hojas, op) {
     // detrás de él: el aura corta, que crece con la carga y se apaga al soltar
     const k = carga ? Math.min(1, 0.42 + (tt - accion.tc) / 7) : de < 4 ? 1 : 0;
     const detras = () => { M.cierra(); g.save(); g.imageSmoothingEnabled = false; g.globalCompositeOperation = "destination-over"; g.drawImage(ef, Math.round((zona.x - S.x) * d), Math.round((zona.y - (S.y + 1 + sobra - A)) * d), Math.round(ef.width * cel * d), Math.round(ef.height * cel * d)); g.restore(); };
-    if (roto?.bajo && roto.T) { M.limpia(); M.rotura(roto.T, Math.max(0, (tt - roto.t) / FPS) + 0.004, roto.tx, "quieto", {}); detras(); }
+    const quieta = () => {
+      const t = Math.max(0, (tt - roto.t) / FPS); if (roto.pisado) return M.rotura(roto.T, -1, roto.tx, "quieto", { tg: t + 0.002, hunde: [0, DOBLA], mueve: [0, cede(tt - roto.t)], brillo: 0.62 });
+      if (roto.salto) { const h = cede(8), v = entre(0, (t + 0.05 - 0.9) / 0.4, 1), k = 1 - v * v * (3 - 2 * v), T = roto.T; T.dy = h * k; for (const o of T.L) o.dy = (h + DOBLA * Math.exp(-((Math.hypot(o.c[0] - T.ix, o.c[1] - T.iy) / (T.R * 0.62)) ** 2))) * (o.lejos ? k : 1); }
+      M.rotura(roto.T, t + (roto.salto ? 0.05 : 0.004), roto.tx, "quieto", roto.salto ? { brillo: 0.62 * Math.exp(-t * 3) } : {});
+    };
+    if (roto?.bajo && roto.T) { M.limpia(); quieta(); detras(); }
     if (k) { M.limpia(); M.aura({ x: X(S.x) + px * c, y: su, h: 187 * c * (0.98 + 0.2 * k), t: tt / FPS + 0.33, k, sem: 3, inc: carga || !ul ? 0 : Math.sign(ul.p2[0] - ul.p0[0]) * Math.min(1, de / 3) * 0.55, ido: carga ? 0 : entre(0, (de - 1) / 7, 1) }); detras(); }
     M.limpia();
-    if (roto?.T && !roto.bajo) M.rotura(roto.T, Math.max(0, (tt - roto.t) / FPS) + 0.004, roto.tx, "quieto", {});
+    if (roto?.T && !roto.bajo) quieta();
     if (carga) { const u = 1 - (1 - Math.min(1, (tt - accion.tc + 1) / 5.5)) ** 3, p = mano(e[3]); M.bola({ x: X(p[0]), y: Y(p[1]), r: r * 0.85 * u * (1 + 0.07 * Math.sin(tt * 1.8)), t: tt / FPS, ang: 0, v: 0, k: u, sem: 1 }); }
     for (const b of bolas) {
       const m = tt - b.t;
       if (m < b.d) { const u = ((m + 0.35) / (b.d + 0.35)) ** 1.1, p = curva(b, u), q = curva(b, u + 0.02), w = curva(b, u - 0.02); M.bola({ x: X(p[0]), y: Y(p[1]), r: r * (b.q.gordo ? 2.1 : 1.35), t: tt / FPS, ang: Math.atan2(q[1] - w[1], q[0] - w[0]), v: entre(0, ((u * b.L) / r - 0.6) / 3.6, 1), k: 1, tope: u * b.L, sem: 1 }); }
       else { const t = (m - b.d) / FPS + (o ? 0.004 : 0.022), R = b.q.gordo ? 48 : b.q.chico || op.vivo() ? 17 : 27, a = Math.atan2(b.p2[1] - b.p1[1], b.p2[0] - b.p1[0]), x = X(b.p2[0]), y = Y(b.p2[1]); M.estallido({ x, y, r: R, t, ang: a, sem: b.sem, oscuro: o, suelo: su, zona: Z }); if (!roto) M.esquirlas({ x, y, r: R * 0.8, t, ang: a, sem: b.sem, suelo: su }); }
     }
-    if (puno?.k === "patada") {
+    if (puno?.k === "giro") {
+      const q = (tt - puno.g) / FPS, w = q + 5 / FPS, x0 = X(S.x) + puno.x * c, x = x0 + H.girada.toca[0] * c, y = su + H.girada.toca[1] * c, li = o ? [0.84, 0.85, 0.87] : [0.043, 0.043, 0.043];
+      if (w >= 0) for (const s of [-1, 1]) M.golpe({ x: x0 + (s * 32 - 15) * c, y: su - 1, r: 19 * c, t: w, ang: s > 0 ? 0 : 3.14, dpol: s > 0 ? -0.3 : -2.84, sem: 15 + s, luz: 0, vida: 0.5, zona: Z });
+      if (q >= 0) { M.golpe({ x: x + 6 * c, y, r: 56 * c, t: q, ang: -0.1, dpol: 0.1, sem: 7, linea: li, ancho: 3, polvo: 1, vida: 0.55, plano: 1, zona: Z }); M.golpe({ x: x + 8 * c, y: y - 4 * c, r: 30 * c, t: q, ang: -0.5, dpol: -0.6, sem: 9, linea: li, vida: 0.35, luz: 1, polvo: 0, zona: Z }); for (const s of [-1, 1]) M.golpe({ x: x0 + (s * 16 - 37) * c, y: su - 1, r: 20 * c, t: q, ang: s > 0 ? 0 : 3.14, dpol: s > 0 ? -0.3 : -2.84, sem: 4 + s, luz: 0, vida: 0.5, zona: Z }); }
+    } else if (puno?.k === "salto") {
+      const q = tt - puno.g, w = (q + 6) / FPS, k = (q - 13) / FPS, x = X(S.x) + puno.x * c, x0 = x + puno.x0 * c, y = su - puno.Z * c, li = o ? [0.84, 0.85, 0.87] : [0.043, 0.043, 0.043], pol = (X, y, r, t, s, m) => M.golpe({ x: X, y, r, t, ang: s > 0 ? 0 : 3.14, dpol: s > 0 ? -0.3 : -2.84, sem: 5 + s, luz: 0, vida: 0.5, zona: Z, ...m });
+      for (const s of [-1, 1]) { if (w >= 0) pol(x0 + s * 34 * c, su - 1, 20 * c, w, s); if (q >= 0 && q < 8) pol(x + s * 40 * c, y + 2, 15 * c, q / FPS, s, { sem: 8 + s, linea: li, luz: 1, vida: 0.35 }); if (k >= 0) pol(x + s * 44 * c, su - 2, 34 * c, k, s, { sem: 12 + s, linea: li, vida: 0.75, ancho: 2.2 }); }
+      if (k >= 0) M.piedras({ x, y: su, h: 150 * c, t: k + 0.34, ts: 0.34, sem: 3 });
+    } else if (puno?.k === "patada") {
       const t = (tt - puno.t1) / FPS + 0.002, x0 = X(S.x) + puno.x * c, x = x0 + H.patada.toca[0] * c, y = su + (H.patada.toca[1] - puno.Z) * c - 10 * c, li = o ? [0.84, 0.85, 0.87] : [0.043, 0.043, 0.043];
       M.golpe({ x, y, r: 60 * c, t, ang: -1, dpol: -1.57, sem: 6, linea: li, ancho: 3, polvo: 1, vida: 0.55, plano: 1, zona: Z }); M.golpe({ x, y, r: 44 * c, t, ang: -2.3, dpol: -2.6, sem: 9, linea: li, vida: 0.5, luz: 1, zona: Z });
       if (puno.Z < 20) M.golpe({ x: x0, y: su - 1, r: 19 * c, t, ang: 3.14, dpol: -2.8, sem: 4, luz: 0, vida: 0.5, zona: Z });
@@ -230,7 +262,7 @@ export function crea(lienzo, ef, hojas, op) {
       M.golpe({ x: x0 - 56 * c, y: su - 1, r: 22 * c, t: T / FPS, ang: 3.14, dpol: -2.8, sem: 3, luz: 0, vida: 0.5, zona: Z });
       if (t >= 0) { M.estallido({ x: x + 8 * c, y, r: 50 * c, t: t * 0.9 + (o ? 0.004 : 0.02), ang: -0.05, sem: 4, oscuro: o, suelo: su, zona: Z }); M.esquirlas({ x: x + 6 * c, y, r: 34 * c, t, ang: 0, sem: 6, suelo: su, n: 20 }); M.golpe({ x: x0 + 70 * c, y: su - 1, r: 19 * c, t, ang: 0, dpol: -0.3, sem: 4, luz: 0, vida: 0.5, zona: Z }); }
     }
-    if (roto?.T) M.rotura(roto.T, Math.max(0, (tt - roto.t) / FPS) + 0.004, roto.tx, "vuela", { suelo: su, grav: 1750 });
+    if (roto?.T && !roto.pisado) M.rotura(roto.T, Math.max(0, (tt - roto.t) / FPS) + (roto.salto ? 0.05 : 0.004), roto.tx, "vuela", { suelo: su, grav: 1750 });
     M.cierra();
   }
 
@@ -239,7 +271,7 @@ export function crea(lienzo, ef, hojas, op) {
     if (lentos > 240 && !zona && M) { M = null; bolas = []; }
     const hay = M && (bolas.length || roto || puno || tajo || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
     if (k === -1) { k = H.reposo[calma.matches ? 0 : i]; mi = ojeo && tk < ojeo.t ? ojeo.lado : mov ? mov.lado : 0; }
-    const t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.k === "patada" ? vuelo(tk + (hay ? fr : 0) - accion.g, accion.Z) : [0, 0], firma = [k, px, mi, o, ty, ra, ...vu].join();
+    const t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.g ? donde(accion, tk + (hay ? fr : 0) - accion.g) : [0, 0], firma = [k, px, mi, o, ty, ra, ...vu].join();
     if (sucio || hay || firma !== pintado) {
       pintado = firma; sucio = false; g.clearRect(0, 0, lienzo.width, lienzo.height); const x = px * n, y = lienzo.height - Math.round(d) - Math.round(sobra * d) + ty; if (tajo && (tajo.fuera || !tajo.espera)) mitades(tajo, tajo.espera ? -1 : (tk + fr - tajo.t) / FPS, tajo.cx ?? 0); if (rastro) for (const w of rastro.letras ? ["efecto", "letras"] : ["efecto"]) { let m = ra; for (const [f, t] of H.tp[rastro.lado][w]) { if (m < t) { if (f >= 0 && m >= 0) dibuja(g, hojas[o], f, rastro.x * n, y, n); break; } m -= t; } }
       if (k >= 0) dibuja(g, hojas[o], k, x + Math.round(vu[0] * n), y + Math.round(vu[1] * n), n);
