@@ -4,6 +4,7 @@ import H from "./hoja.json";
 import { motor } from "./ki.js";
 
 const FPS = 24, ALTO = 240, PASO = 185 / 26, MEDIO = 92.5, PALETA = ["#ffffff", "#c9f3ff", "#74d8ff", "#2f8cff", "#1a55e0", "#1230a0", "#0a1a5c", "#0b0b0b", "#3b3d45", "#8b8f9a", "#d6d8dd"];
+const PASEA = false; // el perfil del andar se está redibujando: mientras, cambia de sitio con teletransporte
 const azar = (a, b) => a + Math.random() * (b - a), entre = (a, x, b) => Math.max(a, Math.min(b, x));
 
 export async function carga(url) {
@@ -30,7 +31,9 @@ export function crea(lienzo, ef, hojas, op) {
   const ro = new ResizeObserver(mide); ro.observe(lienzo); mide();
 
   // ── andar: gira, da los pasos justos y vuelve a mirar de frente
-  function ir(X) { X = cabe(X); if (Math.abs(X - pxf) < MEDIO * 0.55) return false; mov = { f: "sale", lado: X < pxf ? -1 : 1, X, i: -1, j: 0, k: 6, n: 0 }; return true; }
+  function ir(X) { X = cabe(X); if (Math.abs(X - pxf) < MEDIO * 0.55) return false; if (!PASEA) { salta(X); accion = { L: [["", [-2], 2]], i: 0, j: 0 }; ojeo = { t: tk + 16, lado: X < pxf ? -1 : 1 }; return true; } mov = { f: "sale", lado: X < pxf ? -1 : 1, X, i: -1, j: 0, k: 6, n: 0 }; return true; }
+  // teletransporte: la copia azul se queda donde estaba y él ya está en X
+  function salta(X) { X = Math.round(X); rastro = { t: tk - 2, x: px, lado: X < pxf ? "-1" : "1" }; pxf = px = X; }
   function anda() {
     const m = mov, G = H.giro[m.lado];
     if (m.f === "sale") { if (++m.j >= (m.i < 0 ? 3 : G[m.i][1])) { m.j = 0; if (++m.i >= G.length) { const q = (m.X - pxf) * m.lado; m.n = Math.max(0, Math.round(q / MEDIO)); m.f = "anda"; m.k = 7; if (m.n) { pxf -= m.lado * 4; px = Math.round(pxf); } else { m.f = "entra"; m.i = G.length - 1; } } } }
@@ -52,7 +55,7 @@ export function crea(lienzo, ef, hojas, op) {
     const [a, b] = rango(), k = turno++ % 4; ocio = Math.round(azar(60, 130));
     if (op.quieto()) { if (k === 2) mira(); else ojeo = { t: tk + 30, lado: k % 2 ? 1 : -1 }; return; }
     const aqui = tapa(pxf), L = Array.from({ length: 9 }, (_, i) => cabe(a + ((b - a) * (i + Math.random() * 0.6)) / 8.6)).map((X) => ({ X, v: tapa(X) - Math.min(1.5, Math.abs(X - pxf) / GX) * 1.2 })).sort((m, n) => m.v - n.v);
-    if (k === 0 || k === 2) { const m = L.find((m) => Math.abs(m.X - pxf) > 170); if (m && ir(m.X)) return; } // un paseo, al sitio más libre de los que quedan lejos
+    if (k === 0 || (k === 2 && PASEA)) { const m = L.find((m) => Math.abs(m.X - pxf) > 170); if (m && ir(m.X)) return; } // un paseo, al sitio más libre de los que quedan lejos
     if (aqui > L[0].v + 2 && ir(L[0].X)) return;
     if (k === 3) mira(); else ojeo = { t: tk + 30, lado: Math.random() < 0.5 ? -1 : 1 };
   }
@@ -73,7 +76,7 @@ export function crea(lienzo, ef, hojas, op) {
   const libre = () => !(accion?.ataque && !accion.dado) && !bolas.some((b) => tk - b.t < b.d);
   function ataca(q) {
     const P = elige(q), L = []; entero(); ojeo = null;
-    if (P.llega === "tp") { const X = Math.round(P.X); rastro = { t: tk - 2, x: px, lado: X < pxf ? "-1" : "1" }; pxf = px = X; L.push(["", [-2], 2]); }
+    if (P.llega === "tp") { salta(P.X); L.push(["", [-2], 2]); }
     mov = null;
     if (P.golpe === "puno") { accion = { L: [...L, ...PUNO], i: 0, j: 0, ataque: true, q2: P.aire ? null : q }; puno = null; return; }
     const S = suelo(), hx = (q.x - S.x) / c - px, lado = hx < 0 ? -1 : 1, a = (Math.atan2((S.y - q.y) / c - 158, Math.abs(hx) - Math.min(24, Math.abs(hx))) * 180) / Math.PI, gr = a < 15 ? 0 : a < 45 ? 30 : 60;
@@ -115,7 +118,7 @@ export function crea(lienzo, ef, hojas, op) {
       const S = accion, e = S.L[S.i];
       if (++S.j >= e[2]) {
         S.j = 0; S.i++; const s = S.L[S.i];
-        if (!s) { accion = null; respi = 0; ocio = S.ataque ? 20 : 90; if (S.ataque) turno = 2; }
+        if (!s) { accion = null; respi = 0; ocio = S.ataque ? 20 : Math.max(ocio, 60); if (S.ataque) turno = 2; }
         else if (S.q) { if (s[0] === "carga") S.tc ??= tk; if (s[0] === "sale") { suelta(); S.dado = true; } }
         else if (s[0] === "sale") puno = { t0: tk, x: px };
         else if (s[0] === "pega") { S.dado = true; puno.t1 = tk; tem = tk; const q = S.q2; if (q) { puno.y = q.y; if (M) { abre(); rompe({ p1: [q.x - 9, q.y], p2: [q.x, q.y], sem: 4, q }); } } }
