@@ -13,11 +13,10 @@ export const ultimaVez = (R, ej) => {
 // El nivel que no está aquí no tiene planos: sigue con la cuenta de siempre.
 const RETOS = {
   0: { marca: ["LA ÚLTIMA VEZ, #", "¿ESO ERA TODO?", "ATRÉVETE"], nueva: ["PRIMERA VEZ, ¿EH?", "YA VEREMOS", "ATRÉVETE"] },
-  // Preparados, falta el sí de Hugo a los vídeos. Al quitar las barras, salen.
-  // 1: { marca: ["LA ÚLTIMA VEZ, #", "YA NO DAS PENA", "SÍGUEME"], nueva: ["PRIMERA VEZ, ¿EH?", "YA NO DAS PENA", "SÍGUEME"] },
-  // 2: { marca: ["LA ÚLTIMA VEZ, #", "AHORA SÍ TE VEO", "VEN A POR MÍ"], nueva: ["PRIMERA VEZ, ¿EH?", "AHORA SÍ TE VEO", "VEN A POR MÍ"] },
-  // 3: { marca: ["LA ÚLTIMA VEZ, #", "CASI ME HACES SUDAR", "DEMUÉSTRALO"], nueva: ["PRIMERA VEZ, ¿EH?", "CASI ME HACES SUDAR", "DEMUÉSTRALO"] },
-  // 4: { marca: ["LA ÚLTIMA VEZ, #", "SOLO QUEDAS TÚ", "SUPÉRAME"], nueva: ["PRIMERA VEZ, ¿EH?", "SOLO QUEDAS TÚ", "SUPÉRAME"] },
+  1: { marca: ["LA ÚLTIMA VEZ, #", "YA NO DAS PENA", "SÍGUEME"], nueva: ["PRIMERA VEZ, ¿EH?", "YA NO DAS PENA", "SÍGUEME"] },
+  2: { marca: ["LA ÚLTIMA VEZ, #", "AHORA SÍ TE VEO", "VEN A POR MÍ"], nueva: ["PRIMERA VEZ, ¿EH?", "AHORA SÍ TE VEO", "VEN A POR MÍ"] },
+  3: { marca: ["LA ÚLTIMA VEZ, #", "CASI ME HACES SUDAR", "DEMUÉSTRALO"], nueva: ["PRIMERA VEZ, ¿EH?", "CASI ME HACES SUDAR", "DEMUÉSTRALO"] },
+  4: { marca: ["LA ÚLTIMA VEZ, #", "SOLO QUEDAS TÚ", "SUPÉRAME"], nueva: ["PRIMERA VEZ, ¿EH?", "SOLO QUEDAS TÚ", "SUPÉRAME"] },
 };
 export const conPlanos = (n) => n in RETOS;
 // `#` es tu mejor serie del último día, sin contar las de aproximación
