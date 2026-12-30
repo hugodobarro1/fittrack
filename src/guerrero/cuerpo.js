@@ -22,9 +22,10 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   let listo = false, mov = null, accion = null, ojeo = null, ocio = 12, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, sobra = 0, encima = false, tajo = null, ultimo = "", toque = null, tem = -99;
   const calma = matchMedia("(prefers-reduced-motion:reduce)"), oscuro = () => document.documentElement.matches(".oscuro,.pelea"), cabe = (x) => entre(84, x, GX - 84), rango = () => op.rango().map((v) => v * GX);
 
-  let d0 = 0;
+  let d0 = 0; const TOPE = Math.max(...[...H.reposo, ...Object.values(H.anda).flat(), ...["reojo", "espaldas", "fallado"].flatMap((k) => (H[k] || []).map(([f]) => f))].map((f) => -H.B[f][5])); // lo más alto que llega
   function mide() {
     const x = GX > 1 ? pxf / GX : op.rango()[0] + Math.min(0.12, op.rango()[1] - op.rango()[0]); d = devicePixelRatio || 1; if (W === lienzo.clientWidth && A === lienzo.clientHeight && d === d0) return; d0 = d; W = lienzo.clientWidth; A = lienzo.clientHeight; if (!W) return; n = escala(d); c = n / d; GX = W / c;
+    if (!franja && Math.ceil(TOPE * c) + 3 > A) { lienzo.style.height = Math.ceil(TOPE * c) + 3 + "px"; A = lienzo.clientHeight; } // que quepa el pelo, sea cual sea la pantalla
     lienzo.width = Math.round(W * d); lienzo.height = Math.round(A * d); g.imageSmoothingEnabled = n < 1; pxf = px = Math.round(cabe(x * GX)); mov = null; sucio = true; if (listo && !op.vivo() && !franja) pxf = px = Math.round(huecos()[0].X);
   }
   // La franja donde se dibuja, más alta un rato: para un salto, o para plantarse a la altura de un botón. `debajo` es lo que sobra bajo los pies.
