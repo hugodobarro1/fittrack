@@ -50,10 +50,11 @@ describe("niveles del guerrero", () => {
     const o = {}; come(o, LUN); expect(animo(r(o), LUN)).toBe("bien"); entrena(o, LUN); expect(animo(r(o), LUN)).toBe("lleno");
     const d = masDias(LUN, 6); come(o, d); expect(animo(r(o), d)).toBe("lleno");
   });
-  it("en los ratos muertos come cerca de la comida y hace curl antes de entrenar; en pausa, nada", () => {
+  it("en los ratos muertos come cerca de la comida y hace curl antes de entrenar; en pausa también, y sin reproches", () => {
     const h = { ...H["cfg/horario"], Comida: "13:30", entreno: "08:00" }, a = (hh, mm, o = {}, f = LUN) => rato(r({ "cfg/horario": h, ...o }), f, new Date(`${f}T${hh}:${mm}:00`)), ya = {}; entrena(ya, LUN);
     expect(a("07", "30")).toBe("curl"); expect(a("07", "30", ya)).toBe(""); expect(a("07", "30", {}, masDias(LUN, 1))).toBe(""); expect(a("06", "50")).toBe("");
     expect(a("13", "00")).toBe("boles"); expect(a("14", "10")).toBe("boles"); expect(a("16", "00")).toBe("");
-    expect(a("13", "30", { "cfg/pausa": { on: true, desde: LUN } })).toBe("");
+    const p = { "cfg/horario": { ...h, Cena: "20:30" }, "cfg/pausa": { on: true, desde: LUN } };
+    expect(a("13", "30", p)).toBe("boles"); expect(a("20", "30", p)).toBe("boles"); expect(a("17", "00", p)).toBe("curl"); expect(a("20", "30")).toBe(""); expect(animo(r(p), LUN)).toBe("bien");
   });
 });

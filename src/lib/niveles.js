@@ -62,9 +62,10 @@ export function animo(R, hoy) {
 }
 
 // Lo que hace en un rato muerto según tu día: «curl» en la hora de antes de entrenar, si aún no has entrenado, o «boles» alrededor de la comida.
+// En pausa también, que es un gesto suyo y no un aviso: boles cerca de la comida y de la cena, y curl el resto del día.
 export function rato(R, hoy, d) {
-  if (enPausa(R, hoy) || hoy < inicio(R)) return "";
-  const h = horario(R), m = minDe(d), e = m - aMin(h.entreno), c = m - aMin(h.Comida);
+  const h = horario(R), m = minDe(d), e = m - aMin(h.entreno), c = m - aMin(h.Comida), n = m - aMin(h.Cena);
+  if (enPausa(R, hoy) || hoy < inicio(R)) return (c >= -45 && c < 45) || (n >= -45 && n < 45) ? "boles" : "curl";
   if (e >= -60 && e < 15 && tocaEntreno(R, hoy) && !hechosDe(R).has(hoy)) return "curl";
   return c >= -45 && c < 45 ? "boles" : "";
 }

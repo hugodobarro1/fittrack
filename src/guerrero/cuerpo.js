@@ -76,7 +76,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     if (!ratos || tk < tocaRato) return false;
     const [p, q] = ratos.H.caja, L0 = mapa(), va = (x) => x + p > 2 && x + q < GX - 2 && !L0.some(([a, b, , , v]) => v === 10 && b > x + p && a < x + q); // ni se sale ni tapa un botón pequeño
     if (!va(pxf)) { const m = !yendo && huecos(L0).find((m) => va(m.X)); if (!m) { yendo = false; tocaRato = tk + 20 * FPS; return false; } yendo = true; if (!ir(m.X)) salta(m.X); ocio = 10; return true; }
-    yendo = false; tocaRato = tk + Math.round(azar(90, 150)) * FPS; accion = { L: ratos.H.L.map(([f, e, t, c]) => ["", [f], t, , , e, c]), i: 0, j: 0, rato: true, R: ratos }; return true;
+    yendo = false; tocaRato = tk + Math.round(k === "curl" ? azar(240, 400) : azar(90, 150)) * FPS; accion = { L: ratos.H.L.map(([f, e, t, c]) => ["", [f], t, , , e, c]), i: 0, j: 0, rato: true, R: ratos }; return true;
   }
   function deja() { const S = accion, c = S?.R ? S.L[S.i][6] : -1; if (c >= 0) deshace = { R: S.R, L: S.R.H.corte[c], t: tk, x: px }; accion = null; respi = 0; }
   const pronto = () => { if (tk - accion?.t0 < 72) { visto = ""; return true; } };
