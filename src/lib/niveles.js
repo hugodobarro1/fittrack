@@ -64,8 +64,8 @@ export function animo(R, hoy) {
 // Lo que puede hacer en un rato muerto según tu día; si hay varias cosas, van saliendo por turnos. «curl», «press» o «dominada» en la hora de antes de entrenar, si aún no has entrenado, «batido» hasta tres horas después si ya has entrenado,
 // «boles» alrededor de la comida, «siesta» desde una hora antes de acostarte hasta que te levantas y, el resto del día, medita, espera con el pie o limpia la espada (Novato no lleva).
 // En pausa también, que son gestos suyos y no avisos: boles cerca de la comida y de la cena, siesta de noche y curl el resto del día.
-// Hechos pero sin el sí de Hugo: no salen. Con su sí, se quitan de aquí.
-export const POR_APROBAR = ["siesta", "medita", "pie", "press", "batido", "dominada", "limpia"];
+// Aquí van los que estén hechos pero sin el sí de Hugo: no salen hasta que se quitan.
+export const POR_APROBAR = [];
 export function rato(R, hoy, d, fuera = POR_APROBAR) {
   const h = horario(R), m = minDe(d), e = m - aMin(h.entreno), c = m - aMin(h.Comida), n = m - aMin(h.Cena), va = (...L) => L.filter((k) => !fuera.includes(k));
   const noche = (m - aMin(h.dormir) + 60 + 1440) % 1440 < (aMin(h.despertar) - aMin(h.dormir) + 60 + 1440) % 1440 ? va("siesta") : [];
