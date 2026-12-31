@@ -61,11 +61,15 @@ export function animo(R, hoy) {
   return (toca(ayer) && !hechos.has(ayer)) || comidas(R, ayer) < SLOTS.length / 2 ? "cansado" : "bien";
 }
 
-// Lo que hace en un rato muerto según tu día: «curl» en la hora de antes de entrenar, si aún no has entrenado, o «boles» alrededor de la comida.
-// En pausa también, que es un gesto suyo y no un aviso: boles cerca de la comida y de la cena, y curl el resto del día.
-export function rato(R, hoy, d) {
-  const h = horario(R), m = minDe(d), e = m - aMin(h.entreno), c = m - aMin(h.Comida), n = m - aMin(h.Cena);
-  if (enPausa(R, hoy) || hoy < inicio(R)) return (c >= -45 && c < 45) || (n >= -45 && n < 45) ? "boles" : "curl";
-  if (e >= -60 && e < 15 && tocaEntreno(R, hoy) && !hechosDe(R).has(hoy)) return "curl";
-  return c >= -45 && c < 45 ? "boles" : "";
+// Lo que puede hacer en un rato muerto según tu día; si hay varias cosas, van saliendo por turnos. «curl», «press» o «dominada» en la hora de antes de entrenar, si aún no has entrenado, «batido» hasta tres horas después si ya has entrenado,
+// «boles» alrededor de la comida, «siesta» desde una hora antes de acostarte hasta que te levantas y, el resto del día, medita, espera con el pie o limpia la espada (Novato no lleva).
+// En pausa también, que son gestos suyos y no avisos: boles cerca de la comida y de la cena, siesta de noche y curl el resto del día.
+// Aquí van los que estén hechos pero sin el sí de Hugo: no salen hasta que se quitan.
+export const POR_APROBAR = [];
+export function rato(R, hoy, d, fuera = POR_APROBAR) {
+  const h = horario(R), m = minDe(d), e = m - aMin(h.entreno), c = m - aMin(h.Comida), n = m - aMin(h.Cena), va = (...L) => L.filter((k) => !fuera.includes(k));
+  const noche = (m - aMin(h.dormir) + 60 + 1440) % 1440 < (aMin(h.despertar) - aMin(h.dormir) + 60 + 1440) % 1440 ? va("siesta") : [];
+  if (enPausa(R, hoy) || hoy < inicio(R)) return (c >= -45 && c < 45) || (n >= -45 && n < 45) ? va("boles") : noche.length ? noche : va("curl");
+  const ya = hechosDe(R).has(hoy); if (e >= -60 && e < 15 && tocaEntreno(R, hoy) && !ya) return va("curl", "press", "dominada");
+  return c >= -45 && c < 45 ? va("boles") : ya && e >= 0 && e < 180 && !fuera.includes("batido") ? ["batido"] : noche.length ? noche : va("medita", "pie", "limpia");
 }
