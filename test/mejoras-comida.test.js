@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as H from "../src/lib/hacer.js";
 import * as M from "../src/lib/motor.js";
-import { lunes, masDias } from "../src/lib/fecha.js";
+import { iso, lunes, masDias } from "../src/lib/fecha.js";
 import { fusiona, val } from "../src/lib/registros.js";
 
 const HOY = "2026-12-29", AYER = "2026-12-28"; // martes y lunes
@@ -70,5 +70,15 @@ describe("menú", () => {
   it("con las calorías a mano sigue habiendo ingredientes, y lo que no se sabe no es cero", () => {
     const R = pon({}, { ["menu/" + HOY]: dia("bolo"), "receta/bolo": { ...M.recetas({}).bolo, m: { kcal: 600 } } }), x = M.raciones(R, HOY).Comida;
     expect(x.m).toEqual({ kcal: 600 }); expect(x.dia.pasta).toBe(100); expect(M.necesidades(R, HOY).ternera.g).toBeGreaterThan(0);
+  });
+});
+
+describe("Un plato borrado", () => {
+  it("desaparece y los días que lo tenían pasan a otro", () => {
+    const hoy = iso(new Date()), R0 = { "receta/abc1": { v: { n: "Arroz de prueba", slot: "Comida", min: 20, tipo: [], ing: {}, pasos: [], m: { kcal: 500 } }, t: 1 }, ["menu/" + hoy]: { v: { Comida: "abc1" }, t: 1 } };
+    const c = H.borraPlato(R0, "abc1"), R1 = fusiona(R0, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { v, t: 2 }])));
+    expect(M.recetas(R1).abc1).toBeUndefined();
+    expect(c["menu/" + hoy].Comida).toBeTruthy(); expect(c["menu/" + hoy].Comida).not.toBe("abc1");
+    expect(H.esMio("n-lentejas")).toBe(false); expect(H.esMio("lentejas")).toBe(false);
   });
 });

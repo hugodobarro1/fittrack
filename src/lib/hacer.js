@@ -3,7 +3,7 @@
 import { lista, nuevoId, val } from "./registros.js";
 import { cajonLibre, compra, congelador, despensa, generaSemana, opciones, planEntreno, prever, quedan, tocaCinta, tocaEntreno, raciones, recetas, sacaRacion, sobra, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
-import { SLOTS } from "../data/recetas.js";
+import { RECETAS, SLOTS } from "../data/recetas.js";
 import { difDias, iso, lunes, masDias } from "./fecha.js";
 import { cantidad, KCAL_MIN, perfil } from "./nutricion.js";
 import { llano } from "./agentes.js";
@@ -130,7 +130,7 @@ const enCesta = (R, x, g, texto) => { const c = val(R, "cesta"); return { cesta:
 export const cesta = (R) => { const c = val(R, "cesta"); return c?.f === hoy() ? c.l : []; };
 // `g`: lo que trae de verdad, si no es el envase de siempre.
 export function comprado(R, x, g = x.env * ALIMENTOS[x.id]?.env.g) {
-  if (x.mano) { const { id, ...v } = lista(R, "compra/").find((c) => c.id === x.id); return { ["compra/" + id]: { ...v, ok: hoy() }, ...enCesta(R, x, 0) }; }
+  if (x.mano) { const id = x.id, v = val(R, "compra/" + id); if (!v) return {}; return { ["compra/" + id]: { ...v, ok: hoy() }, ...enCesta(R, x, 0) }; }
   if (x.clave.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === x.id); return { "cfg/suplementos": { ...val(R, "cfg/suplementos", {}), [x.id]: { on: true, stock: (s.stock || 0) + s.env } }, ...enCesta(R, x, s.env) }; }
   return { ["despensa/" + x.id]: { g: despensa(R, x.id) + g, f: hoy() }, ...enCesta(R, x, g, cantidad(x.id, g)) };
 }
@@ -182,6 +182,9 @@ export function tarea(R, id, f) {
 export const cambiaPlato = (R, f, slot, id) => ({ ["menu/" + f]: { ...menu(R, f), [slot]: id } });
 // Lo de ese día pasa al otro y al revés.
 export const intercambia = (R, f, g, slot) => ({ ...cambiaPlato(R, f, slot, menu(R, g)[slot]), ...cambiaPlato(R, g, slot, menu(R, f)[slot]) });
+// Borrar un plato puesto a mano: los días que lo tenían pasan a otro. Los del plan no se borran: para eso está «No la quiero más».
+export const esMio = (id) => !/^n-/.test(id) && !RECETAS[id];
+export const borraPlato = (R, id) => { const g = { fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) }, sin = { ...g, fav: g.fav.filter((x) => x !== id) }; return { ...sinPlato(R, id, { ...sin, vetadas: [...g.vetadas, id] }), ["receta/" + id]: null, ...(g.fav.includes(id) ? { "cfg/gustos": sin } : {}) }; };
 export function gusta(R, id, que) { // que: fav | vetadas
   const g = { fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) }, otro = que === "fav" ? "vetadas" : "fav", pone = !g[que].includes(id);
   const c = { "cfg/gustos": { ...g, [que]: pone ? [...g[que], id] : g[que].filter((x) => x !== id), [otro]: g[otro].filter((x) => x !== id) } };

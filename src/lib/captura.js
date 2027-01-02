@@ -128,7 +128,7 @@ export function interpreta(texto, d = new Date(), dia) {
   const limpia = () => { limpio = n; pide(); n = limpio.trim(); };
   limpia();
   const esSuper = (x) => { const w = llano(x).replace(/^(?:mas|otro|otra) /, "").split(" ").filter((y) => y.length > 1 && !/^\d|^(?:kg|kilos?|litros?|docena|medi[oa]|botes?|latas?|paquetes?|cajas?|del?|el|la|los|las|un|una|unos|unas|dos|tres|mas)$/.test(y)); return w.length > 0 && w.length <= 5 && esDeCasa(w[0]) && !/ con (?:[A-ZÁÉÍÓÚÑ]|mi |mis |el |la |los |las )/.test(x); };
-  const cosas = () => n.replace(/[¿?]/g, "").split(/,| y | e /).map((x) => x.trim().replace(/^(?:el|la|los|las|más) /i, "")).filter(Boolean), todas = () => cosas().length > 0 && cosas().every(esSuper);
+  const cosas = () => n.replace(/[¿?]/g, "").split(/(?<!\d),|,(?!\d)| y | e /).map((x) => x.trim().replace(/^(?:el|la|los|las|más) /i, "")).filter(Boolean), todas = () => cosas().length > 0 && cosas().every(esSuper);
   const verbo = /^(?!azucar)\S+(?:ar|er|ir)(?:me|te|se|lo|la|los|las|le|nos)?(?: |$)|^(?:que|tiempo|ganas|dinero|nada|ayuda|sueno|hambre|prisa|idea|un rato|descans\w+) ?/;
   const pre = llano(n).match(/^(?:comprar?|(?:me |nos )?faltan?|(?:ya )?se (?:me |nos )?(?:ha|han) acabado|(?:ya )?no (?:me |nos )?quedan?|(?:me |nos )?quedan? poc[oa]s?|necesito|necesitamos|(?:me |nos )?hacen? falta|no (?:tengo|tenemos|hay)) /);
   if (pre) {

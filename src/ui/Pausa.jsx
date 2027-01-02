@@ -12,7 +12,7 @@ const sigue = () => fluido(() => di("En marcha desde hoy", A.reanuda(iso(new Dat
 
 export function Interruptor({ R, hoy }) {
   const p = enPausa(R, hoy);
-  return <div className="fila pausar"><span><b>Pausar todo</b><small>{p ? "La agenda, tus tareas y hablar con tu equipo siguen" : "Sin avisos, comidas, entrenos ni compra hasta que quieras"}</small></span><button type="button" role="switch" aria-checked={p} aria-label="Pausar todo" className="inter" onClick={p ? sigue : para} /></div>;
+  return <div className="fila pausar"><span><b>Pausar todo</b><small>{p ? "La agenda, tus tareas y hablar con tu equipo siguen" : "Sin comidas, entrenos, compra ni sus avisos hasta que quieras"}</small></span><button type="button" role="switch" aria-checked={p} aria-label="Pausar todo" className="inter" onClick={p ? sigue : para} /></div>;
 }
 
 // Lo que ocupa el sitio de las comidas y del entreno mientras está parado.

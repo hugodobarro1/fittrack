@@ -34,6 +34,7 @@ export const tarea = con(H.tarea);
 export const cambiaPlato = con(H.cambiaPlato);
 export const intercambia = con(H.intercambia);
 export const gusta = con(H.gusta);
+export const borraPlato = con(H.borraPlato);
 export const pesar = con(H.pesar);
 export const ajustar = con(H.ajustar);
 export const subeFase = con(H.subeFase);

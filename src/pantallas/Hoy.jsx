@@ -81,6 +81,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
   // Comer fuera: primero la comida que toca. La del mediodía deja de salir la primera a las cinco.
   const sale = items.filter((i) => i.tipo === "comida" && !i.hecho && ["Comida", "Cena"].includes(i.slot)).map((i) => i.slot);
   if (sale.length > 1 && d.getHours() >= 17) sale.reverse();
+  useEffect(() => { const t = A.cierra(); if (t) di(t); }, []);
   return (
     <>
       <header className="cab hoy1"><h1><b>{DIAS[dow(hoy)]}</b> {deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</h1>

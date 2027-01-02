@@ -8,6 +8,8 @@ import { nuevoId } from "../lib/registros.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
 import { escribe, useR } from "../lib/store.js";
+import { borraPlato } from "../lib/acciones.js";
+import { esMio } from "../lib/hacer.js";
 
 const por = (ing, k) => Object.fromEntries(Object.entries(ing).map(([i, g]) => [i, Math.round(g * k * 10) / 10]));
 
@@ -38,6 +40,7 @@ export default function MiPlato({ id, cerrar }) {
       {v.base ? <label>Cuánto sale en total (g)<input id="mp-r" inputMode="numeric" value={v.rinde} onChange={(e) => pon({ ...v, rinde: +e.target.value.replace(/\D/g, "") || 0 })} /></label> : <div className="fila"><span><b>Raciones por tanda</b><small>Más de una: se puede congelar</small></span><Contador label="raciones por tanda" v={v.tanda} min={1} max={10} pon={(tanda) => pon({ ...v, tanda })} /></div>}
       {!v.base && <><h3>Lleva</h3><Chips label="Lleva" v={v.tipo} pon={(t) => pon({ ...v, tipo: v.tipo.includes(t) ? v.tipo.filter((x) => x !== t) : [...v.tipo, t] })} ops={[["legumbre", "Legumbre"], ["pescado", "Pescado"], ["azul", "Pescado azul"], ["carne", "Carne"], ["roja", "Carne roja"], ["huevo", "Huevo"], ["ensalada", "Ensalada"]]} /></>}
       <label>Pasos, uno por línea<textarea id="mp-p" rows={4} value={v.pasos} onChange={(e) => pon({ ...v, pasos: e.target.value })} /></label>
+      {o && !v.base && esMio(id) && <button type="button" className="enlace" onClick={() => { di(`${o.n}, borrado`, borraPlato(id)); cerrar(); }}><Trash2 size={18} />Borrar este plato</button>}
     </Hoja>
   );
 }
