@@ -447,13 +447,30 @@ function horaCocina(h, f, c, r) {
 const restaHora = (h, m) => { const t = Math.max(0, aMin(h) - m); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 export const bajo = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
-// Una sola cosa: lo que toca ahora. Lo pendiente de hace menos de 3 h sigue contando;
-// lo más viejo no te persigue, se queda sin marcar en la línea del día.
+// Una sola cosa: lo último que ya toca (entre lo de la misma hora, lo primero) y, si no hay nada, lo siguiente.
+// Lo pendiente de hace más de 3 h no te persigue. Un evento que ya ha empezado no tapa lo que se puede marcar.
 export function ahora(items, d) {
   const m = minDe(d);
   const vivo = items.filter((i) => !i.hecho && i.hora && i.tipo !== "suplemento" && (["evento", "google"].includes(i.tipo) ? aMin(i.fin || i.hora) + (i.fin ? 0 : 60) > m : aMin(i.hora) > m - 180));
-  return vivo[0] || null;
+  const ya = vivo.filter((i) => aMin(i.hora) <= m), mio = ya.filter((i) => !["evento", "google"].includes(i.tipo)), l = mio.length ? mio : ya;
+  return l.find((i) => i.hora === l.at(-1).hora) || vivo[0] || null;
 }
+// Lo que se ha quedado atrás y aún se puede hacer: el entreno, todo el día; lo demás, 3 h.
+export const atras = (items, d, y) => { const m = minDe(d); return items.filter((i) => !i.hecho && i.hora && i !== y && aMin(i.hora) <= m && !(y && i.hora === y.hora) && (i.tipo === "entreno" || (["comida", "tarea", "cocinar", "descongelar", "preparar"].includes(i.tipo) && aMin(i.hora) > m - 180))); };
+// Un evento que pisa el entreno de ese día. en: { k, hora }.
+export function choca(R, en, e) {
+  if (!en?.hora || !e.hora) return false;
+  const a = aMin(en.hora), b = a + (en.k === "entreno" ? planEntreno(R).F.min || 45 : 30);
+  return aMin(e.hora) < b && (e.fin ? aMin(e.fin) : aMin(e.hora) + 60) > a;
+}
+// La pregunta de la noche está contestada si hay diario de ese día o si se ha hablado. `dia`: el día por el que se preguntaba.
+export const contada = (R, f) => !!val(R, "diario/" + f) || lista(R, "charla/").some((m) => m.modo === "noche" && m.de === "yo" && (m.dia || m.fecha) === f);
+// Ayer, si había plan y se quedó a medias sin contestar. Nada más: lo de antes no se reclama.
+export function quedaAyer(R, hoy) {
+  const f = masDias(hoy, -1), ya = comidos(R, f);
+  return val(R, "menu/" + f) && !enPausa(R, f) && !contada(R, f) && SLOTS.some((s) => !ya[s]) && (finPausa(R, hoy) || Object.keys(R).some((k) => /^(comido|sesion)\//.test(k))) ? f : null;
+}
+export const tocaPeso = (R, hoy) => { const u = pesos(R).at(-1); return !!val(R, "cfg/perfil") && (!u || difDias(u.fecha, hoy) >= 7); };
 
 // El repaso de la semana está hecho si lo has visto en su pantalla o si lo has hablado.
 export const repasada = (R, hoy) => !!val(R, "repaso/" + lunes(hoy)) || lista(R, "charla/").some((m) => m.modo === "semana" && m.de === "yo" && m.fecha >= lunes(hoy));
@@ -469,8 +486,9 @@ export function avisos(R, d, google = []) {
   if (faltan > 1 && lst.length) pon(1, "vuelta", "compra", `Compra para empezar ${cuando(vuelta(R), hoy)}`, lst.length === 1 ? "Falta una cosa para la primera semana" : `Faltan ${lst.length} cosas para la primera semana`, { ir: "compra" });
   if (!val(R, "cfg/perfil")) pon(1, "perfil", "peso", "Pon tus datos", "Sin tu peso y tu altura, las raciones son genéricas", { ir: "ajustes-comida" });
   // Al acabar el día, un minuto para contar cómo ha ido. El domingo, la semana entera.
-  const ch = lista(R, "charla/"), habla = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);
-  if (!P && minDe(d) >= aMin(horario(R).dormir) - 120 && !val(R, "diario/" + hoy) && !habla("noche", hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
+  const ayer = minDe(d) < 720 && quedaAyer(R, hoy), h = horario(R);
+  if (ayer) pon(1, "ayer", "noche", "¿Cómo fue ayer?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
+  if (!P && minDe(d) >= aMin(h.dormir) - 120 && !contada(R, hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
   if (!P && dow(hoy) === 6 && minDe(d) >= 600 && !repasada(R, hoy)) pon(2, "semana", "semana", "Tu semana, repasada", "Cómo ha ido y qué cambiaría", { ir: "repaso" });
   const urge = faltan > 1 ? [] : lst.filter((x) => x.para <= man);
   if (urge.length) {
@@ -487,10 +505,15 @@ export function avisos(R, d, google = []) {
   }
   for (const t of P ? [] : tandas(R).filter((t) => t.sitio === "nevera")) {
     const e = difDias(t.fecha, hoy), max = t.desc ? 2 : 3;
-    if (e >= max && rs[t.r]) pon(1, "nevera-" + t.id, "nevera", `${rs[t.r].n}: ${e >= max + 2 ? "mejor tíralo" : "cómelo hoy"}`, `Lleva ${e} días en la nevera`, t.desc || e >= max + 2 ? { ir: "comida-casa" } : { congelar: t.id });
+    if (e >= max && rs[t.r]) pon(1, "nevera-" + t.id, "nevera", `${rs[t.r].n}: ${e >= max + 2 ? "mejor tíralo" : "cómelo hoy"}`, `Lleva ${e} días en la nevera`, { ir: "comida-casa" });
   }
   if (!P) for (const t of tandas(R).filter((t) => t.sitio === "congelador" && difDias(t.fecha, hoy) > 75)) if (rs[t.r]) pon(3, "viejo-" + t.id, "nevera", `Gasta pronto: ${bajo(rs[t.r].n)}`, "Lleva más de dos meses y medio congelado", { ir: "comida-casa" });
-  for (const e of eventos(R, man, google)) pon(2, "man-" + e.id, "calendario", `Mañana: ${e.n}`, e.hora ? `A las ${e.hora}` : "Todo el día", { ir: "agenda" });
+  const en = tocaEntreno(R, man) ? { k: "entreno", hora: h.entreno } : tocaCinta(R, man) ? { k: "cinta", hora: h.entreno } : null;
+  for (const e of eventos(R, man, google)) {
+    const c = choca(R, en, e);
+    pon(c ? 1 : 2, "man-" + e.id, "calendario", `Mañana: ${e.n}`, (e.hora ? `A las ${e.hora}` : "Todo el día") + (c ? ". Coincide con tu entreno" : ""), { ir: "agenda" });
+    if (c) out.unshift({ ...out.pop(), ...(en.k === "entreno" ? { pasa: man } : {}) }); // lo primero, y las pesas se pasan a otro día de un toque
+  }
   if (!P) for (const s of suplementosActivos(R)) if (s.stock !== null && s.stock <= 7) pon(3, "sup-" + s.id, "supl", s.stock ? `Te quedan ${s.stock} días de ${bajo(s.n)}` : `Se ha acabado: ${bajo(s.n)}`, "Ya está en la lista de la compra", { ir: "compra" });
   if (P) return out.sort((a, b) => a.p - b.p);
   const ses = sesiones(R), sin = ses.some(suya) && difDias(mayor(ses.at(-1).fecha, finPausa(R, hoy)), hoy);
@@ -498,7 +521,7 @@ export function avisos(R, d, google = []) {
   const PL = planEntreno(R);
   if (PL.pide) pon(2, "fase-" + PL.pide, "entreno", `¿Pasamos a "${PL.fases[PL.pide].n}"?`, "Has completado la fase. Mira si te conviene subir", { fase: PL.pide });
   const pe = pesos(R);
-  if (val(R, "cfg/perfil") && (!pe.length || difDias(pe[pe.length - 1].fecha, hoy) >= 7)) pon(3, "peso", "peso", "Toca pesarse", pe.length ? "Con un dato a la semana ajusto tus calorías" : "Con tu peso real cuadro las raciones", { pesar: true });
+  if (tocaPeso(R, hoy) && minDe(d) <= aMin(h.Desayuno) && !comidos(R, hoy).Desayuno) pon(3, "peso", "peso", "Toca pesarse", pe.length ? "Con un dato a la semana ajusto tus calorías" : "Con tu peso real cuadro las raciones", { pesar: true });
   const t = tendencia(R, hoy);
   if (t?.paso) pon(2, "ajuste", "peso", `${t.paso > 0 ? "Sube" : "Baja"} ${Math.abs(t.paso)} kcal al día`, `Vas a ${dichoReal(t)} kg por semana y buscas ${dichoQuiere(t)}`, { ajustar: t.paso });
   return out.sort((a, b) => a.p - b.p);

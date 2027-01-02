@@ -189,7 +189,7 @@ describe("Pausa", () => {
       expect(delDia(P, a(f))).toEqual([]);
       expect([tocaEntreno(P, f), tocaCinta(P, f)]).toEqual([false, false]);
     }
-    expect(delDia(P, a("2026-12-30")).map((x) => x.titulo)).toEqual(["Cena"]);
+    expect(delDia(P, a("2026-12-30")).map((x) => x.titulo)).toEqual(["Buenos días", "Cena"]); // en pausa, el de la mañana solo si hay algo en la agenda
     expect(avisos(P, a(H)).map((x) => x.k)).toEqual(["man-e"]);
     expect(avisos(P, a("2027-01-03"))).toEqual([]);
     expect(contexto(P, a(H))).toContain("En pausa");
