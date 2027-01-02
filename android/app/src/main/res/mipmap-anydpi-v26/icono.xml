@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- La silueta es para quien lleva los iconos del móvil a un solo color (Android 13 en adelante) -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/fondo" />
-    <foreground android:drawable="@drawable/icono_dibujo" />
+    <background android:drawable="@color/icono_fondo" />
+    <foreground android:drawable="@drawable/icono_figura" />
+    <monochrome android:drawable="@drawable/icono_silueta" />
 </adaptive-icon>
