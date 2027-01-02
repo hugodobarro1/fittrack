@@ -1,19 +1,28 @@
 // Lo que se puede hacer en la casa. Cada función recibe los registros y devuelve lo que cambia, con todo lo que arrastra.
 // Las usan la app (acciones.js) y el servidor, que es donde trabaja Claude.
 import { lista, nuevoId, val } from "./registros.js";
-import { cajonLibre, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, sacaRacion, suplementosActivos, tandas, menu } from "./motor.js";
+import { cajonLibre, congelador, despensa, generaSemana, opciones, planEntreno, prever, quedan, tocaEntreno, raciones, recetas, sacaRacion, sobra, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
-import { iso, masDias } from "./fecha.js";
+import { SLOTS } from "../data/recetas.js";
+import { difDias, iso, lunes, masDias } from "./fecha.js";
 import { KCAL_MIN, perfil } from "./nutricion.js";
 import { llano } from "./agentes.js";
 
 const hoy = () => iso(new Date());
 const gasta = (R, ing, por = 1) => Object.fromEntries(Object.entries(ing).map(([i, g]) => ["despensa/" + i, { g: Math.max(0, despensa(R, i) - g * por) }]));
 
+// De qué táper sale esa comida. Un día pasado se mira con lo que ya había entonces.
+function deTaper(R, f, slot) {
+  const ya = hoy(), S = f < ya ? Object.fromEntries(Object.entries(R).filter(([k, x]) => !(k.startsWith("tanda/") && x.v?.fecha > f))) : R, d = f < ya ? f : ya;
+  return prever(S, d, Math.max(10, difDias(d, f) + 1)).plan[f]?.[slot]?.tanda;
+}
+export const sobraMedia = (R, f, slot) => sobra(val(R, "tanda/" + deTaper(R, f, slot)), raciones(R, f)[slot]?.media);
+export const dichoComer = (R, f, slot) => `${slot} hecha${sobraMedia(R, f, slot) ? ". La otra mitad, al congelador" : ""}`;
 export function comer(R, f, slot) {
-  const x = raciones(R, f)[slot], de = prever(R, hoy()).plan[f]?.[slot];
-  const c = { [`comido/${f}/${slot}`]: { r: x.id, m: x.m }, ...gasta(R, x.dia) };
-  if (de?.tanda) { const t = val(R, "tanda/" + de.tanda); c["tanda/" + de.tanda] = sacaRacion(t, x.media); }
+  const x = raciones(R, f)[slot], id = x.r.tanda ? deTaper(R, f, slot) || null : undefined, t = id && val(R, "tanda/" + id), otra = sobra(t, x.media) && nuevoId();
+  const c = { [`comido/${f}/${slot}`]: { r: x.id, m: x.m, ...(id !== undefined ? { tanda: id } : {}), ...(t && x.media ? { media: true } : {}), ...(otra ? { mitad: otra } : {}) }, ...gasta(R, x.dia) };
+  if (t) c["tanda/" + id] = otra ? { ...t, quedan: t.quedan - 1 } : sacaRacion(t, x.media);
+  if (otra) c["tanda/" + otra] = { r: x.id, quedan: 1, de: 1, medio: true, fecha: t.fecha, ...alHielo(R) };
   return c;
 }
 // Comer fuera: una estimación a ojo ocupa el sitio del plato previsto. El táper y la despensa no se tocan.
@@ -48,7 +57,12 @@ export function descomer(R, f, slot) {
   const out = { [`comido/${f}/${slot}`]: null };
   const x = raciones(R, f)[slot];
   if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) out["despensa/" + i] = { g: despensa(R, i) + g };
-  if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = !x?.media ? { ...v, quedan: v.quedan + 1 } : v.medio ? { ...v, medio: undefined } : { ...v, quedan: v.quedan + 1, medio: true }; } }
+  if (!r?.tanda || c.tanda === null) return out; // null: no salió de ningún táper
+  // Vuelve al táper del que salió; si ya no está, o se apuntó antes de guardarlo, al primero de ese plato.
+  const otra = c.mitad && val(R, "tanda/" + c.mitad), entera = otra?.quedan === 1 && otra.medio && otra.sitio === "congelador", media = c.tanda ? c.media && !entera : x?.media;
+  const l = lista(R, "tanda/"), t = l.find((t) => t.id === c.tanda) || l.find((t) => t.r === c.r && t.id !== c.mitad);
+  if (t) { const { id, ...v } = t; out["tanda/" + id] = !media ? { ...v, quedan: v.quedan + 1 } : v.medio ? { ...v, medio: undefined } : { ...v, quedan: v.quedan + 1, medio: true }; }
+  if (t && entera) out["tanda/" + c.mitad] = null;
   return out;
 }
 export function cocinar(R, rid, nevera, congela2) {
@@ -62,19 +76,22 @@ export function cocinar(R, rid, nevera, congela2) {
 export function descongela(R, id, n = 1, media = false) {
   const t = val(R, "tanda/" + id);
   if (media) return { ["tanda/" + id]: sacaRacion(t, true), ["tanda/" + nuevoId()]: { r: t.r, quedan: 1, de: 1, medio: true, sitio: "nevera", fecha: hoy(), desc: true } };
-  return ({ ["tanda/" + id]: { ...t, quedan: t.quedan - n }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, sitio: "nevera", fecha: hoy(), desc: true } });
+  const medio = n >= t.quedan && t.medio; // si sale el último y era medio, sigue siendo medio
+  return ({ ["tanda/" + id]: { ...t, quedan: t.quedan - n, ...(medio ? { medio: undefined } : {}) }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, ...(medio ? { medio } : {}), sitio: "nevera", fecha: hoy(), desc: true } });
 }
 const alFinal = (R, nivel) => 1 + Math.max(0, ...congelador(R).filter((t) => t.nivel === nivel).map((t) => t.pos));
 const alHielo = (R, nivel = cajonLibre(R)) => ({ sitio: "congelador", nivel, pos: alFinal(R, nivel) });
 export const congela = (R, id) => ({ ["tanda/" + id]: { ...val(R, "tanda/" + id), ...alHielo(R) } });
 export const meteTaper = (R, r, n, nivel) => ({ ["tanda/" + nuevoId()]: { r, quedan: n, de: n, fecha: hoy(), ...alHielo(R, nivel) } });
 export const cuentaTaper = (R, id, n) => ({ ["tanda/" + id]: { ...val(R, "tanda/" + id), quedan: n } });
+// Juntar pilas: dos medias hacen una entera.
+const suman = (l) => { const m = l.filter((x) => x.medio).length; return { quedan: l.reduce((a, x) => a + x.quedan, 0) - Math.floor(m / 2), medio: m % 2 ? true : undefined }; };
 // Lleva n táperes de una pila a otro cajón, detrás de otra pila (tras) o encima de una igual (junta).
 export function mueveTaper(R, id, n, { nivel, tras, junta }) {
   const t = val(R, "tanda/" + id), c = {}, entera = n >= t.quedan;
   if (junta) {
     const o = val(R, "tanda/" + junta);
-    c["tanda/" + junta] = { ...o, quedan: o.quedan + n, fecha: o.fecha < t.fecha ? o.fecha : t.fecha }; // manda la más vieja
+    c["tanda/" + junta] = { ...o, ...suman([o, { ...t, quedan: n, medio: entera && t.medio }]), fecha: o.fecha < t.fecha ? o.fecha : t.fecha }; // manda la más vieja
     c["tanda/" + id] = entera ? null : { ...t, quedan: t.quedan - n };
     return c;
   }
@@ -83,18 +100,18 @@ export function mueveTaper(R, id, n, { nivel, tras, junta }) {
   if (a !== undefined && a === b || i < 0 && b === 0) l.forEach((x, k) => { c["tanda/" + x.id] = { ...val(R, "tanda/" + x.id), pos: k + 1 + (k > i ? 1 : 0) }; });
   const pos = Object.keys(c).length ? i + 2 : a === undefined ? (b === undefined ? 1 : b / 2) : b === undefined ? a + 1 : (a + b) / 2;
   if (entera) c["tanda/" + id] = { ...t, nivel, pos };
-  else { c["tanda/" + id] = { ...t, ...c["tanda/" + id], quedan: t.quedan - n }; c["tanda/" + nuevoId()] = { ...t, quedan: n, de: n, nivel, pos }; }
+  else { c["tanda/" + id] = { ...t, ...c["tanda/" + id], quedan: t.quedan - n }; c["tanda/" + nuevoId()] = { ...t, quedan: n, de: n, medio: undefined, nivel, pos }; }
   return c;
 }
 export function separaTaper(R, id) {
   const t = congelador(R).find((x) => x.id === id), { id: _, ...v } = t, c = { ["tanda/" + id]: { ...v, quedan: 1 } };
-  for (let i = 1; i < t.quedan; i++) c["tanda/" + nuevoId()] = { ...v, quedan: 1, de: 1, pos: t.pos + i / 1000 };
+  for (let i = 1; i < t.quedan; i++) c["tanda/" + nuevoId()] = { ...v, quedan: 1, de: 1, medio: undefined, pos: t.pos + i / 1000 };
   return c;
 }
 export function juntaTaper(R, id) {
   const t = val(R, "tanda/" + id), l = congelador(R).filter((x) => x.r === t.r), c = {};
   l.forEach((x) => { c["tanda/" + x.id] = null; });
-  c["tanda/" + id] = { ...t, quedan: l.reduce((a, x) => a + x.quedan, 0), fecha: l.map((x) => x.fecha).sort()[0] };
+  c["tanda/" + id] = { ...t, ...suman(l), fecha: l.map((x) => x.fecha).sort()[0] };
   return c;
 }
 export function ajustaTanda(R, rid, sitio, n) {
@@ -135,9 +152,22 @@ export function tarea(R, id, f) {
   return ({ ["tarea/" + id]: { ...t, hechas: h } });
 }
 export const cambiaPlato = (R, f, slot, id) => ({ ["menu/" + f]: { ...menu(R, f), [slot]: id } });
+// Lo de ese día pasa al otro y al revés.
+export const intercambia = (R, f, g, slot) => ({ ...cambiaPlato(R, f, slot, menu(R, g)[slot]), ...cambiaPlato(R, g, slot, menu(R, f)[slot]) });
 export function gusta(R, id, que) { // que: fav | vetadas
-  const g = { fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) }, otro = que === "fav" ? "vetadas" : "fav";
-  return ({ "cfg/gustos": { ...g, [que]: g[que].includes(id) ? g[que].filter((x) => x !== id) : [...g[que], id], [otro]: g[otro].filter((x) => x !== id) } });
+  const g = { fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) }, otro = que === "fav" ? "vetadas" : "fav", pone = !g[que].includes(id);
+  const c = { "cfg/gustos": { ...g, [que]: pone ? [...g[que], id] : g[que].filter((x) => x !== id), [otro]: g[otro].filter((x) => x !== id) } };
+  return que === "vetadas" && pone ? { ...c, ...sinPlato(R, id, c["cfg/gustos"]) } : c;
+}
+// Quita un plato de los días que quedan: en su sitio, lo que tocaría esa semana sin él. Hoy, lo que ya esté hecho o lo más rápido. Lo ya comido no cambia.
+function sinPlato(R, id, gustos) {
+  const S = { ...R, "cfg/gustos": { v: gustos, t: 1 } }, sem = {}, c = {}, rs = recetas(R), hay = (x) => quedan(R, x, hoy()) > 0;
+  const pronto = (s) => opciones(S, s).sort((a, b) => hay(b) - hay(a) || rs[a].min - rs[b].min)[0] || null;
+  for (const { id: f, ...m } of lista(R, "menu/").filter((x) => x.id >= hoy())) {
+    const s = SLOTS.filter((s) => m[s] === id && !val(R, `comido/${f}/${s}`));
+    if (s.length) c["menu/" + f] = { ...m, ...Object.fromEntries(s.map((x) => [x, f === hoy() ? pronto(x) : (sem[lunes(f)] ||= generaSemana(S, lunes(f)))[f][x]])) };
+  }
+  return c;
 }
 // Sin decir nada de la cintura se queda la que ya hubiera ese día; con `null` se quita. `de`: el día que tenía, si se cambia de día.
 export function pesar(R, kg, cintura, f = hoy(), de = f) {

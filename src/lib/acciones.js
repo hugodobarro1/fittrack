@@ -29,6 +29,7 @@ export const supl = con(H.supl);
 export const preparado = con(H.preparado);
 export const tarea = con(H.tarea);
 export const cambiaPlato = con(H.cambiaPlato);
+export const intercambia = con(H.intercambia);
 export const gusta = con(H.gusta);
 export const pesar = con(H.pesar);
 export const ajustar = con(H.ajustar);
