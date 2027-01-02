@@ -57,7 +57,7 @@ public class Inicio extends Activity {
         if (ir != null && ir.matches("[a-z0-9-]{1,60}")) return CASA + "/#" + ir;
         if (u == null || !u.isHierarchical()) return CASA + "/#hoy";
         if (nuestra(u)) return u.toString();
-        if ("hoy".equals(u.getScheme()) && "mercadona-2".equals(u.getQueryParameter("ir"))) return CASA + "/#mercadona-2"; // desde favorito.html
+        if ("hoy".equals(u.getScheme()) && ("mercadona-2".equals(u.getQueryParameter("ir")) || "mercadona-e".equals(u.getQueryParameter("ir")))) return CASA + "/#" + u.getQueryParameter("ir"); // desde favorito.html y extension.html
         String casa = "hoy".equals(u.getScheme()) && "entra".equals(u.getHost()) ? u.getQueryParameter("casa") : null;
         return CASA + (casa != null && casa.matches("[a-f0-9]{32}") ? "/#acceso-" + casa : "/#hoy");
     }

@@ -73,7 +73,7 @@ final class Puente {
             case "recoge": Avisos.recoge(a, null); break;
             case "app": Pantalla.app(a, Tienda.app(o.optString("t"))); break;
             case "cuenta": cuenta(); break;
-            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, "favorito".equals(o.optString("ir")) ? Inicio.CASA + "/favorito.html" : Cuenta.ENTRA)); break;
+            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, o.optString("ir").matches("favorito|extension") ? Inicio.CASA + "/" + o.optString("ir") + ".html" : Cuenta.entra(a))); break;
             case "olvida": Tienda.sesion(a, ""); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
             default:
