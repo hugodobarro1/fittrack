@@ -1,6 +1,7 @@
 // Guarda la casa en Redis. Un hash por casa: clave -> "t|rev|json".
 // La llave de la casa (128 bits) es la contraseña; en Redis solo queda su huella.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import qrcode from "qrcode-generator";
 import { fusiona, val } from "./registros.js";
 
 // Una sola casa: cuando la tuya existe, nadie que encuentre la dirección puede crear otra ni gastar tu Claude.
@@ -43,7 +44,25 @@ return out`;
 
 const vistas = new Set(); // ahorra una consulta por sincronización mientras la función sigue viva
 
-export async function atiende(redis, b, ahora = Date.now()) {
+const DURA = 600, PASE = 300;
+// La red desde la que se pide, sin guardar la dirección. En IPv6 cada aparato tiene la suya: lo común de una casa son los cuatro primeros grupos.
+export const lugar = (ip) => `cerca:${huella("red " + (ip.includes(":") ? grupos(ip) : ip))}`;
+const grupos = (ip) => { const [a, b = ""] = ip.toLowerCase().split("::"), x = a.split(":").filter(Boolean), y = b.split(":").filter(Boolean); return [...x, ...Array(Math.max(0, 8 - x.length - y.length)).fill("0"), ...y].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":"); };
+const par = (s) => { try { const a = JSON.parse(s); return a?.h ? a : null; } catch { return null; } };
+async function esperando(redis, k, ahora) {
+  const o = (await redis.hgetall(k)) || [], l = Array.isArray(o) ? o.flatMap((x, i) => (i % 2 ? [] : [[x, o[i + 1]]])) : Object.entries(o); // Upstash, sin traducir, da una lista seguida
+  return l.map(([codigo, x]) => ({ codigo, ...JSON.parse(x) })).filter((x) => ahora - x.t < DURA * 1e3).sort((a, b) => b.t - a.t);
+}
+// El dibujo para la cámara, ya hecho: la tele solo tiene que pintarlo.
+export function qr(texto) {
+  const q = qrcode(0, "M"); q.addData(texto); q.make();
+  const n = q.getModuleCount(); let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) { const de = x; while (x < n && q.isDark(y, x)) x++; d += `M${de} ${y}h${x - de}v1h${de - x}z`; }
+  return { n, d };
+}
+
+// red: desde dónde llega (ip) y la dirección de la app (origen). Lo pone api/casa.js, nunca quien pregunta.
+export async function atiende(redis, b, ahora = Date.now(), red = {}) {
   const mal = (error, status = 400) => ({ status, body: { error } });
   const existe = async (c) => {
     if (!(c instanceof PorHuella) && (typeof c !== "string" || !LLAVE.test(c))) return false;
@@ -76,27 +95,46 @@ export async function atiende(redis, b, ahora = Date.now()) {
       for (let i = 1; i < out.length; i += 2) { const m = String(out[i + 1]).match(/^(\d+)\|\d+\|([\s\S]*)$/); cambios[out[i]] = { t: +m[1], v: JSON.parse(m[2]) }; }
       return { status: 200, body: { rev: +out[0], cambios } };
     }
-    // Unir una tele: ella pide un código, tú lo confirmas en el móvil y ella recoge la llave.
+    // Unir un aparato. El nuevo (tele o móvil) pide un código; el tuyo lo ve solo si están en la misma red, o lo abre con la cámara, y dice que sí.
+    // Sin ese sí nadie entra: la llave solo la recoge quien guarda el secreto del código.
     case "codigo": {
-      const codigo = String(randomInt(0, 1e6)).padStart(6, "0"), secreto = randomBytes(16).toString("hex");
-      const ok = await redis.set(`par:${codigo}`, `${huella(secreto)}|`, { ex: 600, nx: true });
-      return ok ? { status: 200, body: { codigo, secreto } } : mal("prueba-otra-vez", 503);
+      const secreto = randomBytes(16).toString("hex"), cerca = red.ip && lugar(red.ip), que = b.que === "movil" ? "movil" : "tele";
+      if (cerca) { const l = await esperando(redis, cerca, ahora); if (l.length >= 12) return mal("prueba-otra-vez", 503); }
+      const codigo = String(randomInt(0, 1e6)).padStart(6, "0");
+      if (!(await redis.set(`par:${codigo}`, JSON.stringify({ h: huella(secreto), cerca: cerca || null }), { ex: DURA, nx: true }))) return mal("prueba-otra-vez", 503);
+      if (cerca) { await redis.hset(cerca, { [codigo]: JSON.stringify({ que, t: ahora }) }); await redis.expire(cerca, DURA); }
+      return { status: 200, body: { codigo, secreto, dura: DURA, ...(red.origen && { qr: qr(`${red.origen}/#unir-${codigo}${que === "movil" ? "-movil" : ""}`) }) } };
+    }
+    case "cerca": {
+      if (!(await existe(b.casa))) return mal("casa-no-existe", 404);
+      return { status: 200, body: { l: red.ip ? (await esperando(redis, lugar(red.ip), ahora)).slice(0, 3) : [] } };
     }
     case "unir": {
       if (!CODIGO.test(b.codigo) || !(await existe(b.casa))) return mal("casa-no-existe", 404);
-      const a = await redis.get(`par:${b.codigo}`);
-      if (!a || !String(a).endsWith("|")) return mal("codigo-caducado", 404);
-      await redis.set(`par:${b.codigo}`, a + b.casa, { ex: 120 });
+      const a = par(await redis.get(`par:${b.codigo}`));
+      if (!a || a.casa) return mal("codigo-caducado", 404);
+      await redis.set(`par:${b.codigo}`, JSON.stringify({ ...a, casa: b.casa }), { ex: 120 });
+      if (a.cerca) await redis.hdel(a.cerca, b.codigo);
       return { status: 200, body: { ok: true } };
     }
     case "esperar": {
       if (!CODIGO.test(b.codigo) || !LLAVE.test(b.secreto)) return mal("codigo-caducado", 404);
-      const a = await redis.get(`par:${b.codigo}`);
-      if (!a) return mal("codigo-caducado", 404);
-      const [h, casa] = String(a).split("|");
-      if (!timingSafeEqual(Buffer.from(h), Buffer.from(huella(b.secreto)))) return mal("codigo-caducado", 404);
-      if (casa) await redis.del(`par:${b.codigo}`);
-      return { status: 200, body: { casa: casa || null } };
+      const a = par(await redis.get(`par:${b.codigo}`));
+      if (!a || !timingSafeEqual(Buffer.from(a.h), Buffer.from(huella(b.secreto)))) return mal("codigo-caducado", 404);
+      if (a.casa) await redis.del(`par:${b.codigo}`);
+      return { status: 200, body: { casa: a.casa || null } };
+    }
+    // Un pase para un móvil nuevo: vale una vez y cinco minutos. Una foto del dibujo no sirve después.
+    case "pase": {
+      if (!(await existe(b.casa))) return mal("casa-no-existe", 404);
+      const pase = randomBytes(16).toString("hex");
+      await redis.set(`pase:${huella(pase)}`, b.casa, { ex: PASE });
+      const enlace = `${red.origen || ""}/#entra-${pase}`;
+      return { status: 200, body: { dura: PASE, enlace, qr: qr(enlace) } };
+    }
+    case "entrar": {
+      const casa = LLAVE.test(b.pase) ? await redis.getdel(`pase:${huella(b.pase)}`) : null;
+      return casa ? { status: 200, body: { casa } } : mal("pase-caducado", 404);
     }
     default: return mal("accion");
   }

@@ -79,7 +79,7 @@ final class Puente {
             case "calendarioquita": Calendario.quita(a); break;
             case "ajustes": a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.getPackageName(), null))); break;
             case "abrecalendario": Pantalla.app(a, "com.google.android.calendar"); break;
-            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, "favorito".equals(o.optString("ir")) ? Inicio.CASA + "/favorito.html" : Cuenta.ENTRA)); break;
+            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, o.optString("ir").matches("favorito|extension") ? Inicio.CASA + "/" + o.optString("ir") + ".html" : Cuenta.entra(a))); break;
             case "olvida": Tienda.sesion(a, ""); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
             default:

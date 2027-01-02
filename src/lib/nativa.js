@@ -11,6 +11,7 @@ export const pideVersion = async () => { if (!P) return null; if (!version) { co
 export const TRAE = 6; // desde la 6 se puede traer, paso a paso, la cuenta de Mercadona
 // Desde la 7, Google Calendar va por el propio móvil: un toque y el permiso de Android.
 export const CALENDARIO = 7, calendario = (que, x) => (turno = turno.then(() => { const v = cuando1("calendario"); manda(que, x); return v; })); // de una en una
+export const EXTENSION = 7; // desde la 7, la extensión del navegador puede devolver la cuenta
 export const ACTUALIZA = 4, actualiza = (f) => { oyen.actualiza = f; manda("actualiza"); };
 
 if (P) {

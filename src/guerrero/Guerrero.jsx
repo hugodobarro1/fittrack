@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { animo, nivel, rato, semanasNuevas } from "../lib/niveles.js";
 import { cintas, comidos, sesiones } from "../lib/motor.js";
 import { val } from "../lib/registros.js";
-import { ponLocal, siembra, useLocal } from "../lib/store.js";
+import { DEMO, ponLocal, siembra, useLocal } from "../lib/store.js";
 import { Nombre } from "./Ficha.jsx";
 import "./guerrero.css";
 
@@ -42,5 +42,5 @@ export default function Guerrero({ R, hoy, donde = "" }) {
   if (g.fuera) return null;
   return <><canvas ref={lienzo} className={"guerrero" + (donde && " en-" + donde)} aria-hidden="true" /><canvas ref={ef} className="guerrero-ki" aria-hidden="true" />
     {grito !== null && <p className="sube-nivel" role="status"><small>{g.nombre || "Tu guerrero"} ya es</small>{["Novato", "Aprendiz", "Guerrero", "Maestro", "Leyenda"][grito]}</p>}
-    {!g.nombre && !local.sinNombre && !donde && <Nombre R={R} cerrar={() => ponLocal({ sinNombre: true })} />}</>;
+    {!g.nombre && (DEMO || local.casa && local.sync === "ok") && !local.sinNombre && !donde && <Nombre R={R} cerrar={() => ponLocal({ sinNombre: true })} />}</>;
 }
