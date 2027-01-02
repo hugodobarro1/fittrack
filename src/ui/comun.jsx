@@ -9,7 +9,8 @@ export const Icono = ({ de, ...p }) => { const I = ICONOS[de] || Square; return 
 
 export function useAhora(ms = 20000) {
   const [d, pon] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => pon(new Date()), ms); return () => clearInterval(t); }, [ms]);
+  // Con el móvil dormido el reloj se para: al volver se pone en hora sin esperar, o lo de hoy se apuntaría en ayer.
+  useEffect(() => { const f = () => { if (document.visibilityState === "visible") pon(new Date()); }, t = setInterval(() => pon(new Date()), ms); document.addEventListener("visibilitychange", f); return () => { clearInterval(t); document.removeEventListener("visibilitychange", f); }; }, [ms]);
   return d;
 }
 
@@ -60,17 +61,42 @@ export function Corre({ v }) {
 export const Frase = ({ de }) => <span key={de} className="frase">{String(de).split(" ").map((p, i) => <span key={i}><i style={{ "--i": i }}>{p}</i>{" "}</span>)}</span>;
 
 // ── Hoja inferior ───────────────────────────────────────────────────────────
+// Atrás, en el móvil, cierra la hoja de arriba en vez de cambiar la pantalla de debajo: mientras haya alguna abierta hay un paso de más en el historial.
+// Las que tienen dirección propia (#plan-…) no lo necesitan: atrás ya las quita.
+const abiertas = [], conSitio = /^#(plan|propuesta|unir|acceso|entra|claude|mercadona)(-|$)/, enPaso = () => !!history.state?.hoja;
+let paso = null, alDia; // dónde se puso el paso
+function cuadra() {
+  clearTimeout(alDia);
+  alDia = setTimeout(() => {
+    const hace = abiertas.length > 0 && !conSitio.test(location.hash);
+    if (hace && !enPaso()) { history.pushState({ hoja: true }, ""); paso = location.hash; }
+    else if (!hace && enPaso()) { paso = null; history.back(); }
+  });
+}
+if (typeof window !== "undefined") {
+  addEventListener("popstate", () => { const aqui = paso === location.hash; if (!enPaso()) { paso = null; if (aqui) abiertas.at(-1)?.current(); } cuadra(); });
+  addEventListener("click", (e) => { if (e.isTrusted && e.detail && e.timeStamp - ida < 300) { e.preventDefault(); e.stopPropagation(); } }, true); // por la hora del toque: con el móvil ahogado llega tarde
+  cuadra(); // al recargar con una hoja abierta, el paso se queda sin hoja
+}
+// El segundo toque de un doble toque caía en lo que queda debajo al irse la hoja: guardar abría Apuntar, que está justo detrás.
+let ida = -1e3;
+const calma = () => { ida = performance.now(); };
+// sal.current() cierra la hoja. Devuelve cómo darla de baja.
+export function apila(sal) { abiertas.push(sal); cuadra(); return () => { abiertas.splice(abiertas.indexOf(sal), 1); cuadra(); }; }
+// Lo escrito en una casilla de número: el número, null si está vacía y undefined si no puede ser.
+export const leeNumero = (t, de, a) => { const s = t.trim(), x = parseFloat(s.replace(",", ".")); return !s ? null : x >= de && x <= a ? x : undefined; };
 export function Hoja({ titulo, cerrar, children, pie, entera }) {
-  const ref = useRef(null), velo = useRef(null);
-  useLayoutEffect(() => { const v = velo.current; return () => vete(v); }, []);
+  const ref = useRef(null), velo = useRef(null), sal = useRef(cerrar), [antes] = useState(() => document.activeElement); // antes de que un campo se quede el foco
+  sal.current = cerrar;
+  useLayoutEffect(() => { const v = velo.current; return () => { calma(); vete(v); }; }, []);
   useEffect(() => {
-    const antes = document.activeElement;
-    ref.current?.focus();
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     const fin = vida(ref.current, 90, true);
-    const f = (e) => { if (e.key === "Escape") cerrar(); };
+    const f = (e) => { if (e.key === "Escape" && abiertas.at(-1) === sal) sal.current(); };
     addEventListener("keydown", f);
+    const baja = apila(sal);
     document.documentElement.classList.add("quieto");
-    return () => { fin(); removeEventListener("keydown", f); document.documentElement.classList.remove("quieto"); antes?.focus?.(); };
+    return () => { fin(); removeEventListener("keydown", f); baja(); if (!abiertas.length) document.documentElement.classList.remove("quieto"); antes?.focus?.(); };
   }, []);
   return (
     <div className="velo" onClick={cerrar} ref={velo}>
@@ -98,7 +124,8 @@ export function Mensaje() {
   return <div className="mensaje" role="status">{m && <div key={m.id}><span>{m.texto}</span>{m.antes && <button type="button" onClick={() => { deshaz(m.antes); clearTimeout(tm); msg = null; suena(); }}>Deshacer</button>}</div>}</div>;
 }
 
-export const ir = (r) => { location.hash = r; };
+// Desde una hoja, la pantalla nueva ocupa el paso de la hoja: atrás vuelve a la de antes.
+export const ir = (r) => { if (enPaso() && location.hash !== "#" + r) location.replace("#" + r); else location.hash = r; };
 // Cambiar de pestaña no es ir a otra pantalla: el botón de atrás del móvil sale de la página, no repasa las pestañas.
 export const enSuSitio = (r) => location.replace("#" + r);
 export const Pestanas = ({ ops, v, pon, label }) => (

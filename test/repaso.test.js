@@ -133,9 +133,9 @@ describe("lo que no sale", () => {
     const red = { va: null }, self = { addEventListener: (n, f) => { h[n] = f; }, skipWaiting() {} };
     new Function("self", "caches", "fetch", "location", readFileSync("public/sw.js", "utf8"))(self, { open: async () => ({ put }), match: async () => hay }, () => red.va, { origin: "https://x" });
     const pide = () => { let p; h.fetch({ request: { url: "https://x/", method: "GET", mode: "navigate" }, waitUntil() {}, respondWith: (q) => { p = q; } }); return p; };
-    const buena = { ok: true, clone: () => "k" };
+    const buena = { ok: true, status: 200, clone: () => ({ clone: () => ({ text: async () => "<html>" }) }) };
     red.va = new Promise(() => {}); let p = pide(); await vi.advanceTimersByTimeAsync(2600); expect(await p).toBe("copia");
-    red.va = Promise.resolve(buena); expect(await pide()).toBe(buena); expect(put).toHaveBeenCalled();
+    red.va = Promise.resolve(buena); expect(await pide()).toBe(buena); await vi.advanceTimersByTimeAsync(0); expect(put).toHaveBeenCalled();
     red.va = Promise.reject(new Error("sin red")); expect(await pide()).toBe("copia");
     hay = undefined; red.va = new Promise((s) => setTimeout(() => s(buena), 5000)); p = pide(); await vi.advanceTimersByTimeAsync(6000); expect(await p).toBe(buena);
     vi.useRealTimers();

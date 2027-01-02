@@ -2,10 +2,11 @@
 // El otro lado es android/app/src/main/java/app/hoy/movil/Puente.java. Se carga lo primero: las pantallas miran si se puede dictar al cargarse.
 const P = typeof window !== "undefined" ? window.hoyApp : null;
 export const EN_APP = !!P, ULTIMA = 7; // ULTIMA: la versión de public/hoy.apk (versionCode)
-const oyen = {};
+const oyen = {}, esperan = {};
 let version = null, turno = Promise.resolve();
 export const manda = (que, x = {}) => P.postMessage(JSON.stringify({ que, ...x }));
-export const cuando1 = (ev) => new Promise((f) => { oyen[ev] = f; });
+// Dos pantallas pueden esperar lo mismo a la vez: la respuesta es para todas.
+export const cuando1 = (ev) => new Promise((f) => { (esperan[ev] ||= []).push(f); });
 export const pideVersion = async () => { if (!P) return null; if (!version) { const v = cuando1("hola"); manda("hola"); version = (await v).version; } return version; };
 // Desde la versión 4 la app se actualiza sola. f recibe cómo va: listo, permiso, sinPermiso o error.
 export const TRAE = 6; // desde la 6 se puede traer, paso a paso, la cuenta de Mercadona
@@ -15,7 +16,7 @@ export const EXTENSION = 7; // desde la 7, la extensión del navegador puede dev
 export const ACTUALIZA = 4, actualiza = (f) => { oyen.actualiza = f; manda("actualiza"); };
 
 if (P) {
-  P.onmessage = (e) => { const x = JSON.parse(e.data), f = oyen[x.ev]; f?.(x); };
+  P.onmessage = (e) => { const x = JSON.parse(e.data), l = esperan[x.ev] || []; delete esperan[x.ev]; oyen[x.ev]?.(x); l.forEach((f) => f(x)); };
 
   let oido = null;
   oyen.oido = (x) => {
