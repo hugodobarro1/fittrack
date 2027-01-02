@@ -1,18 +1,40 @@
 // Abre sin conexión: página de la red con copia de respaldo; ficheros con hash, de la copia.
 const C = "hoy-2";
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icono-192.png"]))); self.skipWaiting(); });
-self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
+// Al compilar, vite.config.js pone aquí los ficheros de esta versión: los que hacen falta para abrirla entera y todos los que existen.
+const PIEZAS = [], TODOS = [];
+// Un «no está» puede haberse quedado guardado en el móvil: se pregunta otra vez de verdad.
+const baja = (q) => fetch(q).then((r) => (r.ok ? r : fetch(q, { cache: "reload" })));
+// Primero los trozos y al final la página: la copia sin conexión nunca se queda a medias. Lo que ya estaba no se vuelve a bajar.
+async function guarda() {
+  const c = await caches.open(C), pon = async (u) => { if (u.startsWith("/assets/") && await c.match(u)) return; const r = await baja(u); if (!r.ok) throw new Error(u); await c.put(u, r); };
+  const r = await fetch("/", { cache: "reload" }), h = await r.clone().text(), de = h.match(/\/assets\/index-[^"]+\.js/)?.[0];
+  if (!r.ok || (PIEZAS.length && !PIEZAS.includes(de))) throw new Error("otra versión"); // se ha publicado mientras tanto: lo hará la siguiente
+  await Promise.all(["/manifest.webmanifest", "/icono-192.png", ...PIEZAS].map(pon));
+  await c.put("/", r);
+}
+// Se quedan los ficheros de esta versión y los de la anterior, por si sigue abierta. El resto se borra.
+async function limpia() {
+  for (const k of await caches.keys()) if (k !== C) await caches.delete(k);
+  const c = await caches.open(C), antes = await (await c.match("/ficheros"))?.json(), vale = new Set([...TODOS, ...(antes || [])]);
+  if (!TODOS.length) return;
+  if (antes) for (const q of await c.keys()) { const u = new URL(q.url).pathname; if (u.startsWith("/assets/") && !vale.has(u)) await c.delete(q); }
+  await c.put("/ficheros", new Response(JSON.stringify(TODOS)));
+}
+self.addEventListener("install", (e) => { e.waitUntil(guarda()); self.skipWaiting(); });
+self.addEventListener("activate", (e) => e.waitUntil(limpia().catch(() => {}).then(() => self.clients.claim())));
+// La primera visita baja cosas antes de que esto exista: la página dice cuáles y se guardan también.
+self.addEventListener("message", (e) => { if (e.data?.guarda) e.waitUntil(caches.open(C).then((c) => Promise.all(e.data.guarda.map(async (u) => { if (TODOS.includes(u) && !(await c.match(u))) { const r = await baja(u); if (r.ok) await c.put(u, r); } }))).catch(() => {})); });
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate" && u.pathname !== "/") return; // solo la app: la copia sin conexión es la suya
   if (e.request.mode === "navigate") {
-    // Si la red no contesta en 2,5 s, la copia. La de la red, cuando llegue, queda guardada para la próxima vez.
-    const red = fetch(e.request).then(async (r) => { if (r.ok) { const k = r.clone(); await caches.open(C).then((c) => c.put("/", k)).catch(() => {}); } return r; }), copia = () => caches.match("/");
+    // Si la red no contesta en 2,5 s, la copia. La copia la cambia solo `guarda`, junto con sus trozos.
+    const red = fetch(e.request), copia = () => caches.match("/");
     e.waitUntil(red.catch(() => {}));
     e.respondWith(Promise.race([red, new Promise((s) => setTimeout(s, 2500)).then(copia).then((m) => m || red)]).catch(async () => (await copia()) || Response.error()));
   } else if (u.pathname.startsWith("/assets/")) {
-    e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return r; })));
+    e.respondWith(caches.match(e.request).then((m) => m || baja(e.request).then((r) => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(C).then((c) => c.put(e.request, k)).catch(() => {})); } return r; })));
   }
 });
 // Un aviso: se enseña con sus botones. Al tocarlo se abre la app en su sitio; con un botón se contesta sin abrirla.

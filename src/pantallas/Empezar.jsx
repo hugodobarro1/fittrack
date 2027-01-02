@@ -12,7 +12,7 @@ import { Google } from "./ConectaCalendario.jsx";
 
 const VERCEL = "https://vercel.com/hugodobarro1-2860s-projects/fittrack";
 const A = ({ a, children }) => <a href={a} target="_blank" rel="noreferrer">{children}</a>;
-let instala = null; // Chrome avisa una vez, al cargar, de que la app se puede instalar
+let instala = window.instala || null; // Chrome avisa una vez, al cargar, de que la app se puede instalar
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instala = e; });
 
 // Todo lo que hay que hacer una sola vez, de uno en uno. Lo que se puede comprobar se marca solo.
