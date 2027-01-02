@@ -18,7 +18,7 @@ function Pregunta({ codigo, que, cerrar, no }) {
   const si = async () => { ponE(true); try { await api("casa", { accion: "unir", casa: estadoLocal().casa, codigo }); di(movil ? "Móvil unido" : "Tele unida"); cerrar(); } catch (e) { fallo(e); ponE(false); if (e.codigo === "codigo-caducado") cerrar(); } };
   return <Hoja titulo={movil ? "¿Este móvil es tuyo?" : "¿Esta tele es tuya?"} cerrar={no} pie={<><button type="button" className="sec" onClick={no}>No</button><button type="button" className="pri" disabled={esp} onClick={si}>{esp ? "Uniendo…" : "Sí, unir"}</button></>}>
     <p>{movil ? "Un móvil" : "Una tele"} quiere entrar en tu casa. Di que sí solo si enseña este número:</p>
-    <p className="codigo numero">{junta(codigo)}</p><p className="flojo chico">Podrá ver y cambiar todo lo tuyo.</p></Hoja>;
+    <p className="codigo cifras6">{junta(codigo)}</p><p className="flojo chico">Podrá ver y cambiar todo lo tuyo.</p></Hoja>;
 }
 
 // Siempre atento: si hay una tele o un móvil esperando en tu misma wifi, pregunta. En un móvil sin casa, es él quien pide entrar.
@@ -64,7 +64,7 @@ export function Entrar({ cerrar }) {
   const llave = pega?.match(/(?:^|acceso-)([a-f0-9]{32})\s*$/)?.[1];
   return <Hoja titulo="Entra en tu casa" cerrar={cerrar}>
     <p>Abre Hoy en tu otro móvil, con la misma wifi, y di que sí. Comprueba que pone este número:</p>
-    <p className="codigo numero">{c ? junta(c.codigo) : "···"}</p>{mal && <p className="ojo" role="status">{mal}</p>}
+    <p className="codigo cifras6">{c ? junta(c.codigo) : "···"}</p>{mal && <p className="ojo" role="status">{mal}</p>}
     <h3>¿No te sale allí?</h3><p>Apunta a este dibujo con la cámara del otro móvil.</p><Qr de={c?.qr} n="Dibujo para la cámara del otro móvil" />
     {pega === null ? <button type="button" className="enlace" onClick={() => ponPe("")}>Ya no tengo el otro móvil</button>
       : <><p>Pega aquí el enlace de acceso que guardaste:</p><form className="apunta" onSubmit={(e) => { e.preventDefault(); cerrar(); ir("acceso-" + llave); }}><input id="pega-acceso" value={pega} onChange={(e) => ponPe(e.target.value.trim())} aria-label="Enlace de acceso" autoComplete="off" /><button type="submit" className="pri" disabled={!llave}>Seguir</button></form></>}</Hoja>;
@@ -81,7 +81,7 @@ export function Entra({ pase }) {
   }, []);
   const cerrar = () => ir("hoy"), T = { va: "Entrando…", ya: "Este móvil ya estaba en tu casa.", si: "Este móvil ya está en tu casa, con todo lo tuyo.", caduco: "Ese dibujo ya no vale: dura cinco minutos y sirve una vez. Saca otro en tu móvil de siempre.", red: "No hay conexión. Vuelve a apuntar con la cámara." };
   return <Hoja titulo="Tu casa" cerrar={cerrar} pie={v !== "va" && <button type="button" className="pri" onClick={cerrar}>Ir a Hoy</button>}><p role="status" className={v === "si" ? "bien" : ""}>{v === "si" && <CircleCheck size={18} />}{T[v]}</p>
-    {v === "si" && ANDROID && !EN_APP && <p>Estás en el navegador. Si la quieres como app, está en <a href="#ajustes">Ajustes</a>.</p>}</Hoja>;
+    {v === "si" && ANDROID && !EN_APP && <p>Estás en el navegador. Si la quieres como app, está en <a href="#ajustes-app">Ajustes</a>.</p>}</Hoja>;
 }
 
 // La cámara de tu móvil ha leído el dibujo de una tele o de un móvil nuevo

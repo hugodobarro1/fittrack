@@ -99,6 +99,11 @@ export function Mensaje() {
 }
 
 export const ir = (r) => { location.hash = r; };
+// Cambiar de pestaña no es ir a otra pantalla: el botón de atrás del móvil sale de la página, no repasa las pestañas.
+export const enSuSitio = (r) => location.replace("#" + r);
+export const Pestanas = ({ ops, v, pon, label }) => (
+  <div className="subs" role="group" aria-label={label}>{ops.map(([id, n, , punto]) => <button type="button" key={id} aria-pressed={v === id} onClick={() => pon(id)}>{n}{punto && <i aria-label="hay algo pendiente" />}</button>)}</div>
+);
 export const Demo = () => (DEMO ? <p className="nota">Datos de ejemplo para que la pruebes. Nada de esto es tuyo todavía.</p> : null);
 export const Contador = ({ v, pon, min = 0, max = 99, label }) => (
   <div className="contador" role="group" aria-label={label}>

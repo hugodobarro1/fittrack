@@ -17,7 +17,7 @@ export default function MusicaAjustes() {
     return () => document.removeEventListener("visibilitychange", f);
   }, [L.casa]);
   if (DEMO) return <p className="flojo">Toca la pestaña negra de arriba. Las canciones son inventadas y no suenan. En tu app manda sobre tu Spotify.</p>;
-  if (!L.casa) return <p className="flojo">Primero crea tu casa, aquí arriba.</p>;
+  if (!L.casa) return <p className="flojo">Primero crea <a href="#ajustes-conexiones-teles">tu casa</a>.</p>;
   if (!d) return <p className="flojo">Mirando si está conectado…</p>;
   const entra = async (cliente) => { ponE(true); try { await conecta(cliente); } catch (e) { falla(e); } ponE(false); }, dias = d.hasta ? Math.max(0, Math.ceil((d.hasta - Date.now()) / 86400e3)) : 0;
   return <>

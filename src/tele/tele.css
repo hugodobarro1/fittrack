@@ -43,7 +43,7 @@
 /* Cocinar */
 .receta .fig{height:15em}.receta .de{width:58%}.cuerpo h2.paso{font-size:4em;line-height:1.14;margin:.3em 0}.ing{font-size:1.55em;border-top:1px solid #dcdcdc;padding:.45em 0;overflow:hidden}.ing small{float:right;color:#676767}.receta .vent{max-height:17em;margin-top:1em}
 /* Unir */
-.unir{text-align:center;padding-top:16em}.unir.dos{text-align:left;padding:0 6em}.unir .iz{width:56%}.unir .de{text-align:center}.unir h2{font-size:4.4em;line-height:1.08;margin-bottom:.6em;font-weight:600}.codigo{font-size:9.5em;font-weight:600;letter-spacing:.02em;line-height:1.2;white-space:nowrap}.qr{width:24em;height:24em;margin:0 auto 1.4em;background:#dededa}.qr svg{display:block;width:100%;height:100%;fill:#000}
+.unir{text-align:center;padding-top:16em}.unir.dos{text-align:left;padding:0 6em}.unir .iz{width:56%}.unir .de{text-align:center}.unir h2{font-size:4.4em;line-height:1.08;margin-bottom:.6em;font-weight:600}.codigo{font-size:7.6em;font-weight:600;letter-spacing:.02em;line-height:1.2;white-space:nowrap}.qr{width:24em;height:24em;margin:0 auto 1.4em;background:#dededa}.qr svg{display:block;width:100%;height:100%;fill:#000}
 /* Oscuro */
 .osc{background:#000;color:#dededa}.osc .cab,.osc .sub,.osc small,.osc .fl,.osc .luego,.osc .urge,.osc .cols3 i,.osc .cita i{color:#a6a6a4}.osc .dib,.osc .gr svg,.osc .camino,.osc .camino .si{stroke:#dededa}.osc .camino .falta{stroke:#555}.osc .camino .com{stroke:#8a8a8a}.osc .camino .com.si{stroke:#dededa}.osc .fig img{-webkit-filter:invert(.957);filter:invert(.957)}.osc .barra i{background:#333}.osc .barra b{background:#dededa}.osc .gr .lin,.osc .dias .dia,.osc .cita,.osc .ing{border-color:#333}
 /* El entreno: negro, a brochazos y con su letra */
