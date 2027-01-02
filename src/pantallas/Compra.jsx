@@ -31,7 +31,7 @@ function Foto({ R, x }) {
       {hay && <button type="button" className="sec" onClick={() => di("Foto quitada", escribe({ [claveFoto(x)]: null }))}>Quitar</button>}</div></div>;
 }
 function Detalle({ R, x, cerrar }) {
-  const a = ALIMENTOS[x.id], u = a?.u, por = u ? u[2] : 1, [p, pon] = useState(a ? coma(Math.round((x.euros / x.env) * 100) / 100) : ""), [n, ponN] = useState(x.env), [trae, ponT] = useState(a ? coma(a.env.g / por) : "");
+  const a = ALIMENTOS[x.id], u = a?.u, por = u ? u[2] : 1, [p, pon] = useState(a ? (x.euros / x.env).toFixed(2).replace(".", ",") : ""), [n, ponN] = useState(x.env), [trae, ponT] = useState(a ? coma(a.env.g / por) : "");
   const num = (t) => parseFloat(t.replace(",", ".")), g = Math.round(n * num(trae) * por);
   if (!a) return <Hoja titulo={x.n} cerrar={cerrar} pie={x.mano && <button type="button" className="sec" onClick={() => { di("Quitado", escribe({ ["compra/" + x.id]: null })); cerrar(); }}>Quitar de la lista</button>}><Foto R={R} x={x} />{x.mano && <p className="flojo">La foto se queda guardada para la próxima vez que lo apuntes.</p>}</Hoja>;
   return <Hoja titulo={x.n} cerrar={cerrar} pie={<button type="button" className="pri" disabled={!(g > 0 && g < 5e4)} onClick={() => { di(`${x.n}, en casa`, A.comprado(x, g)); cerrar(); }}>En casa{g > 0 ? `, ${cantidad(x.id, g)}` : ""}</button>}>
@@ -39,7 +39,7 @@ function Detalle({ R, x, cerrar }) {
     {aguanta(x.id) > 0 && <p className="ojo">{x.frio ? may(x.frio) + ". " : ""}Lo que no uses en {aguanta(x.id)} días, al congelador.</p>}
     <div className="fila"><span><b>He cogido</b><small>envases</small></span><Contador v={n} min={1} max={20} label="envases" pon={ponN} /></div>
     <label>Cada uno trae, en {u ? "unidades" : a.ml ? "mililitros" : "gramos"}<input id="trae" inputMode="decimal" value={trae} onFocus={(e) => e.target.select()} onChange={(e) => ponT(e.target.value)} /></label>
-    <button type="button" className="sec ancho" onClick={() => { di(`${x.n}: ya tenías`, A.yaTengo(x)); cerrar(); }}>Ya tengo suficiente en casa</button>
+    <button type="button" className="sec ancho tengo" onClick={() => { di(`${x.n}: ya tenías`, A.yaTengo(x)); cerrar(); }}>Ya tengo suficiente en casa</button>
     <p className="flojo">Para {x.usos.slice(0, 3).map(bajo).join(", ")}{x.usos.length > 3 ? ` y ${x.usos.length - 3} más` : ""}.</p>
     <label>Lo que te cuesta ({a.env.n}), en euros<input id="precio" inputMode="decimal" value={p} onChange={(e) => pon(e.target.value)} /></label>
     <button type="button" className="sec" disabled={!(num(p) >= 0)} onClick={() => { di("Precio guardado", escribe({ ["precio/" + x.id]: num(p) })); cerrar(); }}>Guardar precio</button>
