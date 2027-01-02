@@ -271,3 +271,4 @@ body:has(.hoja.entera) .mensaje.mensaje.mensaje{top:auto;bottom:calc(92px + env(
 .flechas .enlace{min-width:48px;justify-content:center}.supl a{padding-block:10px}
 .recuerdos button,.mejoras span,.hechos b,.platos b{overflow-wrap:anywhere}
 .dos .sec{padding-inline:10px}@media(max-width:380px){.quien{gap:8px}.quien button{font-size:12.5px;letter-spacing:-.02em}}
+.tengo{margin:14px 0 18px}

@@ -51,14 +51,14 @@
     },
     compra: function (p) {
       if (!p.total) return '<div class="solo"><h2 class="g' + en(1) + '">No te falta nada</h2></div>';
-      return '<h2 class="' + en(1) + '">Compra <small>' + p.total + (p.total === 1 ? " cosa" : " cosas") + '</small></h2>' + ventana('<div class="gr">' + lista(p.l, function (x, k) { return '<div class="cel' + en(k + 2) + '">' + linea(x, '<svg viewBox="6 6 60 60">' + (x.dib || "") + "</svg><b" + (x.ya ? ' class="marca"' : "") + ">" + e(x.n) + "</b><small>" + e(x.texto) + "</small>", "") + "</div>"; }) + "</div>", "cesta");
+      return '<h2 class="' + en(1) + '">Compra <small>' + p.total + (p.total === 1 ? " cosa" : " cosas") + '</small></h2>' + ventana('<div class="gr">' + lista(p.l, function (x, k) { return '<div class="cel' + en(k + 2) + '">' + linea(x, '<svg viewBox="6 6 60 60">' + (x.dib || "") + "</svg><b" + (x.ya || x.n.length > 20 ? ' class="' + (x.ya ? "marca" : "") + (x.n.length > 20 ? " lg" : "") + '"' : "") + ">" + e(x.n) + "</b><small>" + e(x.texto) + "</small>", "") + "</div>"; }) + "</div>", "cesta");
     },
     calendario: function (p) {
       return '<div class="dias">' + lista(p.dias, function (d, i) { return '<div class="dia' + en(i + 1) + '"><p' + (i ? "" : ' class="marca"') + ">" + e(d.n) + '</p><p class="num">' + d.d + "</p>" + ventana(lista(d.l, function (x) { return '<div class="cita"><i>' + e(x.hora || "Todo el día") + "</i><b" + (x.ev ? "" : ' class="fl"') + ">" + e(x.n) + "</b></div>"; }) || '<div class="cita fl">Libre</div>') + "</div>"; }) + "</div>";
     },
     entreno: function (p) {
-      return dos('<div class="tras">' + brocha(1) + "</div>" + (p.fig ? fig(p.fig) : dib(p.dib)), '<p class="' + en(1) + '"><span class="tira">' + brocha(0) + "<span>" + (p.hecho ? "Hoy, hecho. " : "") + e(p.cuando) + '</span></span></p><h2 class="g gas' + en(2) + '">' + e(p.n) + '</h2><p class="sub' + en(3) + '">' + e(p.sub) + "</p>" +
-        ventana(lista(p.l, function (x, k) { return '<div class="ej' + en(k + 3) + '"><b>' + e(x.n) + "</b><small>" + e(x.texto) + "</small></div>"; })) + (p.hacer ? boton(p.hacer, p.boton || "Empezar", "pri") : ""), "ent");
+      return dos('<div class="tras">' + brocha(1) + "</div>" + (p.fig ? fig(p.fig) : dib(p.dib)), '<p class="' + en(1) + '"><span class="tira">' + brocha(0) + "<span>" + (p.hecho ? "Hoy, hecho. " : "") + e(p.cuando) + '</span></span></p><h2 class="g gas' + (p.n.length > 24 ? " mlar" : p.n.length > 14 ? " lar" : "") + en(2) + '">' + e(p.n) + '</h2><p class="sub' + en(3) + '">' + e(p.sub) + "</p>" +
+        (p.hacer ? boton(p.hacer, p.boton || "Empezar", "pri") : "") + ventana(lista(p.l, function (x, k) { return '<div class="ej' + en(k + 3) + '"><b>' + e(x.n) + "</b><small>" + e(x.texto) + "</small></div>"; })), "ent");
     }
   };
 
@@ -86,7 +86,7 @@
     },
     receta: function (d) {
       var ult = d.paso >= d.de - 1;
-      return dos('<div class="flota">' + dib(d.dib, true) + "</div><h3>" + e(d.n) + '</h3><p class="sub">' + e(d.cuantas) + ", " + d.min + " min</p>" + ventana(lista(d.ing, function (i) { return '<div class="ing"><b>' + e(i.n) + "</b><small>" + e(i.c) + "</small></div>"; })), '<p class="sub">Paso ' + (d.paso + 1) + " de " + d.de + (d.quedan > 0 ? '<b class="queda" data-resta="quedan"></b>' : "") + '</p><h2 class="paso">' + e(d.texto) + "</h2>" + (d.quedan > 0 ? "<p>" + boton({ que: "quita" }, "Quitar el tiempo") + "</p>" : d.crono ? "<p>" + boton({ que: "crono", min: d.crono }, "Poner " + d.crono + " min") + "</p>" : "") +
+      return dos('<div class="flota">' + dib(d.dib, true) + "</div><h3>" + e(d.n) + '</h3><p class="sub">' + e(d.cuantas) + ", " + d.min + " min</p>" + ventana(lista(d.ing, function (i) { return '<div class="ing"><b>' + e(i.n) + "</b><small>" + e(i.c) + "</small></div>"; })), '<p class="sub">Paso ' + (d.paso + 1) + " de " + d.de + (d.quedan > 0 ? '<b class="queda" data-resta="quedan"></b>' : "") + '</p><h2 class="paso' + (d.texto.length > 190 ? " mlar" : d.texto.length > 130 ? " lar" : "") + '">' + e(d.texto) + "</h2>" + (d.quedan > 0 ? "<p>" + boton({ que: "quita" }, "Quitar el tiempo") + "</p>" : d.crono ? "<p>" + boton({ que: "crono", min: d.crono }, "Poner " + d.crono + " min") + "</p>" : "") +
         (d.paso ? boton({ que: "paso", mas: -1 }, "Atrás") : "") + (ult ? boton({ que: "cocinado" }, "Ya está hecho", "ok", " data-primero") : boton({ que: "paso", mas: 1 }, "Siguiente", "ok", " data-primero")) + boton({ que: "salir" }, "Salir"), "rec");
     }
   };
@@ -144,7 +144,7 @@
     function abre(x) { abierto = x; sal = false; junta(); if (!x) { pase = 0; cambio = t(); } if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }
     // Título, 3, 2, 1 y el grito. Cualquier botón la salta.
     function cuenta(titulo, fin) {
-      var pasos = [['<div class="ban"></div><b>' + e(titulo) + "</b>", 1000], [3, 800], [2, 800], [1, 800], ['<div class="ban pin"></div><b class="ne">' + e(fin) + "</b>", 1250]], i = 0;
+      var pasos = [['<div class="ban"></div><b' + (titulo.length > 14 ? ' class="lg"' : "") + ">" + e(titulo) + "</b>", 1000], [3, 800], [2, 800], [1, 800], ['<div class="ban pin"></div><b class="ne">' + e(fin) + "</b>", 1250]], i = 0;
       (function va() {
         if (i >= pasos.length) { grito.innerHTML = ""; grito.className = "grito"; contando = null; late(); return; }
         var p = pasos[i++]; grito.className = "grito on"; grito.innerHTML = (i > 1 ? '<div class="mancha m' + i + '"></div>' : "") + (typeof p[0] === "number" ? '<img class="gol" src="/tele/g' + p[0] + '.png" alt="' + p[0] + '">' : p[0]);
@@ -201,7 +201,7 @@
       if (!datos || sale) return;
       if (pase >= cuantos(V)) pase = 0;
       var f = foco(), dentroF = f && caja.contains(f) && clave(f.getAttribute("data-hacer")), h, i, b, x = null;
-      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : sal ? salida(V) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
+      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : sal ? salida(V) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso && V.pases[pase].t !== "entreno" ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
       if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<button type="button" class="ir' + (k === pase ? " es" : "") + '" style="width:' + (100 / V.pases.length) + '%" data-hacer="' + e(JSON.stringify({ que: "ve", i: k })) + '"><i><b class="' + (k === pase ? "va" : "") + '"></b></i><span>' + e(NOMBRE[q.t]) + "</span></button>"; }); } } else { barra.innerHTML = ""; barra._n = ""; }
       if (h === puesto && !entra) { if (quieta) compas(); return; }
@@ -213,7 +213,7 @@
       b = botones(); if (dentroF) { for (i = 0; i < b.length; i++) if (clave(b[i].getAttribute("data-hacer")) === dentroF) x = b[i]; if (!x && indice >= 0 && V.modo === "pases") x = b[Math.min(indice, b.length - 1)]; }
       if (musica()) return;
       if (!x) x = cuerpo.querySelector("[data-primero]");
-      if (!x && V.curso && V === datos && t() - toco > 25000) x = cab.querySelector("button"); if (x) x.focus(); caja.scrollTop = 0; cuerpo.scrollTop = 0;
+      if (!x && V.curso && V === datos && t() - toco > 25000) x = cab.querySelector("button") || cuerpo.querySelector(".pri"); if (x) x.focus(); caja.scrollTop = 0; cuerpo.scrollTop = 0;
     }
     function a(k) { // cambia de pantalla
       if (sale || !datos) return; sale = true; cuerpo.className += " fuera"; 

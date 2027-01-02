@@ -137,3 +137,17 @@
 .tz .na{font-size:2.5em;line-height:1.15;color:#a6a6a4;letter-spacing:-.02em}.tz.ap{color:#737371}.tz.ap .na{color:#737371}.tz.rj .et{color:#c0453b}.osc .tz .de1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.15em}.tz .mi{float:left;width:6em;height:6em;margin:-.6em 1.6em 1em 0;fill:none;stroke:#8f8f8d;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}
 .tz .dib{width:24em;height:24em;stroke:#8f8f8d;stroke-width:.55}.quieta .entra .ct,.quieta .entra .cc{-webkit-animation:asoma3 1.8s both;animation:asoma3 1.8s both}@-webkit-keyframes asoma3{from{opacity:0}}@keyframes asoma3{from{opacity:0}}
 .quieta .entra .pl{-webkit-animation:plu 1.3s .9s cubic-bezier(.5,0,.15,1) both;animation:plu 1.3s .9s cubic-bezier(.5,0,.15,1) both}@-webkit-keyframes plu{from{width:0}}@keyframes plu{from{width:0}}
+
+/* Repaso del 2 de enero: que todo quepa, con margen de sobra, y que el mando se vea sin encender rellenos */
+.cab,.barra{left:5.5em;right:5.5em}.cuerpo{left:5.5em;right:5.5em}.barra .ir,.cruz{font-size:1em}
+.roto{bottom:auto;top:1.9em;left:0;right:0;text-align:center;font-size:1.5em}
+.neg .cuerpo.entreno h2.lar{font-size:5.3em}.neg .cuerpo.entreno h2.mlar{font-size:3.9em}.entreno .vent{max-height:8.6em;margin-top:1.1em}.entreno .mlar~.vent{max-height:4.5em}.entreno .pri{font-size:2.8em}.entreno .dos .fig{height:30em}
+.osc .lin:before{background:#cdb912}.mando.osc .lin:focus:before{width:.28em}.mando.osc .lin:focus,.mando.osc .lin:focus b,.mando.osc .lin:focus i,.mando.osc .lin:focus small{color:#f1f1ec!important}.mando.osc .lin:focus svg{stroke:#f1f1ec!important}
+.mando.osc .cuerpo button.ok:focus,.mando.osc .receta button:focus,.mando.osc .toast button:focus{background:none;color:#e9d21a;border-color:#e9d21a!important}
+.neg .cinta .crono{font-size:9em}.neg .cinta .tr{margin-top:.9em}.neg .cinta .pri.gris,.mando.neg .cinta .pri.gris:focus{font-size:1.75em}
+.osc .receta button{border:1px solid #6f6f6d}.osc .receta button.ok{border:2px solid #dededa!important}.receta .fig{height:12em}.receta .vent{max-height:13em}.cuerpo h2.paso{font-size:3.6em}.cuerpo h2.paso.lar{font-size:2.7em}
+.rota{width:14.6em}.camino{height:17em}.dia .abajo{top:21.4em}.cols3 .lin{line-height:1.2}.cols3>div:nth-child(odd){clear:left}.gr .lin{height:6.5em}.grito b.lg{font-size:5.8em}
+.unir{-webkit-animation:pasea 90s linear infinite;animation:pasea 90s linear infinite}
+.toast{margin-left:-17em}.toast b{line-height:2.1;vertical-align:top}.cols3 .lin{text-overflow:ellipsis}.cols3 .lin{font-size:1.65em}.cols3 .lin b{max-width:15.5em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.gr .lin b{max-width:9.9em}.gr .lin b.lg{font-size:1.95em;line-height:1.55;max-width:12.6em}.cuerpo h2.paso.mlar{font-size:2.25em}
+.receta button,.tv .receta button.ok{font-size:1.7em;padding:.5em 1.15em;margin-right:.45em}
