@@ -26,7 +26,7 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 6, MICRO = 21, AVISOS = 22;
+    static final int VERSION = 7, MICRO = 21, AVISOS = 22, CALENDARIO = 23;
     private final Inicio a;
     private final FrameLayout caja;
     private final Actualiza nueva;
@@ -73,6 +73,12 @@ final class Puente {
             case "recoge": Avisos.recoge(a, null); break;
             case "app": Pantalla.app(a, Tienda.app(o.optString("t"))); break;
             case "cuenta": cuenta(); break;
+            case "calendariopermiso": if (Calendario.permitido(a)) calendario(false, false); else a.requestPermissions(Calendario.PERMISOS, CALENDARIO); break; // Android los junta en una sola pregunta
+            case "calendario": case "calendariolee": Calendario.pon(a, o.optString("casa")); calendario(true, "calendario".equals(o.optString("que"))); break;
+            case "calendarioen": Calendario.elige(a, o.optLong("id")); calendario(true, false); break;
+            case "calendarioquita": Calendario.quita(a); break;
+            case "ajustes": a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.getPackageName(), null))); break;
+            case "abrecalendario": Pantalla.app(a, "com.google.android.calendar"); break;
             case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, "favorito".equals(o.optString("ir")) ? Inicio.CASA + "/favorito.html" : Cuenta.ENTRA)); break;
             case "olvida": Tienda.sesion(a, ""); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
@@ -86,7 +92,25 @@ final class Puente {
         return false;
     }
 
+    /** Mira el calendario, con una vuelta entera o no, y le cuenta a la página cómo ha ido. */
+    private void calendario(boolean vuelta, boolean ya) {
+        Avisos.HILO.execute(() -> {
+            String error = "";
+            org.json.JSONArray l = new org.json.JSONArray();
+            try {
+                if (ya) Calendario.refresca(a);
+                if (vuelta) Calendario.vuelta(a);
+                l = Calendario.cuentas(a);
+                if (l.length() == 0) error = "sin-calendarios";
+            } catch (Calendario.Fallo e) { error = e.getMessage(); } catch (Exception e) { error = "sin-red"; }
+            String mal = error;
+            org.json.JSONArray en = l;
+            a.runOnUiThread(() -> { if (vuelta && mal.isEmpty()) Avisos.programa(a); di("calendario", "error", mal, "cuentas", en); });
+        });
+    }
+
     void permiso(int q, boolean si) {
+        if (q == CALENDARIO) { if (si) calendario(false, false); else di("calendario", "error", a.shouldShowRequestPermissionRationale(Calendario.PERMISOS[0]) ? "sin-permiso" : "nunca"); }
         if (q == MICRO) { if (si) escucha(); else { di("oido", "error", "not-allowed"); di("oido", "fin", true); } }
         if (q == AVISOS) { if (si) Avisos.programa(a); di("avisos", "si", si, "app", si ? Avisos.id(a) : ""); }
     }

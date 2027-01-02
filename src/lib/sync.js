@@ -1,6 +1,7 @@
 import { DEMO, alEscribir, escribe, estadoLocal, marcaEnviados, pendientes, ponLocal, recibe, todoPendiente } from "./store.js";
 import { val } from "./registros.js";
 import { estado } from "./store.js";
+import { CALENDARIO, calendario, EN_APP, manda, pideVersion } from "./nativa.js";
 
 export async function api(ruta, cuerpo) {
   const r = await fetch("/api/" + ruta, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
@@ -30,7 +31,8 @@ export async function sincroniza() {
   } catch (e) { if (estadoLocal().sync !== e.codigo) ponLocal({ sync: e.codigo || "sin-red" }); }
   enCurso = false;
   // Lo de la agenda que aún no está en Google sale en cuanto el servidor lo tiene.
-  if (estadoLocal().sync === "ok" && Object.entries(estado()).some(([k, r]) => r.v !== null && /^(evento|gcambio)\//.test(k))) leeGoogle(false, 8e3);
+  // Si el puente es el móvil, desde otra pantalla no se puede meter prisa.
+  if (estadoLocal().sync === "ok" && (EN_APP || !val(estado(), "cfg/google", {})?.movil) && Object.entries(estado()).some(([k, r]) => r.v !== null && /^(evento|gcambio)\//.test(k))) leeGoogle(false, 8e3);
   if (otra) { otra = false; sincroniza(); }
 }
 
@@ -44,15 +46,43 @@ export async function creaCasa() {
 }
 export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa }); await sincroniza(); }
 
+// Con la app de Android, quien habla con Google es el móvil: se le pide una vuelta y luego se lee lo que ha dejado en el servidor.
 let google = 0;
-export async function leeGoogle(forzar, cada = 10 * 60e3) {
-  const { casa } = estadoLocal(), hay = val(estado(), "cfg/google", {}).clave;
-  if (!hay || !casa || DEMO || (!forzar && Date.now() - google < cada)) return;
+const puente = async () => EN_APP && (await pideVersion()) >= CALENDARIO;
+const fallo = (codigo) => Object.assign(new Error(codigo), { codigo });
+async function vueltaMovil(que, x) {
+  const r = await calendario(que, x);
+  if (r.error) throw fallo(r.error);
+  ponLocal({ calendarios: r.cuentas });
+}
+export async function leeGoogle(forzar, cada = 10 * 60e3, [que, x] = ["calendariolee"]) {
+  const { casa } = estadoLocal(), cfg = val(estado(), "cfg/google");
+  if (!cfg || !casa || DEMO) return;
+  const mio = cfg.movil && (await puente()); // leer el propio móvil no cuesta nada: se mira más a menudo
+  if (!forzar && Date.now() - google < (mio ? Math.min(cada, 60e3) : cada)) return;
   google = Date.now();
   try {
+    if (mio) await vueltaMovil(forzar && !x ? "calendario" : que, x || { casa });
     const j = await api("google", { casa, forzar: !!forzar });
     ponLocal({ google: j.eventos, googleError: null });
-  } catch (e) { ponLocal({ googleError: e.codigo }); if (forzar) throw e; }
+  } catch (e) { ponLocal({ googleError: e.codigo || "sin-red" }); if (forzar) throw e; }
+  if (mio) sincroniza(); // lo que ya está en Google deja de estar pendiente aquí
+}
+// Un toque: Android pregunta, y si dices que sí queda conectado. Si algo falla, todo se queda como estaba.
+export async function conectaMovil() {
+  const { casa } = estadoLocal(), p = await calendario("calendariopermiso");
+  if (p.error) throw fallo(p.error);
+  const antes = escribe({ "cfg/google": { movil: Date.now() } });
+  try {
+    for (let i = 0; i < 40 && pendientes()["cfg/google"]; i++) { await sincroniza(); await new Promise((f) => setTimeout(f, 250)); }
+    if (pendientes()["cfg/google"]) throw fallo("sin-red");
+    ponLocal({ googleError: null });
+    await leeGoogle(true);
+  } catch (e) { manda("calendarioquita"); escribe(antes); ponLocal({ googleError: null }); throw e; }
+}
+export function quitaGoogle() {
+  puente().then((si) => si && manda("calendarioquita"));
+  escribe({ "cfg/google": null }); ponLocal({ google: null, googleError: null, calendarios: null });
 }
 
 export function arranca() {

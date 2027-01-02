@@ -9,17 +9,17 @@ import { ACTUALIZA, actualiza, EN_APP, pideVersion, ULTIMA } from "../lib/nativa
 import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
-import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
+import { api, creaCasa, entraEnCasa, sincroniza } from "../lib/sync.js";
 import { lista, porRestaurar, val } from "../lib/registros.js";
 import { conCuenta } from "../lib/cuenta.js";
 import { enlaces } from "../lib/copia-github.js";
-import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
 import { abre, aplica, cierra, apartados, informe, revisa, soloNuevo } from "../lib/plan.js";
 import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
 import { AGENTES } from "../lib/agentes.js";
+import { Google } from "./ConectaCalendario.jsx";
 import { Puesta, useCuenta } from "./TraerCuenta.jsx";
 import { Mejoras } from "./Memoria.jsx";
 import { SLOTS } from "../data/recetas.js";
@@ -29,7 +29,7 @@ import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
 export const FALLOS = {
   "falta-almacen": "Falta el almacén en Vercel. Es un paso de una sola vez.", "sin-servidor": "Esta versión no tiene servidor.", "casa-no-existe": "Esta casa ya no existe en el servidor.",
   "no-caben-mas-casas": "Ya hay una casa creada. Entra con tu enlace de acceso.", "sin-avisos": "Este navegador no admite avisos. Usa Chrome.", "avisos-bloqueados": EN_APP ? "Los avisos están bloqueados. Permítelos en los ajustes del móvil, en Aplicaciones, Hoy." : "Los avisos están bloqueados. Permítelos en los ajustes de esta página en Chrome.",
-  "codigo-caducado": "Ese código ha caducado. Mira el que sale ahora en la pantalla.", "url-no-valida": "Esa dirección no es la del guion: tiene que acabar en /exec.", "clave-google": "El guion de Google es de otra conexión. Copia el texto otra vez y vuelve a publicarlo.", "google-no-responde": "Google no responde. Prueba en un rato.",
+  "codigo-caducado": "Ese código ha caducado. Mira el que sale ahora en la pantalla.",
 };
 const fallo = (e) => di(FALLOS[e.codigo] || "No hay conexión. Prueba otra vez.");
 
@@ -153,17 +153,6 @@ export function Cuenta({ R, codigo = "" }) {
     <p className="flojo chico">Autoriza solo un código que hayas pedido tú. Podrá ver y cambiar tus datos, pero no la conexión con Google ni tu enlace de acceso.</p>
     {h.length > 0 && <><h3>Lo último que ha cambiado</h3><ul className="hechos">{h.slice(0, 6).map((x) => { const c = deshace(R, x.id); return <li key={x.id}><span><b>{x.dicho.split("\n")[0]}</b><small>{cuando(x.fecha, iso(new Date()))}</small></span>{c && <button type="button" className="enlace" onClick={() => di("Deshecho", escribe(c))}>Deshacer</button>}</li>; })}</ul></>}
     {d?.desde && <button type="button" className="enlace peligro" onClick={() => api("permiso/conexion", { casa: L.casa, corta: true }).then(() => { ponD({}); di("Desconectada"); }, fallo)}>Desconectar</button>}</>;
-}
-
-export function Google({ R }) {
-  const L = useLocal(), cfg = val(R, "cfg/google", {}), [t, pon] = useState(""), [esp, ponE] = useState(false), clave = useRef(null);
-  clave.current ||= [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
-  if (DEMO) return <p className="flojo">En tu app, lo que pongas aquí aparece en Google Calendar, y al revés, sin que tengas que confirmar nada. Los eventos de Google que ves ahora son de ejemplo.</p>;
-  if (!L.casa) return <p className="flojo">Primero crea tu casa, aquí arriba.</p>;
-  if (cfg.clave) return <><p className={L.googleError ? "ojo" : "bien"}>{L.googleError ? FALLOS[L.googleError] || "No se ha podido leer." : <><CircleCheck size={18} /> Conectado en los dos sentidos</>}</p><div className="dos"><button type="button" className="sec" onClick={() => leeGoogle(true).then(() => di("Calendario actualizado"), fallo)}><RefreshCw size={18} />Actualizar</button><button type="button" className="sec" onClick={() => { escribe({ "cfg/google": null }); ponLocal({ google: null, googleError: null }); }}>Quitar</button></div></>;
-  return <><ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(guion(clave.current)).then(() => di("Copiado"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia este texto</button></li><li>Abre <a href="https://script.google.com/create" target="_blank" rel="noreferrer">script.google.com</a>, borra lo que haya, pégalo y guarda.</li><li>Pulsa Implementar, Nueva implementación, tipo Aplicación web. En "Ejecutar como", tú. En "Quién tiene acceso", Cualquier usuario.</li><li>Acepta los permisos. Google dirá que no ha verificado la app: es la tuya, así que pulsa Configuración avanzada y continúa.</li><li>Pega aquí la dirección que te da, la que acaba en /exec.</li></ol>
-    <form className="apunta" onSubmit={async (e) => { e.preventDefault(); ponE(true); const antes = escribe({ "cfg/google": { url: t.trim(), clave: clave.current } }); try { await sincroniza(); await leeGoogle(true); di("Google Calendar conectado"); } catch (x) { escribe(antes); ponLocal({ googleError: null }); fallo(x); } ponE(false); }}><input id="guion" value={t} onChange={(e) => pon(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" aria-label="Dirección de tu guion de Google" autoComplete="off" /><button type="submit" className="pri" disabled={!t.trim() || esp}>{esp ? "Probando…" : "Conectar"}</button></form>
-    <p className="flojo chico">Sin la clave que lleva dentro, esa dirección no contesta. No la compartas.</p></>;
 }
 
 // Lo que propone un asesor: se lee entero antes de aceptar.

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Linea, useAbrir } from "./Hoy.jsx";
+import { InvitaCalendario } from "./ConectaCalendario.jsx";
 import { Titulo } from "../ui/comun.jsx";
 import { useLocal } from "../lib/store.js";
 import { val } from "../lib/registros.js";
@@ -31,8 +32,8 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
       <p className="leyenda"><i className="evento" />Tuyo <i className="google" />Google <i className="tarea" />Tarea <i className="entreno" />Entreno</p>
       <section><div className="fila tit"><h2>{largo(f)}</h2><button type="button" className="sec" onClick={() => apuntaDia(f)}><Plus size={18} />Añadir</button></div>
         {items.length ? <Linea items={items} f={f} d={f === hoy ? d : null} abre={abre} cocina={cocina} /> : <p className="flojo">Nada apuntado.</p>}</section>
-      {!val(R, "cfg/google", {}).clave && !g && <a className="aviso" href="#ajustes">Conecta tu Google Calendar para verlo aquí junto con lo demás.</a>}
-      {L.googleError && <p className="aviso ojo">Google Calendar no responde. Enseño lo último que leí.</p>}
+      {!val(R, "cfg/google") && !g && <InvitaCalendario />}
+      {L.googleError && <p className="aviso ojo">{["sin-permiso", "nunca"].includes(L.googleError) ? "A Hoy le falta el permiso del calendario. Se arregla en Ajustes." : "Google Calendar no responde. Enseño lo último que leí."}</p>}
       {hoja}
     </>
   );

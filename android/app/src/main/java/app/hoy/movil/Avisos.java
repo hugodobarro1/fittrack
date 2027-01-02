@@ -27,7 +27,7 @@ import org.json.JSONObject;
 /** Los avisos sin navegador: el servidor los deja en un buzón con un número secreto de este móvil y aquí se recogen cada cuarto de hora. */
 public class Avisos extends BroadcastReceiver {
     private static final String CANAL = "avisos", RECOGE = "app.hoy.movil.RECOGE", CONTESTA = "app.hoy.movil.CONTESTA";
-    private static final ExecutorService HILO = Executors.newSingleThreadExecutor();
+    static final ExecutorService HILO = Executors.newSingleThreadExecutor();
 
     private static SharedPreferences caja(Context c) { return c.getSharedPreferences("avisos", Context.MODE_PRIVATE); }
 
@@ -44,7 +44,7 @@ public class Avisos extends BroadcastReceiver {
 
     /** El reloj del servidor pasa a y cuarto, y media, menos cuarto y en punto, de 6 a 24. Aquí, dos minutos después. */
     static void programa(Context c) {
-        if (caja(c).getString("id", null) == null) return; // aún no ha pedido avisos
+        if (caja(c).getString("id", null) == null && !Calendario.puesto(c)) return; // ni avisos ni calendario
         Calendar t = Calendar.getInstance();
         t.add(Calendar.MINUTE, 15 - Math.floorMod(t.get(Calendar.MINUTE) - 2, 15));
         t.set(Calendar.SECOND, 0);
@@ -66,15 +66,16 @@ public class Avisos extends BroadcastReceiver {
         Context c = contexto.getApplicationContext();
         HILO.execute(() -> {
             try {
+                if (Calendario.puesto(c)) try { Calendario.vuelta(c); } catch (Exception e) { /* a la siguiente */ }
                 if (caja(c).getString("id", null) == null) return;
-                JSONArray l = pide(new JSONObject().put("que", "recoge").put("app", id(c))).getJSONArray("l");
+                JSONArray l = pide("avisos", new JSONObject().put("que", "recoge").put("app", id(c))).getJSONArray("l");
                 for (int n = 0; n < l.length(); n++) ensena(c, l.getJSONObject(n));
             } catch (Exception e) { /* sin conexión: siguen en el buzón */ } finally { if (luego != null) luego.run(); }
         });
     }
 
-    private static JSONObject pide(JSONObject b) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(Inicio.CASA + "/api/avisos").openConnection();
+    static JSONObject pide(String a, JSONObject b) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(Inicio.CASA + "/api/" + a).openConnection();
         try {
             h.setConnectTimeout(4000); h.setReadTimeout(5000); h.setDoOutput(true); h.setRequestMethod("POST"); h.setRequestProperty("content-type", "application/json");
             try (OutputStream o = h.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
@@ -111,7 +112,7 @@ public class Avisos extends BroadcastReceiver {
         JSONObject a = new JSONObject();
         try {
             a = new JSONObject(i.getStringExtra("aviso"));
-            JSONObject x = pide(new JSONObject().put("vale", a.getString("vale")).put("que", i.getStringExtra("que")));
+            JSONObject x = pide("avisos", new JSONObject().put("vale", a.getString("vale")).put("que", i.getStringExtra("que")));
             if (x.optInt("estado") == 404) { pon(c, a, base(c, "Ese aviso ya ha caducado", "Tócalo y lo marcas en la app.", a.optString("ir", "hoy")).setOnlyAlertOnce(true)); return; }
             boolean d = x.optBoolean("deshacer");
             Notification.Builder n = base(c, x.getString("dicho"), d ? "Si ha sido sin querer, deshazlo." : "", a.optString("ir", "hoy")).setOnlyAlertOnce(true).setTimeoutAfter(d ? 7000 : 3500);

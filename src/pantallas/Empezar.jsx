@@ -5,7 +5,8 @@ import { ponLocal, useLocal } from "../lib/store.js";
 import { api, creaCasa } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
 import { EN_APP } from "../lib/nativa.js";
-import { Avisos, Copias, FALLOS, Google, Pantallas } from "./Ajustes.jsx";
+import { Avisos, Copias, FALLOS, Pantallas } from "./Ajustes.jsx";
+import { Google } from "./ConectaCalendario.jsx";
 
 const VERCEL = "https://vercel.com/hugodobarro1-2860s-projects/fittrack";
 const A = ({ a, children }) => <a href={a} target="_blank" rel="noreferrer">{children}</a>;
@@ -25,7 +26,7 @@ export default function Empezar({ R }) {
     ["app", "La app en tu pantalla de inicio", app, <><p>Se abre sin barras del navegador, como una app más.</p>{instala ? <button type="button" className="pri" onClick={async () => { await instala.prompt(); instala = null; }}>Instalar</button> : <p>En el menú de Chrome, los tres puntos, pulsa "Añadir a pantalla de inicio". Luego ábrela desde ahí.</p>}</>],
     ["plan", "Tu plan de comida y entreno", !!val(R, "cfg/perfil"), <p>Abre el archivo del plan que te he dejado en el chat, copia todo el texto y pégalo en <a href="#ajustes">Ajustes</a>, Tus asesores, "Pegar un plan". Luego pulsa "Ver qué cambia" y "Aplicar".</p>],
     ["avisos", "Avisos en el móvil", !!L.avisos, <Avisos R={R} />],
-    ["google", "Google Calendar", !!val(R, "cfg/google", {}).clave && !L.googleError, <Google R={R} />],
+    ["google", "Google Calendar", !!val(R, "cfg/google") && !L.googleError, <Google R={R} />],
     ["copia", "Copia de seguridad diaria", !!copia, <Copias />],
     ["tele", "Tus teles", tele, <><Pantallas R={R} /><button type="button" className="enlace" onClick={() => { ponLocal({ teleVista: true }); ponT(true); }}>Ya están</button></>],
   ];
