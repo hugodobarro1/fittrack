@@ -19,7 +19,8 @@ import Charla from "./pantallas/Charla.jsx";
 import Compra from "./pantallas/Compra.jsx";
 import Empezar from "./pantallas/Empezar.jsx";
 import Entreno from "./pantallas/Entreno.jsx";
-import Ajustes, { Acceso, PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
+import Ajustes, { PlanNuevo } from "./pantallas/Ajustes.jsx";
+import { Acceso, Cerca, Entra, UnirPantalla } from "./pantallas/Unir.jsx";
 import { AutorizaClaude } from "./pantallas/CuentaClaude.jsx";
 import Memoria from "./pantallas/Memoria.jsx";
 import Guerrero from "./guerrero/Guerrero.jsx";
@@ -78,6 +79,8 @@ export default function App() {
       {/^claude-\d{6}$/.test(ruta) && <AutorizaClaude key={ruta} codigo={ruta.slice(7)} />}
       {/^mercadona(-[1-3e])?$/.test(ruta) && <TraerCuenta key={ruta} paso={ruta.slice(10)} />}
       {ruta.startsWith("acceso-") && <Acceso llave={ruta.slice(7)} />}
+      {ruta.startsWith("entra-") && <Entra pase={ruta.slice(6)} />}
+      <Cerca ruta={ruta} />
       {ruta.startsWith("plan-") && <PlanNuevo codigo={ruta.slice(5)} />}
       {ruta.startsWith("propuesta-") && <PlanNuevo id={ruta.slice(10)} />}
       </Red>
