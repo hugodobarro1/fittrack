@@ -92,6 +92,17 @@ export function comprado(R, x) {
   if (x.clave.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === x.id); return ({ "cfg/suplementos": { ...val(R, "cfg/suplementos", {}), [x.id]: { on: true, stock: (s.stock || 0) + s.env } } }); }
   return ({ ["despensa/" + x.id]: { g: despensa(R, x.id) + x.env * ALIMENTOS[x.id].env.g } });
 }
+// Ha llegado el pedido del súper: cada cosa a la despensa con los gramos que se pidieron, y fuera de la lista.
+export function llega(R) {
+  const p = val(R, "super/pedido"), c = { "super/pedido": null };
+  for (const { k, g } of p?.l || []) {
+    const id = k.slice(2);
+    if (k.startsWith("m:")) { const v = val(R, "compra/" + id); if (v) c["compra/" + id] = { ...v, ok: hoy() }; }
+    else if (k.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === id); if (s) c["cfg/suplementos"] = { ...(c["cfg/suplementos"] || val(R, "cfg/suplementos", {})), [id]: { on: true, stock: (s.stock || 0) + s.env } }; }
+    else if (ALIMENTOS[id]) c["despensa/" + id] = { g: despensa(R, id) + (g || ALIMENTOS[id].env.g) };
+  }
+  return c;
+}
 export const apuntaCompra = (R, cosas) => (Object.fromEntries(cosas.map((n) => ["compra/" + nuevoId(), { n }])));
 export function supl(R, f, id) {
   const k = `supl/${f}/${id}`, ya = val(R, k), s = suplementosActivos(R).find((s) => s.id === id), c = { [k]: ya ? null : { ok: 1 } };

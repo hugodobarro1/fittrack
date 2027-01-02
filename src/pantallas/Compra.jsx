@@ -13,6 +13,7 @@ import { claveFoto } from "../lib/objetos.js";
 import { val } from "../lib/registros.js";
 import * as A from "../lib/acciones.js";
 import { escribe } from "../lib/store.js";
+import Super, { Pedido } from "./Super.jsx";
 
 export function Anade({ grande }) {
   const [t, pon] = useState("");
@@ -47,7 +48,7 @@ function Cesta({ R, dentro, sitio }) {
 }
 
 export default function Compra({ R, hoy }) {
-  const [dentro, ponDentro] = useState([]), [idas, ponI] = useState([]), cesta = useRef(null);
+  const [pide, ponPide] = useState(false), [dentro, ponDentro] = useState([]), [idas, ponI] = useState([]), cesta = useRef(null);
   const coge = (x, ev) => {
     if (idas.includes(x.clave)) return;
     ponI((i) => [...i, x.clave]);
@@ -59,11 +60,13 @@ export default function Compra({ R, hoy }) {
     <>
       <header className="cab plano"><Titulo sub={l.length ? `${l.length} ${l.length === 1 ? "cosa" : "cosas"}, unos ${Math.round(euros)} €` : ""}>Compra</Titulo><Cesta R={R} dentro={dentro} sitio={cesta} /></header>
       <section className="junto"><Anade /></section>
+      {val(R, "super/pedido") ? <Pedido R={R} hoy={hoy} /> : l.length > 0 && <section className="junto"><button type="button" className="pri pide" onClick={() => ponPide(true)}>Pedirla online</button></section>}
       {l.length > 0 && <Chips label="Ordenar" v={por} pon={ponP} ops={[["pasillo", "Por pasillo"], ["prisa", "Por prisa"]]} />}
       {!l.length && <p className="vacio"><b>{P ? "Nada que comprar." : "No te falta nada."}</b>{P ? "El plan está en pausa: aquí solo sale lo que apuntes tú." : "Con lo que hay en casa llegas a los próximos 7 días."}</p>}
       {grupos.filter((g) => g[1].length).map(([n, xs]) => <section key={n}><h2 style={vt("g" + n)}>{n}</h2><ul className="compra">{xs.map((x) => (
         <li key={x.clave} style={vt("c" + x.clave)} className={idas.includes(x.clave) ? "ida2" : ""}><Tic ok={idas.includes(x.clave)} label={`Comprado: ${x.n}`} onClick={(ev) => coge(x, ev)} /><button type="button" className="que" onClick={() => ponD(x)}><Objeto R={R} x={x} size={46} /><span><b>{x.n}</b>{(x.texto || x.para) && <small>{[x.texto, x.para && difDias(hoy, x.para) <= 1 && por === "pasillo" ? `lo usas ${cuando(x.para, hoy)}` : ""].filter(Boolean).join(", ")}</small>}</span></button></li>))}</ul></section>)}
       {l.length > 0 && <p className="flojo chico">La lista sale de tu menú de 7 días menos lo que ya hay en casa. Si algo lo tienes, tócalo y dímelo. Los precios son aproximados y puedes cambiarlos.</p>}
+      {pide && <Super R={R} l={l} hoy={hoy} cerrar={() => ponPide(false)} />}
       {d && <Detalle R={R} x={d} cerrar={() => ponD(null)} />}
     </>
   );

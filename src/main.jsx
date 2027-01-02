@@ -9,6 +9,7 @@ import "./vida.css";
 import App from "./App.jsx";
 import Red from "./ui/Red.jsx";
 import "./musica.css";
+import "./super.css";
 import Musica from "./ui/Musica.jsx";
 import { DEMO, siembra } from "./lib/store.js";
 import { repasa } from "./lib/notifica.js";

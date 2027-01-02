@@ -16,6 +16,7 @@ La app de cada día de una sola persona: qué toca hoy, comida, congelador, coci
 - `api/google.js`: Google Calendar en los dos sentidos, con un guion en la cuenta de su dueño (`src/lib/guion-google.js`).
 - `api/spotify.js`: el mando de Spotify (OAuth con PKCE; las fichas, solo en Redis). La música suena en Spotify. Sus normas no permiten usarlo con asistentes de IA, por voz ni en juegos: no lo conectes a las herramientas de Claude ni al personaje.
 - `api/copia.js`: los datos, para la copia diaria (`src/lib/copia-github.js`).
+- `api/super.js`: precios del súper online. `src/lib/super.js` decide qué producto y cuántos envases; `public/hoy-carrito.user.js` es el ayudante que, dentro de la web de la tienda y con la sesión de su dueño, mete la lista en el carrito. Nunca paga, y por el servidor no pasa ninguna cuenta del súper.
 - `src/tele/`: la página `/tv`, en JavaScript antiguo para que abra en televisiones de hace diez años.
 
 ## Desarrollo
