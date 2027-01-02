@@ -57,6 +57,8 @@ html.pelea{--fondo:#0b0b0b;--sup:#161616;--sup2:#2c2c2c;--tinta:#fff;--flojo:#a9
 /* El botón grande no queda bajo sus pies ni detrás de su cabeza: en pantallas altas sube un poco; en las bajas le deja su esquina */
 @media(min-height:740px){.envivo:has(.guerrero) .vivo .abajo{padding-bottom:calc(38px + env(safe-area-inset-bottom,0px))}.movil:not(.envivo):has(.guerrero) .fijo{margin-top:-28px;padding-bottom:72px}.envivo:has(.guerrero) .vivo .abajo:not(:has(>p)){padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}.movil:not(.envivo):has(.guerrero) main>.fijo~.otras{position:relative;z-index:4;margin-top:-30px}}
 @media(max-height:739px){.envivo:has(.guerrero) .vivo .abajo>.bot.pri{width:calc(100% - 52px);margin-left:52px}}
+/* Los botones secundarios, rectos y con la letra del combate */
+.pelea .sec:not(.bot){border-radius:4px;font-family:var(--golpe);font-style:italic;font-weight:900;text-transform:uppercase}
 /* Los números caben entre el más y el menos, tengan las cifras que tengan */
 .pelea .numero .pinta .cifras{margin:0;inset:auto;left:50%;top:50%;height:auto;max-height:72px;max-width:calc(100% + 16px);transform:translate(-50%,-50%)}
 .pelea .numeros>.numero{min-width:0}.pelea .numeros>.numero:first-child:not(:only-child){flex:1.25}.pelea .numero label{white-space:nowrap}
