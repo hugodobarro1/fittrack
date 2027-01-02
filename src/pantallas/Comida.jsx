@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { enPausa } from "../lib/pausa.js";
-import { CalendarDays, ChevronRight, CookingPot, Plus, RefreshCw } from "lucide-react";
-import { Contador, Corre, di, fluido, Hoja, Titulo, vt } from "../ui/comun.jsx";
+import { ChevronRight, CookingPot, Plus } from "lucide-react";
+import { Contador, Corre, di, enSuSitio, fluido, Hoja, Pestanas, Titulo, vt } from "../ui/comun.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Congelador from "../ui/Congelador.jsx";
 import { Comida as HojaComida } from "../ui/hojas.jsx";
@@ -41,7 +41,14 @@ function Semana({ R, l, hoy, cerrar, abre }) {
     <ul className="propuesta">{dias.map((f) => <li key={f}><button type="button" onClick={() => abre(f)}><b>{f === hoy ? "Hoy" : DIAS[dow(f)]}</b></button><span>{SLOTS.map((x) => <span key={x} className={f < hoy ? "flojo" : ""}><small>{x}</small><span>{rs[menu(R, f)[x]]?.n || "Sin plato"}</span></span>)}</span></li>)}</ul></Hoja>;
 }
 
-export default function Comida({ R, hoy, cocina, mide }) {
+// Cuántas veces sale cada cosa en la semana, y cuánto sería lo suyo.
+function Balance({ rep, cerrar }) {
+  return <Hoja titulo="Cómo va la semana" cerrar={cerrar}><ul className="metas">{rep.map((m) => <li key={m.id} className={m.ok ? "ok" : ""}><span>{m.n}</span><span className="pts" aria-hidden="true">{Array.from({ length: Math.max(m.min || m.max, m.van) }, (_, i) => <i key={i} className={i < m.van ? (m.max && i >= m.max ? "mal" : "si") : ""} />)}</span><small>{m.van} de {m.min ? `${m.min} o más` : `${m.max} como mucho`}{m.ideal ? `. Ideal: ${m.ideal}` : ""}</small></li>)}</ul>
+        <p className="flojo chico">Contado en comidas y cenas. El ideal es el de la <a href="https://www.consumer.es/alimentacion/recomendaciones-dieteticas-cesta-basica-alimentos-saludables" target="_blank" rel="noreferrer">AESAN</a>; nos iremos acercando.</p></Hoja>;
+}
+
+export default function Comida({ R, hoy, ruta, cocina, mide }) {
+  const ve = ruta.slice(7) || "menu", [bal, ponB] = useState(false);
   const [sem, ponS] = useState(0), l = masDias(lunes(hoy), sem * 7), [f, ponF] = useState(hoy), [ab, ponAb] = useState(null), [caja, ponCaja] = useState(null), [otra, ponO] = useState(false), [toda, ponT] = useState(false);
   const rs = recetas(R), rac = raciones(R, f), ya = comidos(R, f), t = suma(SLOTS.map((s) => (ya[s] && !ya[s].r ? ya[s] : rac[s])?.m).filter(Boolean));
   const prev = prever(R, hoy, 14), pc = porCocinar(R, hoy, prev), rep = repaso(R, l), mios = lista(R, "receta/").filter((r) => rs[r.id].n && !r.base);
@@ -49,27 +56,27 @@ export default function Comida({ R, hoy, cocina, mide }) {
   return (
     <>
       <header className="cab plano"><Titulo sub={enPausa(R, hoy) && "En pausa"}>Comida</Titulo><span className="viva"><Dibujo de="olla" size={62} grueso={1.5} vivo /></span></header>
-      <div className="subs">{[[0, "Esta semana"], [1, "La que viene"]].map(([i, n]) => <button type="button" key={i} aria-pressed={sem === i} onClick={() => fluido(() => { ponS(i); ponF(i ? masDias(lunes(hoy), 7) : hoy); })}>{n}</button>)}</div>
+      <Pestanas label="Ver" v={ve} pon={(x) => enSuSitio(x === "menu" ? "comida" : "comida-" + x)} ops={[["menu", "Menú"], ["casa", "En casa"], ["cocinar", "Cocinar", , pc1.some((c) => difDias(hoy, c.dia) < 1)]]} />
+      {ve === "menu" && <><div className="cualsem"><b>{sem ? "La semana que viene" : "Esta semana"}</b><button type="button" className="enlace" onClick={() => fluido(() => { ponS(1 - sem); ponF(sem ? hoy : masDias(lunes(hoy), 7)); })}>{sem ? "Volver a esta" : "La que viene"}</button></div>
       <div className="semana">{Array.from({ length: 7 }, (_, i) => masDias(l, i)).map((x) => <button type="button" key={x} aria-pressed={x === f} aria-label={`${DIAS[dow(x)]} ${deIso(x).getDate()}`} className={(x < hoy ? "pasado " : "") + (x === hoy ? "hoy" : "")} onClick={() => fluido(() => ponF(x), "paso", x < f ? "izquierda" : "derecha")}><span>{DIAS[dow(x)][0]}</span><b>{deIso(x).getDate()}</b></button>)}</div>
       <section className="junto dia1"><p className="total"><b><Corre v={Math.round(t.kcal)} /></b> kcal<span><b><Corre v={Math.round(t.p)} /></b> g de proteína</span></p>
         <ul className="platos">{SLOTS.map((s) => { const x = rac[s], de = prev.plan[f]?.[s]?.de; return (
         <li key={s}><button type="button" onClick={() => ponAb(s)} className={ya[s] ? "hecho" : ""}><Dibujo key={x?.id} de={cual(x?.r)} size={54} grueso={1.8} /><span><small>{s}</small><b>{ya[s] && !ya[s].r ? ya[s].n : x ? x.r.n : "Sin plato"}</b>{x && <small className={de === "cocinar" ? "ojo" : ""}>{Math.round((ya[s]?.m || x.m).kcal)} kcal{de === "congelador" ? ", en el congelador" : de === "nevera" ? ", en la nevera" : de === "cocinar" ? ", por cocinar" : ""}</small>}</span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>); })}</ul>
-        <button type="button" className="sec ancho" onClick={() => ponT(true)}><CalendarDays size={18} strokeWidth={1.7} />Ver la semana entera</button><button type="button" className="sec ancho" onClick={() => ponO(true)}><RefreshCw size={18} strokeWidth={1.7} />Ver otro menú para {sem ? "la semana que viene" : "esta semana"}</button></section>
+        <div className="menu"><button type="button" onClick={() => ponT(true)}><b>Ver la semana entera</b><small>Todos los días en una lista</small></button><button type="button" onClick={() => ponO(true)}><b>Ver otro menú</b><small>Para {sem ? "la semana que viene" : "esta semana"}. No cambia nada hasta que lo elijas</small></button><button type="button" onClick={() => ponB(true)}><b>Cómo va la semana</b><small>{rep.filter((m) => m.ok).length} de {rep.length} metas: legumbre, pescado, carne…</small></button></div></section></>}
 
-      <Congelador R={R} hoy={hoy} />
-      <Nevera R={R} hoy={hoy} abre={ponCaja} />
+      {ve === "casa" && <><Congelador R={R} hoy={hoy} /><Nevera R={R} hoy={hoy} abre={ponCaja} /></>}
 
+      {ve === "cocinar" && <>{!pc1.length && <p className="vacio"><b>Nada que cocinar.</b>Con lo que hay hecho llegas a los próximos 7 días.</p>}
       {pc1.length > 0 && <section><h2>Te tocará cocinar</h2><ul className="avisos">{pc1.map((c, i) => <li key={i} className={difDias(hoy, c.dia) < 1 ? "p1" : ""}><button type="button" onClick={() => cocina(c.r, c.raciones)}><CookingPot size={22} strokeWidth={1.7} /><span><b>{rs[c.r].n}</b><small>{cuando(c.dia, hoy).replace(/^./, (x) => x.toUpperCase())}, {rs[c.r].min} min{c.base ? "" : `, ${cuantas(c.raciones)}`}{rs[c.r].remojo ? ". En remojo la noche antes" : ""}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul></section>}
 
       <section><h2>Tus platos</h2>{!mios.length && <p className="flojo">Añade los que haces tú, con las calorías que quieras ponerles. Luego los eliges en cualquier comida.</p>}
         <ul className="platos">{mios.map((r) => { const x = rs[r.id], m = x.m || macros({ ...x.ing, ...x.dia }); return <li key={r.id}><button type="button" onClick={() => mide(r.id)}><Dibujo de={cual(x)} size={44} /><span><b>{x.n}</b><small>{Math.round(m.kcal)} kcal, {Math.round(m.p)} g de proteína</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>; })}</ul>
-        <button type="button" className="enlace" onClick={() => mide("")}><Plus size={18} />Añadir un plato mío</button></section>
+        <button type="button" className="enlace" onClick={() => mide("")}><Plus size={18} />Añadir un plato mío</button></section></>}
 
-      <section><h2>Cómo va la semana</h2><ul className="metas">{rep.map((m) => <li key={m.id} className={m.ok ? "ok" : ""}><span>{m.n}</span><span className="pts" aria-hidden="true">{Array.from({ length: Math.max(m.min || m.max, m.van) }, (_, i) => <i key={i} className={i < m.van ? (m.max && i >= m.max ? "mal" : "si") : ""} />)}</span><small>{m.van} de {m.min ? `${m.min} o más` : `${m.max} como mucho`}{m.ideal ? `. Ideal: ${m.ideal}` : ""}</small></li>)}</ul>
-        <p className="flojo chico">Contado en comidas y cenas. El ideal es el de la <a href="https://www.consumer.es/alimentacion/recomendaciones-dieteticas-cesta-basica-alimentos-saludables" target="_blank" rel="noreferrer">AESAN</a>; nos iremos acercando.</p></section>
       {ab && <HojaComida f={f} slot={ab} cerrar={() => ponAb(null)} cocina={cocina} mide={mide} />}
       {caja !== null && <Caja R={R} id={caja} cerrar={() => ponCaja(null)} />}
       {toda && <Semana R={R} l={l} hoy={hoy} cerrar={() => ponT(false)} abre={(d) => { ponT(false); ponF(d); }} />}
+      {bal && <Balance rep={rep} cerrar={() => ponB(false)} />}
       {otra && <OtraSemana R={R} l={l} hoy={hoy} cerrar={() => ponO(false)} />}
     </>
   );
