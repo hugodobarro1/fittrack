@@ -13,13 +13,20 @@
   }
   function mensaje(t, s) { raiz.innerHTML = '<div class="unir"><p class="sub">' + t + "</p>" + (s || "") + "</div>"; }
 
+  // Sale en el móvil sin escribir nada si está en la misma wifi; si no, con la cámara. Recargar la página no cambia el número.
   function une() {
-    pide("casa", { accion: "codigo" }, function (c) {
-      mensaje("En el móvil, entra en Ajustes, Teles, y escribe este número", '<div class="codigo">' + c.codigo.slice(0, 3) + " " + c.codigo.slice(3) + "</div>");
-      (function mira() {
-        setTimeout(function () { pide("casa", { accion: "esperar", codigo: c.codigo, secreto: c.secreto }, function (r) { if (r.casa) { casa = r.casa; guarda("casa", casa); mensaje("Unida"); trae(); } else mira(); }, function (m) { if (m === "codigo-caducado") une(); else mira(); }); }, 3000);
-      })();
-    }, function (m) { mensaje(m === "falta-almacen" ? "La app aún no está encendida del todo" : "No hay conexión. Lo intento otra vez"); setTimeout(une, 15000); });
+    var p = null; try { p = JSON.parse(lee("par")); } catch (e) {}
+    if (p && p.codigo && p.fin > ahora() + 60000) return ensena(p);
+    pide("casa", { accion: "codigo", que: "tele" }, function (c) { c.fin = ahora() + c.dura * 1000; try { localStorage.setItem("par", JSON.stringify(c)); } catch (e) {} ensena(c); }, function (m) { mensaje(m === "falta-almacen" ? "La app aún no está encendida del todo" : m === "prueba-otra-vez" ? "Un momento" : "No hay conexión. Lo intento otra vez"); setTimeout(une, 15000); });
+  }
+  function olvida() { try { localStorage.removeItem("par"); } catch (e) {} }
+  function ensena(c) {
+    var q = c.qr, n = c.codigo.slice(0, 3) + " " + c.codigo.slice(3);
+    raiz.innerHTML = '<div class="unir dos"><div class="iz"><h2>Abre Hoy en tu móvil y di que sí</h2><p class="sub">Comprueba que pone este número</p><div class="codigo">' + n + "</div></div>" +
+      (q ? '<div class="de"><div class="qr"><svg viewBox="-3 -3 ' + (q.n + 6) + " " + (q.n + 6) + '"><path d="' + q.d + '"/></svg></div><p class="sub">¿No te sale? Apunta aquí con la cámara del móvil</p></div>' : "") + "</div>";
+    (function mira() {
+      setTimeout(function () { pide("casa", { accion: "esperar", codigo: c.codigo, secreto: c.secreto }, function (r) { if (r.casa) { olvida(); casa = r.casa; guarda("casa", casa); mensaje("Unida"); trae(); } else mira(); }, function (m) { if (m === "codigo-caducado") { olvida(); une(); } else mira(); }); }, 2500);
+    })();
   }
   function recibe(j) {
     pidiendo = false; fallos = 0;

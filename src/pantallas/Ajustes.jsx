@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { deshace, hechos } from "../lib/hecho.js";
 import { Interruptor } from "../ui/Pausa.jsx";
 import { Ficha } from "../guerrero/Ficha.jsx";
-import { ArrowLeft, ChevronRight, CircleCheck, Copy, RefreshCw, Tv, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, Copy, RefreshCw, X } from "lucide-react";
 import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
 import { Chips, Contador, di, enSuSitio, fluido, Hoja, ir, Pestanas } from "../ui/comun.jsx";
 import { ACTUALIZA, actualiza, EN_APP, pideVersion, ULTIMA } from "../lib/nativa.js";
-import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
+import { DEMO, escribe, estado, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
-import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
+import { api, leeGoogle, sincroniza } from "../lib/sync.js";
 import { lista, val } from "../lib/registros.js";
 import { conCuenta } from "../lib/cuenta.js";
 import { Copias } from "./Copias.jsx";
@@ -22,6 +22,7 @@ import { SUPLEMENTOS } from "../data/suplementos.js";
 import { AGENTES } from "../lib/agentes.js";
 import { Puesta, useCuenta } from "./TraerCuenta.jsx";
 import { Mejoras } from "./Memoria.jsx";
+import { Pantallas } from "./Unir.jsx";
 import { SLOTS } from "../data/recetas.js";
 import MusicaAjustes from "../ui/MusicaAjustes.jsx";
 import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
@@ -45,22 +46,6 @@ function guardaGustos(R, cambio) { // rehace los días que quedan con lo nuevo
 function Num({ id, n, v, pon, u }) {
   return <label>{n}<input id={id} key={v} inputMode="decimal" defaultValue={String(v).replace(".", ",")} onBlur={(e) => { const x = parseFloat(e.target.value.replace(",", ".")); if (x > 0 && x !== v) pon(x); }} />{u}</label>;
 }
-
-export function Pantallas({ R }) {
-  const L = useLocal(), [cod, ponC] = useState(""), [esp, ponE] = useState(false);
-  const con = async (f) => { ponE(true); try { await f(); } catch (e) { if (e.codigo === "falta-almacen") ponLocal({ sync: e.codigo }); fallo(e); } ponE(false); };
-  if (DEMO) return <><p className="flojo">La tele abre una página propia, se une con un código de 6 cifras y va pasando sola lo de hoy, la compra, el calendario y el entreno.</p><Ver /></>;
-  if (!L.casa) return <>
-    <p>Crea tu casa y todo lo que apuntes aparecerá en el móvil, la tele y la cocina.</p>
-    {L.sync === "falta-almacen" && <p className="ojo">Falta el almacén de datos. <a href="#empezar">Ver los pasos</a></p>}
-    <button type="button" className="pri" disabled={esp} onClick={() => con(async () => { await creaCasa(); di("Casa creada"); })}>{esp ? "Creando…" : "Crear mi casa"}</button>
-    <Ver /></>;
-  return <>
-    <p className={L.sync === "ok" ? "bien" : "ojo"}>{L.sync === "ok" ? <><CircleCheck size={18} /> Casa conectada</> : FALLOS[L.sync] || "Sin conexión. Se guardará al volver."}</p>
-    <p>En la tele, abre el navegador y entra en <b>{location.host}/tv</b>. Escribe aquí el código que salga:</p>
-    <form className="apunta" onSubmit={(e) => { e.preventDefault(); con(async () => { await api("casa", { accion: "unir", casa: L.casa, codigo: cod }); di("Tele unida"); ponC(""); }); }}><input id="codigo" inputMode="numeric" maxLength={6} value={cod} onChange={(e) => ponC(e.target.value.replace(/\D/g, ""))} placeholder="123456" aria-label="Código de la pantalla" /><button type="submit" className="pri" disabled={cod.length !== 6 || esp}>Unir</button></form><Ver /></>;
-}
-const Ver = () => <a className="sec" href="#tele"><Tv size={20} />Ver cómo queda en la tele</a>;
 
 export function Avisos({ R }) {
   const L = useLocal(), q = quiere(R), [esp, ponE] = useState(false), con = async (f, t) => { ponE(true); try { await f(); if (t) di(t); } catch (e) { fallo(e); } ponE(false); };
@@ -107,18 +92,6 @@ function AppMovil() {
   if (!/android/i.test(navigator.userAgent)) return <p className="flojo">Abre esto desde tu móvil Android para instalarla.</p>;
   return <><p>Una app de verdad, sin navegador por debajo. Lleva tus mismos datos y llena el carrito del súper.</p><div className="dos">{baja}{L.casa && <button type="button" className="pri" onClick={() => { location.href = `intent://entra?casa=${L.casa}#Intent;scheme=hoy;package=app.hoy.movil;end`; }}>2. Pasar mi casa</button>}</div><p className="flojo chico">Cuando actives los avisos en la nueva, quítalos en esta para que no te lleguen dos veces.</p></>;
 }
-export function Acceso({ llave }) {
-  const L = useLocal(), ok = /^[a-f0-9]{32}$/.test(llave), cerrar = () => { history.replaceState(null, "", "#hoy"); location.reload(); };
-  return <Hoja titulo="Entrar en tu casa" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!ok || L.casa === llave} onClick={async () => { await entraEnCasa(llave); if (estadoLocal().sync === "ok") return cerrar(); fallo({ codigo: estadoLocal().sync }); ponLocal({ casa: L.casa }); }}>Entrar</button>}><p>{!ok ? "Este enlace está cortado." : L.casa === llave ? "Este aparato ya está en tu casa." : "Este aparato verá y podrá cambiar todo lo de tu casa."}</p></Hoja>;
-}
-
-export function UnirPantalla({ codigo }) {
-  const L = useLocal(), ok = /^\d{6}$/.test(codigo);
-  const cerrar = () => ir("ajustes-conexiones-teles");
-  return <Hoja titulo="Unir una pantalla" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!ok || !L.casa} onClick={async () => { try { await api("casa", { accion: "unir", casa: L.casa, codigo }); di("Tele unida"); cerrar(); } catch (e) { fallo(e); } }}>Sí, es mía</button>}>
-    <p className="codigo">{ok ? codigo : "Código no válido"}</p><p>{L.casa ? "Comprueba que es el mismo número que ves en la pantalla. Podrá ver y cambiar todo lo de tu casa." : "Primero crea tu casa en Ajustes, desde este móvil."}</p></Hoja>;
-}
-
 // El conector: tu cuenta de Claude lee y apunta aquí. Se autoriza con un código que sale en la página de Claude.
 export function Cuenta({ R, codigo = "" }) {
   const L = useLocal(), [d, ponD] = useState(undefined), [cod, ponC] = useState(codigo), [esp, ponE] = useState(false), h = hechos(R), dir = location.origin + "/api/mcp";
@@ -228,7 +201,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
         <p className="flojo chico">El informe resume tus últimas 4 semanas: peso, comidas marcadas y entrenos.</p></>],
       ["mejoras", "Mejoras", () => <Mejoras R={R} />]]],
     conexiones: ["Teles, música y calendario", "Tus teles, Spotify y Google Calendar", [
-      ["teles", "Teles", () => <Pantallas R={R} />],
+      ["teles", "Teles y móviles", () => <Pantallas />],
       ["spotify", "Spotify", () => <MusicaAjustes />],
       ["google", "Calendario", () => <Google R={R} />]]],
     mercadona: EN_APP && ["Tu cuenta de Mercadona", "Para llenar tu carrito", [["cuenta", "Cuenta", () => <CuentaMercadona />]]],
