@@ -23,7 +23,9 @@ nav[aria-label=Secciones] a[aria-current]::before{height:7px;top:-8px;width:42px
 
 /* Dibujos vivos */
 .viva{flex:none;margin:-8px 0 -14px}
-.pulso{animation:pulso .84s steps(1) infinite}@keyframes pulso{0%{filter:url(#pulso0)}33%{filter:url(#pulso1)}66%{filter:url(#pulso2)}100%{filter:url(#pulso0)}}
+.pulso{animation:pulso 1ms}@keyframes pulso{} /* solo avisa de que hay un dibujo vivo: el temblor lo lleva vida.js, tres o cuatro cambios por segundo y no sesenta */
+@media(prefers-reduced-motion:no-preference){.pulso{filter:url(#pulso0)}}
+.lejos,.lejos *{animation-play-state:paused!important}
 .pieza{transform-box:fill-box;transform-origin:10% 100%;animation:pieza 5.2s 2s ease-in-out infinite}@keyframes pieza{0%,58%,100%{transform:none}68%{transform:translateY(-3.500px) rotate(-3deg)}78%{transform:translateY(-3px) rotate(-1.500deg)}88%{transform:translateY(.4px)}}
 
 /* La cesta */

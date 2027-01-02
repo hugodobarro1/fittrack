@@ -18,9 +18,11 @@ const llego = new Map(); // con qué hora tiene cada cosa el servidor: otra pest
 const oyentes = new Set();
 const avisa = () => oyentes.forEach((f) => f());
 
-let temp;
+let temp, sucio = false; // `sucio`: hay algo que aún no está escrito en el aparato
 function guarda() {
+  sucio = true;
   clearTimeout(temp);
+  if (globalThis.document?.visibilityState === "hidden") return guardaYa(); // ya se ha ido: el cambio de un toque llega un pelo después que él
   temp = setTimeout(guardaYa, 120);
 }
 // Otra pestaña ha guardado: se suma a lo de esta. Antes la última en guardar borraba lo que la otra tenía sin enviar, y hasta la llave de la casa.
@@ -33,6 +35,7 @@ function junta() {
 }
 function guardaYa() {
   clearTimeout(temp);
+  if (!sucio) return;
   const l = crudo(), otra = l && l !== visto;
   if (otra) { R = fusiona(R, lee(CLAVE, {})); junta(); }
   try {
@@ -40,20 +43,22 @@ function guardaYa() {
     const x = JSON.stringify({ ...local, pend: [...pend], sello: Math.random() });
     localStorage.setItem(LOCAL, x); visto = x; tocado = {};
     localStorage.setItem(CLAVE, JSON.stringify(R));
-    guardado = true;
+    guardado = true; sucio = false;
   } catch { guardado = false; }
   if (otra) avisa();
 }
+// Al salir o pasar a otra app se guarda en el acto: en el móvil puede que no haya otro aviso antes de que la cierren.
 addEventListener("pagehide", guardaYa);
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") guardaYa(); });
 // Dos pestañas del mismo aparato: se escuchan entre sí.
-addEventListener("storage", (e) => { if (e.key === LOCAL && e.newValue && junta()) avisa(); if (e.key === CLAVE && e.newValue) { const n = fusiona(R, JSON.parse(e.newValue)); if (n !== R) { R = n; junta(); avisa(); } } });
+addEventListener("storage", (e) => { if (e.key === LOCAL && e.newValue && junta()) avisa(); if (e.key === CLAVE && e.newValue) { const n = fusiona(R, JSON.parse(e.newValue)); if (n !== R) { R = n; sucio = true; junta(); avisa(); } } });
 
 export const estado = () => R;
 export const estadoLocal = () => local;
 export const seGuarda = () => guardado;
 export function ponLocal(x) { local = { ...local, ...x }; Object.assign(tocado, x); guarda(); avisa(); }
 export function pendientes() { return Object.fromEntries([...pend].filter((k) => R[k]).map((k) => [k, R[k]])); }
-export function marcaEnviados(env) { for (const k in env) if (R[k]?.t === env[k].t) { pend.delete(k); llego.set(k, env[k].t); } guarda(); }
+export function marcaEnviados(env) { let va = false; for (const k in env) if (R[k]?.t === env[k].t) { va = pend.delete(k) || va; llego.set(k, env[k].t); } if (va) guarda(); } // cada pregunta a la casa pasa por aquí: sin nada enviado, no hay nada que guardar
 export function todoPendiente() { pend = new Set(Object.keys(R)); llego.clear(); }
 
 // Lo que dice el servidor es lo que hay, menos lo que aquí esté sin enviar. Con un reloj adelantado quedaba una hora futura, y lo que se cambiaba después en otro aparato no llegaba nunca.
@@ -114,4 +119,4 @@ export const alEscribir = (f) => { empuja = f; };
 const sus = (f) => (oyentes.add(f), () => oyentes.delete(f));
 export const useR = () => useSyncExternalStore(sus, estado);
 export const useLocal = () => useSyncExternalStore(sus, estadoLocal);
-export function vacia() { R = {}; pend = new Set(); local = {}; visto = crudo(); llego.clear(); guardaYa(); avisa(); }
+export function vacia() { R = {}; pend = new Set(); local = {}; visto = crudo(); llego.clear(); sucio = true; guardaYa(); avisa(); }

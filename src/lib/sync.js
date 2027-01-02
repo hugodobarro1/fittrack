@@ -1,5 +1,5 @@
 import { DEMO, alEscribir, escribe, estadoLocal, marcaEnviados, pendientes, ponLocal, recibe, todoPendiente } from "./store.js";
-import { cabe, val } from "./registros.js";
+import { cabe, lista, val } from "./registros.js";
 import { estado } from "./store.js";
 import { CALENDARIO, calendario, EN_APP, manda, pideVersion } from "./nativa.js";
 
@@ -44,6 +44,7 @@ export async function sincroniza() {
       const desde = rev;
       corte = AbortSignal.timeout?.(espera);
       const j = await api("casa", { accion: "sync", casa, desde, cambios: lote }, corte);
+      if (estadoLocal().casa !== casa) { otra = true; break; } // ha cambiado de casa a mitad: esta respuesta ya no es de aquí
       for (const k of j.llena || []) { noCaben.set(k, lote[k].t); delete lote[k]; }
       marcaEnviados(lote);
       const faltan = recibe(j.cambios, { enviado: lote, todo: !desde, entra, hora: j.hora });
@@ -63,7 +64,7 @@ export async function sincroniza() {
   enCurso = false;
   // Lo de la agenda que aún no está en Google sale en cuanto el servidor lo tiene.
   // Si el puente es el móvil, desde otra pantalla no se puede meter prisa.
-  if (estadoLocal().sync === "ok" && (EN_APP || !val(estado(), "cfg/google", {})?.movil) && Object.entries(estado()).some(([k, r]) => r.v !== null && /^(evento|gcambio)\//.test(k))) leeGoogle(false, 8e3);
+  if (estadoLocal().sync === "ok" && (EN_APP || !val(estado(), "cfg/google", {})?.movil) && ["evento/", "gcambio/"].some((p) => lista(estado(), p).length)) leeGoogle(false, 8e3);
   if (otra) { otra = false; sincroniza(); }
 }
 
@@ -84,10 +85,11 @@ export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa, ...(estadoLo
 let google = 0;
 const puente = async () => EN_APP && (await pideVersion()) >= CALENDARIO;
 const fallo = (codigo) => Object.assign(new Error(codigo), { codigo });
+const ponSi = (x) => { const L = estadoLocal(); if (Object.keys(x).some((k) => JSON.stringify(L[k] ?? null) !== JSON.stringify(x[k] ?? null))) ponLocal(x); }; // lo mismo de antes ni se guarda ni repinta
 async function vueltaMovil(que, x) {
   const r = await calendario(que, x);
   if (r.error) throw fallo(r.error);
-  ponLocal({ calendarios: r.cuentas });
+  ponSi({ calendarios: r.cuentas });
 }
 export async function leeGoogle(forzar, cada = 10 * 60e3, [que, x] = ["calendariolee"]) {
   const { casa } = estadoLocal(), cfg = val(estado(), "cfg/google");
@@ -99,7 +101,7 @@ export async function leeGoogle(forzar, cada = 10 * 60e3, [que, x] = ["calendari
   try {
     if (mio) await vueltaMovil(forzar && !x ? "calendario" : que, x || { casa });
     const j = await api("google", { casa, forzar: !!forzar });
-    ponLocal({ google: j.eventos, googleError: null });
+    ponSi({ google: j.eventos, googleError: null });
   } catch (e) { ponLocal({ googleError: e.codigo === "sin-red" ? null : e.codigo }); if (forzar) throw e; }
   if (mio) sincroniza(); // lo que ya está en Google deja de estar pendiente aquí
 }
@@ -125,11 +127,11 @@ export function arranca() {
   if (estadoLocal().falla) ponLocal({ falla: null }); // lo de la otra vez no cuenta
   let t;
   alEscribir(() => { clearTimeout(t); t = setTimeout(sincroniza, 400); });
-  const vuelta = () => { if (document.visibilityState === "visible") { sincroniza(); leeGoogle(); } };
+  const vuelta = () => { if (document.visibilityState === "visible") { ultima = Date.now(); sincroniza(); leeGoogle(); } };
   // Rápido mientras alguien usa la casa y tranquilo si no: una tele encendida todo el día no gasta el plan gratis.
   let toque = Date.now(), ultima = 0;
   ["pointerdown", "keydown"].forEach((e) => addEventListener(e, () => { toque = Date.now(); }, { passive: true }));
-  setInterval(() => { const cada = Date.now() - Math.max(toque, novedad) < 3 * 60e3 ? 3500 : 20e3; if (Date.now() - ultima >= cada) { ultima = Date.now(); vuelta(); } }, 1000);
+  setInterval(() => { const cada = Date.now() - Math.max(toque, novedad) < 3 * 60e3 ? 3500 : 20e3; if (Date.now() - ultima >= cada && document.visibilityState === "visible") vuelta(); }, 1000);
   addEventListener("visibilitychange", vuelta);
   addEventListener("online", vuelta);
   vuelta();

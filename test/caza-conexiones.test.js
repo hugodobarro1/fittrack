@@ -10,7 +10,7 @@ import { iso, masDias } from "../src/lib/fecha.js";
 
 function almacen() {
   const m = new Map(), h = (k) => (m.has(k) ? m : m.set(k, new Map())).get(k);
-  return { m, get: async (k) => m.get(k) ?? null, set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1,
+  return { m, get: async (k) => m.get(k) ?? null, mget: async (...k) => k.map((x) => m.get(x) ?? null), set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1,
     sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0,
     eval: async (_l, [kc, kr], a) => { const c = h(kc); let rev = +m.get(kr) || 0, cambia = false; for (let i = 2; i < a.length; i += 3) { const [t] = (c.get(a[i]) || "-1|").split("|"); if (+a[i + 1] > +t) { if (!cambia) { cambia = true; rev++; } c.set(a[i], `${a[i + 1]}|${rev}|${a[i + 2]}`); } } m.set(kr, String(rev)); return [rev, ...[...c].filter(([, v]) => +v.split("|")[1] > +a[0]).flat()]; } };
 }

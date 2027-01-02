@@ -142,7 +142,7 @@ describe("avisos", () => {
 
   function almacen() {
     const m = new Map(), h = (k) => (m.has(k) ? m : m.set(k, new Map())).get(k);
-    return { m, get: async (k) => m.get(k) ?? null, set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1, hlen: async (k) => h(k).size, hexists: async (k, f) => +h(k).has(f), hkeys: async (k) => [...h(k).keys()],
+    return { m, get: async (k) => m.get(k) ?? null, mget: async (...k) => k.map((x) => m.get(x) ?? null), set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1, hlen: async (k) => h(k).size, hexists: async (k, f) => +h(k).has(f), hkeys: async (k) => [...h(k).keys()],
       sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0, hgetall: async (k) => Object.fromEntries(h(k)), hdel: async (k, ...f) => f.filter((x) => h(k).delete(x)).length, hsetnx: async (k, f, v) => (h(k).has(f) ? 0 : (h(k).set(f, v), 1)), hset: async (k, o) => { for (const [f, v] of Object.entries(o)) h(k).set(f, v); return 1; },
       eval: async (_l, [kc, kr], a) => { const c = h(kc); let rev = +m.get(kr) || 0, cambia = false; for (let i = 2; i < a.length; i += 3) { const [q] = (c.get(a[i]) || "-1|").split("|"); if (+a[i + 1] > +q) { if (!cambia) { cambia = true; rev++; } c.set(a[i], `${a[i + 1]}|${rev}|${a[i + 2]}`); } } m.set(kr, String(rev)); return [rev, ...[...c].filter(([, v]) => +v.split("|")[1] > +a[0]).flat()]; } };
   }

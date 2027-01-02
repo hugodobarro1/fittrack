@@ -1,7 +1,7 @@
 // El permiso para que tu cuenta de Claude entre en la casa (OAuth 2.1 con PKCE). Se da desde la app: el botón Conectar deja un pase
 // en el navegador y basta decir que sí; sin pase, con un código. Quien llegue a la página sin estar en tu móvil no puede pasar de ahí. Las fichas se guardan solo como huella.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { huellaDe, leeCasa } from "./servidor-casa.js";
+import { hayCasa, huellaDe } from "./servidor-casa.js";
 
 const VUELTAS = ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"], CLIENTE = "claude", PUBLICO = "https://claude.ai/oauth/mcp-oauth-client-metadata", AMBITO = "casa";
 const clienteVale = (c) => c === CLIENTE || c === PUBLICO; // apuntado aquí, o con la identidad que publica Claude
@@ -28,7 +28,7 @@ const galleta = (v, ex) => `${PASE}=${v}; Path=/; Max-Age=${ex}; HttpOnly; Secur
 const paseDe = (req) => (req?.headers.get("cookie") || "").match(new RegExp(`(?:^|; *)${PASE}=([a-f0-9]{64})(?:;|$)`))?.[1];
 export const enClaude = (o, ya) => "https://claude.ai/customize/connectors" + (ya ? "" : "?" + new URLSearchParams({ modal: "add-custom-connector", connectorName: "Hoy", connectorUrl: o + RUTA }));
 export async function empieza(redis, b) {
-  if (!b.casa || !(await leeCasa(redis, b.casa))) return mal("casa-no-existe", 404);
+  if (!b.casa || !(await hayCasa(redis, b.casa))) return mal("casa-no-existe", 404);
   const t = nuevo();
   await redis.set("permiso-v:" + h(t), huellaDe(b.casa), { ex: 180 });
   return j({ t });
@@ -70,7 +70,7 @@ const vuelve = (red, x) => { const u = new URL(red); for (const k in x) if (x[k]
 
 // Desde la app, o desde la página del permiso si ese navegador tiene el pase: tú dices que sí.
 export async function acepta(redis, b, req) {
-  const pase = !b.casa && paseDe(req), kg = "permiso-g:" + h(pase || ""), id = pase ? await redis.get(kg) : b.casa && (await leeCasa(redis, b.casa)) && huellaDe(b.casa);
+  const pase = !b.casa && paseDe(req), kg = "permiso-g:" + h(pase || ""), id = pase ? await redis.get(kg) : b.casa && (await hayCasa(redis, b.casa)) && huellaDe(b.casa);
   if (!CODIGO.test(b.codigo) || !id) return mal("casa-no-existe", 404);
   const k = "permiso:" + b.codigo, a = await lee(redis, k);
   if (!a || a.id) return mal("codigo-caducado", 404);
@@ -80,7 +80,7 @@ export async function acepta(redis, b, req) {
   return j({ ok: true });
 }
 export async function conexion(redis, b) {
-  if (!b.casa || !(await leeCasa(redis, b.casa))) return mal("casa-no-existe", 404);
+  if (!b.casa || !(await hayCasa(redis, b.casa))) return mal("casa-no-existe", 404);
   const k = "mcp:" + huellaDe(b.casa), ka = "mcp-ya:" + huellaDe(b.casa);
   if (b.corta) { if ((await lee(redis, k))?.lista) await redis.set(ka, "1"); await redis.del(k); } // sin ella, ninguna ficha sirve
   const m = await lee(redis, k);

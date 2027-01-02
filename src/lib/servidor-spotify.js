@@ -2,7 +2,7 @@
 // OAuth con PKCE: no hace falta clave secreta. Las fichas viven en Redis, aparte de los datos de la casa: ni la app, ni la copia, ni Claude las ven.
 // Las normas de Spotify no dejan usarlo con asistentes de IA, por voz ni en juegos: que ninguna herramienta de Claude llame a esto.
 import { createHash, randomBytes } from "node:crypto";
-import { casaDe, escribeCasa, huellaDe, leeCasa } from "./servidor-casa.js";
+import { casaDe, escribeCasa, hayCasa, huellaDe, leeCasa } from "./servidor-casa.js";
 
 const CUENTA = "https://accounts.spotify.com", API = "https://api.spotify.com/v1";
 const PERMISOS = "user-read-playback-state user-modify-playback-state playlist-read-private user-top-read user-read-recently-played user-library-read user-library-modify";
@@ -164,7 +164,7 @@ const ORDENES = {
 };
 
 export async function musica(redis, b, o) {
-  if (!b.casa || !(await leeCasa(redis, b.casa))) throw fallo("casa-no-existe", { estado: 404 });
+  if (!b.casa || !(await hayCasa(redis, b.casa))) throw fallo("casa-no-existe", { estado: 404 });
   const id = huellaDe(b.casa), k = "spot:" + id;
   if (b.que === "entra") return entra(redis, id, b.cliente, o, b.app);
   if (b.que === "conexion") { const a = await lee(redis, k); return { cliente: !!a?.c, si: !!a?.r, desde: a?.desde || 0, hasta: a?.r ? a.desde + MEDIO : null, auto: a?.auto || null, ti: !!a?.ti }; }

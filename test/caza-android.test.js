@@ -40,14 +40,16 @@ describe("la sesión de Mercadona se renueva sola", () => {
 describe("la copia sin conexión", () => {
   const html = (n) => `<script type="module" crossorigin src="/assets/index-${n}.js"></script><link rel="stylesheet" href="/assets/index-${n}.css">`;
   function monta() {
-    const oye = {}, guardado = new Map(), web = {}, pedidos = [];
-    const ruta = (x) => new URL(x.url || x, "https://hoy.test").pathname, una = { put: async (k, r) => { guardado.set(ruta(k), { s: r.status, t: await r.text() }); }, addAll: async (l) => { for (const u of l) await una.put(u, await red(u)); } };
+    let oye = {}, puesto = 0; const guardado = new Map(), web = {}, pedidos = [];
+    const ruta = (x) => new URL(x.url || x, "https://hoy.test").pathname, una = { match: async (k) => { const g = guardado.get(ruta(k)); return g && new Response(g.t, { status: g.s }); }, put: async (k, r) => { guardado.set(ruta(k), { s: r.status, t: await r.text() }); }, addAll: async (l) => { for (const u of l) await una.put(u, await red(u)); } };
     const red = async (x) => { const u = ruta(x); pedidos.push(u); const r = web[u]; if (r === undefined) throw new TypeError("sin red"); const [s, t, ms] = [r].flat().length > 1 ? r : [200, r]; if (ms) await luego(ms); return new Response(t, { status: s }); };
-    vm.runInNewContext(lee("public/sw.js"), { self: { addEventListener: (k, f) => { oye[k] = f; }, skipWaiting() {}, clients: { claim() {} }, registration: {} }, location: { origin: "https://hoy.test" }, URL, Response, Set, Promise, Error, setTimeout: (f, ms) => setTimeout(f, ms / 50), fetch: red,
+    // Como el navegador: al abrir la página mira si hay otro sw.js (cada publicación lleva su lista de ficheros) y, si se instala bien, es el que manda.
+    const pon = async (n) => { const antes = oye; oye = {}; const l = `/assets/index-${n}.js /assets/index-${n}.css`; corre(lee("public/sw.js").replace("PIEZAS = [], TODOS = []", `PIEZAS = "${l}".split(" "), TODOS = PIEZAS`)); try { await da("install"); puesto = n; } catch { oye = antes; } };
+    const corre = (guion) => vm.runInNewContext(guion, { self: { addEventListener: (k, f) => { oye[k] = f; }, skipWaiting() {}, clients: { claim() {} }, registration: {} }, location: { origin: "https://hoy.test" }, URL, Response, Set, Promise, Error, setTimeout: (f, ms) => setTimeout(f, ms / 50), fetch: red,
       caches: { open: async () => una, keys: async () => ["hoy-2"], match: async (k) => { const g = guardado.get(ruta(k)); return g && new Response(g.t, { status: g.s }); } } });
     const da = async (k, x = {}) => { const esp = []; let r; oye[k]({ ...x, waitUntil: (p) => esp.push(p), respondWith: (p) => { r = p; } }); const s = r && (await r), t = s && (await s.text()); await Promise.all(esp); return t; };
-    const publica = (n) => { for (const k in web) delete web[k]; Object.assign(web, { "/": html(n), [`/assets/index-${n}.js`]: "js" + n, [`/assets/index-${n}.css`]: "css" + n, "/manifest.webmanifest": "{}", "/icono-192.png": "x" }); };
-    return { web, pedidos, publica, instala: () => da("install"), abre: () => da("fetch", { request: { url: "https://hoy.test/", method: "GET", mode: "navigate" } }), pide: (u) => da("fetch", { request: { url: "https://hoy.test" + u, method: "GET", mode: "cors" } }).catch(() => null), corta: () => { for (const k in web) delete web[k]; } };
+    let hay = 0; const publica = (n) => { hay = n; for (const k in web) delete web[k]; Object.assign(web, { "/": html(n), [`/assets/index-${n}.js`]: "js" + n, [`/assets/index-${n}.css`]: "css" + n, "/manifest.webmanifest": "{}", "/icono-192.png": "x" }); };
+    return { web, pedidos, publica, instala: () => pon(hay), abre: async () => { const h = await da("fetch", { request: { url: "https://hoy.test/", method: "GET", mode: "navigate" } }); if (hay !== puesto && web["/"]) await pon(hay); return h; }, pide: (u) => da("fetch", { request: { url: "https://hoy.test" + u, method: "GET", mode: "cors" } }).catch(() => null), corta: () => { for (const k in web) delete web[k]; } };
   }
   const entera = async (s) => { const h = await s.abre(); for (const [u] of h.matchAll(/\/assets\/[\w.-]+/g)) if (!(await s.pide(u))) return null; return h; };
 

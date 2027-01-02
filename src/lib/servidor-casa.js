@@ -2,6 +2,7 @@
 // La llave de la casa (128 bits) es la contraseña; en Redis solo queda su huella.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import qrcode from "qrcode-generator";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { cabe, fusiona, val } from "./registros.js";
 import { reparte } from "./series.js";
 
@@ -15,38 +16,53 @@ const LLAVE = /^[a-f0-9]{32}$/, CODIGO = /^\d{6}$/;
 
 // Atómico: aplica los cambios que ganan y devuelve lo que ha cambiado desde `desde`. Con la casa llena, lo nuevo que no entra vuelve vacío.
 // Entre dos cosas generadas solas (t = 1) se queda la primera: un aparato recién llegado no cambia el menú de la semana.
+// Upstash cobra cada redis.call de dentro: se leen y se escriben todos de una vez, sean 3 o 300. Y si quien escribe ya estaba al día, lo nuevo es solo lo suyo: no hace falta recorrer la casa entera.
 export const LUA = `
 local h, r = KEYS[1], KEYS[2]
 local rev = tonumber(redis.call('GET', r) or '0')
-local n = tonumber(ARGV[2])
-local fuera = {}
+local desde, n = tonumber(ARGV[1]), tonumber(ARGV[2])
+local antes, uso, fuera = rev, {}, {}
 if n > 0 then
-  local nueva, uso = rev + 1, false
+  local ks, nueva, hay = {}, rev + 1, nil
+  for i = 0, n - 1 do ks[i + 1] = ARGV[3 + i*3] end
+  local as = redis.call('HMGET', h, unpack(ks))
   for i = 0, n - 1 do
-    local k, t, v = ARGV[3 + i*3], tonumber(ARGV[4 + i*3]), ARGV[5 + i*3]
-    local a = redis.call('HGET', h, k)
+    local t, v, a = tonumber(ARGV[4 + i*3]), ARGV[5 + i*3], as[i + 1]
     local gana = true
     if a then
       local at, _, av = string.match(a, '^(%d+)|(%d+)|(.*)$')
       at = tonumber(at)
       gana = t > at or (t == at and t > 1 and v > av)
-    elseif redis.call('HLEN', h) >= ${MAX_CLAVES} then gana = false; fuera[#fuera+1] = k; fuera[#fuera+1] = '' end
-    if gana then redis.call('HSET', h, k, string.format('%.0f', t) .. '|' .. nueva .. '|' .. v); uso = true end
+    else
+      hay = hay or redis.call('HLEN', h)
+      if hay >= ${MAX_CLAVES} then gana = false; fuera[#fuera+1] = ks[i + 1]; fuera[#fuera+1] = '' else hay = hay + 1 end
+    end
+    if gana then uso[#uso+1] = ks[i + 1]; uso[#uso+1] = string.format('%.0f', t) .. '|' .. nueva .. '|' .. v end
   end
-  if uso then rev = nueva; redis.call('SET', r, rev) end
+  if #uso > 0 then rev = nueva; redis.call('HSET', h, unpack(uso)); redis.call('SET', r, rev) end
 end
 local out = {tostring(rev)}
 for i = 1, #fuera do out[#out+1] = fuera[i] end
-if tonumber(ARGV[1]) ~= rev then
+if desde == antes then
+  for i = 1, #uso do out[#out+1] = uso[i] end
+elseif desde ~= rev then
   local all = redis.call('HGETALL', h)
   for i = 1, #all, 2 do
     local cr = tonumber(string.match(all[i+1], '^%d+|(%d+)|'))
-    if cr > tonumber(ARGV[1]) or tonumber(ARGV[1]) > rev then out[#out+1] = all[i]; out[#out+1] = all[i+1] end
+    if cr > desde or desde > rev then out[#out+1] = all[i]; out[#out+1] = all[i+1] end
   end
 end
 return out`;
 
 const vistas = new Set(); // ahorra una consulta por sincronización mientras la función sigue viva
+
+// ¿Existe esta casa? Para quien solo necesita saber eso: no lee nada más.
+export async function hayCasa(redis, c) {
+  if (!(c instanceof PorHuella) && (typeof c !== "string" || !LLAVE.test(c))) return false;
+  const h = huella(c);
+  if (!vistas.has(h) && (await redis.sismember("casas", h))) vistas.add(h);
+  return vistas.has(h);
+}
 
 const DURA = 600, PASE = 300;
 // La red desde la que se pide, sin guardar la dirección. En IPv6 cada aparato tiene la suya: lo común de una casa son los cuatro primeros grupos.
@@ -68,12 +84,7 @@ export function qr(texto) {
 // red: desde dónde llega (ip) y la dirección de la app (origen). Lo pone api/casa.js, nunca quien pregunta.
 export async function atiende(redis, b, ahora = Date.now(), red = {}) {
   const mal = (error, status = 400) => ({ status, body: { error } });
-  const existe = async (c) => {
-    if (!(c instanceof PorHuella) && (typeof c !== "string" || !LLAVE.test(c))) return false;
-    const h = huella(c);
-    if (!vistas.has(h) && (await redis.sismember("casas", h))) vistas.add(h);
-    return vistas.has(h);
-  };
+  const existe = (c) => hayCasa(redis, c);
 
   switch (b?.accion) {
     case "hola": return { status: 200, body: { claude: !!process.env.ANTHROPIC_API_KEY, casas: await redis.scard("casas") } };
@@ -92,11 +103,12 @@ export async function atiende(redis, b, ahora = Date.now(), red = {}) {
         if (!cabe(k, r)) return mal("cambio-no-valido");
         args.push(k, String(Math.min(r.t, ahora + 60000)), JSON.stringify(r.v ?? null)); // un reloj adelantado no gana para siempre
       }
-      const id = huella(b.casa);
-      const out = await redis.eval(LUA, [`casa:${id}`, `rev:${id}`], [String(Number.isSafeInteger(b.desde) ? b.desde : 0), String(c.length), ...args]);
-      const cambios = {}, llena = [];
-      for (let i = 1; i < out.length; i += 2) { if (!out[i + 1]) { llena.push(out[i]); continue; } const m = String(out[i + 1]).match(/^(\d+)\|\d+\|([\s\S]*)$/); cambios[out[i]] = { t: +m[1], v: JSON.parse(m[2]) }; }
-      return { status: 200, body: { rev: +out[0], hora: ahora, cambios, ...(llena.length && { llena }) } };
+      const id = huella(b.casa), desde = Number.isSafeInteger(b.desde) ? b.desde : 0;
+      // Casi todas las vueltas son para nada: con mirar el número de la última escritura basta. Solo si es el mismo; con cualquier otro, decide el guion.
+      if (!c.length && desde && +(await redis.get(`rev:${id}`)) === desde) return { status: 200, body: { rev: desde, hora: ahora, cambios: {} } };
+      if (!c.length && !desde) { const a = await alDia(redis, id); return { status: 200, body: { rev: a.rev, hora: ahora, cambios: a.C } }; }
+      const { rev, cambios, llena } = await guion(redis, id, desde, c.length, args);
+      return { status: 200, body: { rev, hora: ahora, cambios, ...(llena.length && { llena }) } };
     }
     // Unir un aparato. El nuevo (tele o móvil) pide un código; el tuyo lo ve solo si están en la misma red, o lo abre con la cámara, y dice que sí.
     // Sin ese sí nadie entra: la llave solo la recoge quien guarda el secreto del código.
@@ -152,24 +164,38 @@ export async function atiende(redis, b, ahora = Date.now(), red = {}) {
 
 // ── La casa vista desde el servidor ─────────────────────────────────────────
 // Se queda en memoria mientras la función sigue viva y solo pide lo nuevo: leerlo todo cada vez gastaría el plan gratis.
-const vivas = new Map();
+const vivas = new Map(); // id → { rev, C, R, g }: lo que había en la revisión `rev`, tal como está escrito (C) y con las series juntas (R), y la huella del calendario guardado (servidor-google.js)
 export const huellaDe = huella;
-export async function leeCasa(redis, casa) {
-  const id = huella(casa), a = vivas.get(id) || { rev: 0, R: {} };
-  const r = await atiende(redis, { accion: "sync", casa, desde: a.rev });
-  if (r.status !== 200) return null;
-  const R = r.body.rev < a.rev ? r.body.cambios : fusiona(a.R, r.body.cambios);
-  vivas.set(id, { rev: r.body.rev, R });
+async function guion(redis, id, desde, n, args) {
+  const out = await redis.eval(LUA, [`casa:${id}`, `rev:${id}`], [String(desde), String(n), ...args]), cambios = {}, llena = [];
+  for (let i = 1; i < out.length; i += 2) { if (!out[i + 1]) { llena.push(out[i]); continue; } const m = String(out[i + 1]).match(/^(\d+)\|\d+\|([\s\S]*)$/); cambios[out[i]] = { t: +m[1], v: JSON.parse(m[2]) }; }
+  return { rev: +out[0], cambios, llena };
+}
+// Una función recién despierta no tiene nada en memoria. Parte de la base (la casa entera comprimida, con su revisión; la deja la copia de cada día) y pide solo lo de después.
+// Da igual lo vieja que sea: lo que falta se pide siempre, y un borrado también es un cambio. Si no está o no se entiende, se lee todo.
+function deBase(x) { try { const a = JSON.parse(gunzipSync(Buffer.from(x, "base64")).toString()); return a.rev > 0 && a.C ? { rev: a.rev, C: a.C, R: fusiona({}, a.C) } : null; } catch { return null; } }
+export async function guardaBase(redis, casa) { const a = vivas.get(huella(casa)); if (a?.rev) await redis.set("base:" + huella(casa), gzipSync(JSON.stringify({ rev: a.rev, C: a.C })).toString("base64")); }
+async function alDia(redis, id) {
+  const ya = vivas.get(id), [rev, g, base] = await redis.mget("rev:" + id, "googv:" + id, ...(ya ? [] : ["base:" + id]));
+  const a = ya || (base && deBase(base)) || { rev: 0, C: {}, R: {} }, n = { ...a, g };
+  if (+rev !== a.rev) { const x = await guion(redis, id, a.rev, 0, []); const de = x.rev < a.rev ? { C: {}, R: {} } : a; n.rev = x.rev; n.C = { ...de.C, ...x.cambios }; n.R = fusiona(de.R, x.cambios); }
+  vivas.set(id, n);
   if (vivas.size > MAX_CASAS) vivas.delete(vivas.keys().next().value);
+  return n;
+}
+export const huellaCitas = (casa) => vivas.get(huella(casa))?.g;
+export async function leeCasa(redis, casa) {
+  if (!(await hayCasa(redis, casa))) return null;
+  const { R } = await alDia(redis, huella(casa));
   process.env.TZ = val(R, "cfg/zona", "Europe/Madrid"); // «hoy» es el de tu casa, no el del servidor
   return R;
 }
 export async function escribeCasa(redis, casa, cambios, R, ahora = Date.now()) { // con ahora = 0, un cambio posterior tuyo siempre gana
-  const id = huella(casa), a = vivas.get(id) || { rev: 0, R: {} };
+  const id = huella(casa), a = vivas.get(id) || { rev: 0, C: {}, R: {} };
   const con = Object.fromEntries(Object.entries(reparte(R, cambios)).map(([k, v]) => [k, { v, t: Math.max(ahora, (R[k]?.t || 0) + 1) }]));
   const r = await atiende(redis, { accion: "sync", casa, desde: a.rev, cambios: con });
   if (r.status !== 200) throw new Error(r.body.error);
-  vivas.set(id, { rev: r.body.rev, R: fusiona(a.R, r.body.cambios) });
+  vivas.set(id, { ...a, rev: r.body.rev, C: { ...a.C, ...r.body.cambios }, R: fusiona(a.R, r.body.cambios) });
   if (r.body.llena) throw new Error("casa-llena");
   return con;
 }

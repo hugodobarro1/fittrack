@@ -7,15 +7,15 @@ const azar = (a, b) => a + Math.random() * (b - a), entre = (a, x, b) => Math.ma
 
 export async function carga(url) {
   const i = new Image(); i.src = url; await i.decode();
-  // En oscuro lleva un reborde gris azulado de una celda, para que no se pierda sobre el negro. Esa copia ocupa mucha memoria: solo se hace si toca
-  let oscura; const borde = () => {
-  const o = document.createElement("canvas"), q = o.getContext("2d"); o.width = i.width; o.height = i.height;
-  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.drawImage(i, x, y);
-  q.globalCompositeOperation = "source-in"; q.fillStyle = "#606e96"; q.fillRect(0, 0, o.width, o.height); q.globalCompositeOperation = "source-over"; q.drawImage(i, 0, 0);
-  return o; };
-  const L = { 0: i, get 1() { return (oscura ??= borde()); } }; if (document.documentElement.matches(".oscuro,.pelea")) L[1]; return L;
+  return { 0: i, 1: { filo: i } };
 }
-export function dibuja(H, q, hoja, id, x, y, n) { const [a, b, w, h, dx, dy] = H.B[id]; q.drawImage(hoja, a, b, w, h, Math.round(x + dx * n), Math.round(y + dy * n), w * n, h * n); }
+// En oscuro lleva un reborde gris azulado de una celda, para que no se pierda sobre el negro. Se le pone a cada dibujo al pintarlo: la hoja entera con reborde ocupaba otros 50 a 77 MB
+let tira, qt; function filo(i, a, b, w, h) {
+  if (!tira) { tira = document.createElement("canvas"); qt = tira.getContext("2d"); } if (tira.width < w || tira.height < h) { tira.width = Math.max(w, tira.width); tira.height = Math.max(h, tira.height); }
+  qt.globalCompositeOperation = "source-over"; qt.clearRect(0, 0, tira.width, tira.height); const pon = (x, y) => { const a0 = Math.max(0, a - x), b0 = Math.max(0, b - y), a1 = Math.min(i.width, a - x + w), b1 = Math.min(i.height, b - y + h); qt.drawImage(i, a0, b0, a1 - a0, b1 - b0, a0 - a + x, b0 - b + y, a1 - a0, b1 - b0); };
+  pon(1, 0); pon(-1, 0); pon(0, 1); pon(0, -1); qt.globalCompositeOperation = "source-in"; qt.fillStyle = "#606e96"; qt.fillRect(0, 0, tira.width, tira.height); qt.globalCompositeOperation = "source-over"; pon(0, 0); return tira;
+}
+export function dibuja(H, q, hoja, id, x, y, n) { let [a, b, w, h, dx, dy] = H.B[id]; if (hoja.filo) { hoja = filo(hoja.filo, a, b, w, h); a = b = 0; } q.drawImage(hoja, a, b, w, h, Math.round(x + dx * n), Math.round(y + dy * n), w * n, h * n); }
 // Cuántos píxeles de pantalla ocupa cada uno del dibujo: siempre enteros, salvo en pantallas de poca densidad
 export const escala = (d, alto = 90) => [0.5, 1, 2, 3].reduce((m, n) => (Math.abs((ALTO * n) / d - alto) < Math.abs((ALTO * m) / d - alto) ? n : m));
 
@@ -36,7 +36,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   function crece(alto, base, debajo = 0) { alta = false; const p = pxf, m = mov, e = lienzo.style; franja = !!alto; e.height = alto ? Math.round(alto + debajo) + "px" : ""; e.bottom = alto ? Math.round(innerHeight - base - debajo) + "px" : ""; sobra = debajo; mide(); if (roto?.T) roto.bajo = roto.r.top - 6 > suelo().y + sobra - A; pxf = cabe(p); px = Math.round(pxf); mov = m; sucio = true; }
   // Por delante de la cuenta atrás, que ocupa la pantalla entera
   function sube(si) { encima = si; lienzo.style.zIndex = si ? 61 : ""; ef.style.zIndex = si ? 62 : ""; }
-  const ro = new ResizeObserver(mide); ro.observe(lienzo); mide();
+  const ro = new ResizeObserver(() => { despierta(); mide(); }); ro.observe(lienzo); mide();
 
   // ── andar: gira, da los pasos justos y vuelve a mirar de frente
   function ir(X, ya) { // ya: tiene que quitarse de en medio, así que no va andando
@@ -97,7 +97,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     Object.assign(accion, { i: 0, j: 0, rato: true, t0: tk }); return true;
   }
   // Los gestos de su día (boles, curl, siesta, meditar, esperar con el pie): él en una capa y lo suyo detrás. Si se cortan, él ya está en otra cosa y lo que había se deshace solo.
-  let ratos = null, pide = "", previo = "", tocaRato = 15 * FPS, yendo = false, deshace = null;
+  let ratos = null, pide = "", llega = false, previo = "", tocaRato = 15 * FPS, yendo = false, deshace = null;
   // Dos no van en el suelo, sino en la curva del día: el press, bajo los peldaños, de pie en la línea de las horas; y la dominada, colgado del último peldaño.
   // Devuelve dónde se pone y cuánto sube, o nada si la curva no está, no se ve entera, la tapa algo o no hay hueco.
   const EN_CURVA = { press: 1, dominada: 1 };
@@ -117,7 +117,8 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   }
   function suRato() {
     const S = (op.vivo() || document.visibilityState !== "visible" ? [] : op.rato?.() || []).filter((s) => !EN_CURVA[s] || enCurva()); let k = pide;
-    if (!S.includes(k)) { const T = S.length > 1 ? S.filter((s) => s !== previo) : S; k = pide = T.length ? T[Math.floor(Math.random() * T.length)] : ""; ratos = null; if (k) op.trae(k).then((r) => { if (pide === k) ratos = r; }).catch((e) => console.error(e)); }
+    if (!S.includes(k)) { const T = S.length > 1 ? S.filter((s) => s !== previo) : S; k = pide = T.length ? T[Math.floor(Math.random() * T.length)] : ""; ratos = null; llega = false; }
+    if (k && !llega && tk > tocaRato - 30 * FPS) { llega = true; op.trae(k).then((r) => { if (pide === k) ratos = r; }).catch((e) => console.error(e)); }
     if (!ratos || tk < tocaRato) return false;
     const pon = (en) => { tocaRato = tk + Math.round(k === "boles" ? azar(90, 150) : azar(240, 400)) * FPS; accion = { L: ratos.H.L.map(([f, e, t, c, l, x, y]) => ["", [f], t, , , e, c, l, x, y]), i: 0, j: 0, rato: true, R: ratos, en }; previo = k; if (S.length > 1) pide = ""; return true; };
     if (EN_CURVA[k]) { const en = enCurva(ratos.H); if (!en) { tocaRato = tk + 20 * FPS; previo = k; if (S.length > 1) pide = ""; return false; } mov = null; en.vuelve = pxf; salta(en.X); crece(suelo().y + 1, suelo().y + 1); alta = true; pxf = px = Math.round(en.X); return pon(en); }
@@ -372,6 +373,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   let k0 = -1; // el dibujo que se ve
 
   function pinta(fr) {
+    aviso = luz = false;
     // Si el móvil no puede con la energía: primero el doble de gruesa y, si ni así, se queda en pegar sin ella
     if (lentos > 240 && !zona && M) { M = null; bolas = []; }
     const hay = M && (bolas.length || roto || puno || tajo || accion?.dia || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
@@ -388,32 +390,56 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     if (hay) { if (!roto) abre(); if (zona) energia(tk + fr); } else if (zona) cierra();
   }
 
+  // ── el reloj. Solo se pide imagen cuando toca dibujar: con la energía encendida, todas; si no, se duerme hasta el siguiente cambio.
+  const TIC = 1000 / FPS; let alarma = 0, falta = 0, aviso = false, luz = false; // falta: cuánto se ha echado a dormir (0, despierto)
+  // Pasos hasta que cambie algo que se vea o que haya que decidir. Ante la duda, uno: los que se salta solo pueden ser pasos en blanco.
+  function calmo() { return revisa ? 1 : hasta(); } // mientras tenga pendiente mirar si tiene un botón debajo, atento
+  function hasta() {
+    if (sucio || aviso || mov || zona || bolas.length || roto || puno || tajo || rastro || deshace || alta || encima || tk - tem < 4) return 1;
+    if (accion) { const e = accion.L[accion.i]; return accion.q || accion.dia || accion.g || accion.en || e[1].length > 1 || e[1][0] === -1 ? 1 : Math.max(1, e[2] - accion.j); }
+    const ve = (r) => H.reposo[(r >> 1) % 48], k = ve(respi), m = Math.max(1, Math.min(ocio, ojeo && tk < ojeo.t ? ojeo.t - tk : 1e9)); let j = 1; while (j < m && ve(respi + j) === k) j++; return j;
+  }
+  const pideImagen = () => { alarma = 0; id ||= requestAnimationFrame(rueda); };
+  function duerme() {
+    clearTimeout(alarma); alarma = 0; falta = 0; if (!vivo || document.hidden) return; if (!W || calma.matches) { falta = Infinity; if (W && revisa) alarma = setTimeout(pideImagen, Math.max(0, revisa - performance.now()) + 4); return; } // hasta que algo le despierte
+    const ms = zona ? 0 : calmo() * TIC - resto; if (ms < 24) return pideImagen(); falta = ms; alarma = setTimeout(pideImagen, ms - 12); // se levanta un poco antes, para llegar a la imagen justa
+  }
+  // Antes de tocarle nada: da los pasos en blanco que llevaba dormido y vuelve a estar atento
+  function despierta() {
+    if (!vivo) return; let m = calmo(); aviso = true;
+    if (falta) { const t = performance.now(); if (falta < Infinity) { resto += entre(0, t - antes, falta + 200); while (--m > 0 && resto >= TIC) { resto -= TIC; paso(); } } antes = t; }
+    falta = 0; clearTimeout(alarma); if (!document.hidden) pideImagen();
+  }
   function rueda(t) {
-    if (!vivo) return; id = requestAnimationFrame(rueda); const dt = Math.min(200, t - antes); antes = t; if (document.hidden || !W) return;
+    id = 0; if (!vivo) return; const dt = entre(0, t - antes, 200 + (falta < Infinity ? falta : 0)); antes = Math.max(antes, t); if (document.hidden || !W) return duerme();
     try {
-      if (calma.matches) { accion = mov = puno = rastro = deshace = null; bolas = []; entero(); repasa(); pinta(0); return; }
+      if (calma.matches) { accion = mov = puno = rastro = deshace = null; bolas = []; entero(); repasa(); pinta(0); return duerme(); }
       if (zona) lentos = dt > 26 ? lentos + dt / 16 : Math.max(0, lentos - 0.2);
-      resto += dt; let k = 0; while (resto >= 1000 / FPS) { resto -= 1000 / FPS; paso(); k = 1; } if (k || zona) pinta((resto * FPS) / 1000);
+      resto += dt; let k = 0; while (resto >= TIC) { resto -= TIC; paso(); k = 1; } if (k || zona || luz) pinta(resto / TIC);
     } catch (e) { console.error(e); M = null; zona = null; ef.style.display = "none"; entero(); accion = mov = puno = rastro = deshace = null; bolas = []; if (++fallos > 2) fin(); }
+    duerme();
   }
   let fallos = 0; listo = true; if (W && !op.vivo()) coloca();
   // La tarjeta gráfica se prepara en un rato libre, nunca mientras se usa la app
-  const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4, ...(H.ki && { sale: PALETA.map((c, i) => (i > 0 && i < 7 ? KI[i - 1] : c)), tinta: H.ki[6] }) }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
-  const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
+  const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)); let prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4, ...(H.ki && { sale: PALETA.map((c, i) => (i > 0 && i < 7 ? KI[i - 1] : c)), tinta: H.ki[6] }) }); M?.baja(); M?.tam(8, 8); ensaya(M?.junto ? 250 : 2000); } catch (e) { console.error(e); M = null; } }), 1500);
+  // Cada efecto se estrena a escondidas, de uno en uno y en ratos libres: si no, se preparan todos en el primer golpe y se atasca la pantalla
+  const ensaya = (ms = 250) => { prepara = setTimeout(() => luego(() => { if (!vivo || !M) return; if (zona || accion?.ataque || M.estrena()) ensaya(); }), ms); }; // si no se le puede preguntar a la tarjeta si ya ha compilado, se le da tiempo
+  const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; despierta(); }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
-  const tocado = (e) => { mirate(350); tocaRato = Math.max(tocaRato, tk + 12 * FPS); const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; deja(); if (franja && !alta) crece(0); }
+  const tocado = (e) => { despierta(); mirate(350); tocaRato = Math.max(tocaRato, tk + 12 * FPS); const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; deja(); if (franja && !alta) crece(0); }
     if (!oculto && !accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
-  const cambia = () => { mirate(250); ocio = pronto() ? 150 : 8; corta(true); }, desliza = (e) => { if (e.target === document) { mirate(200); corta(); if (accion?.R) deja(); if (alta) crece(0); ocio = 6; } };
+  const cambia = () => { despierta(); mirate(250); ocio = pronto() ? 150 : 8; corta(true); }, desliza = (e) => { if (e.target === document) { despierta(); mirate(200); corta(); if (accion?.R) deja(); if (alta) crece(0); ocio = 6; } };
   addEventListener("hashchange", cambia); addEventListener("scroll", desliza, { passive: true, capture: true });
   addEventListener("pointerdown", tocado, { passive: true, capture: true });
+  const tema = new MutationObserver(() => { despierta(); luz = true; }); tema.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); calma.addEventListener("change", despierta); document.addEventListener("visibilitychange", despierta);
   id = requestAnimationFrame((t) => { antes = t; rueda(t); });
-  function fin() { vivo = false; cancelAnimationFrame(id); clearTimeout(prepara); ro.disconnect(); removeEventListener("pointerdown", tocado, { capture: true }); removeEventListener("hashchange", cambia); removeEventListener("scroll", desliza, { capture: true }); ef.removeEventListener("webglcontextlost", perdida); entero(); g.clearRect(0, 0, lienzo.width, lienzo.height); ef.style.display = "none"; }
+  function fin(del) { vivo = false; cancelAnimationFrame(id); clearTimeout(alarma); clearTimeout(prepara); ro.disconnect(); tema.disconnect(); calma.removeEventListener("change", despierta); document.removeEventListener("visibilitychange", despierta); removeEventListener("pointerdown", tocado, { capture: true }); removeEventListener("hashchange", cambia); removeEventListener("scroll", desliza, { capture: true }); ef.removeEventListener("webglcontextlost", perdida); entero(); g.clearRect(0, 0, lienzo.width, lienzo.height); ef.style.display = "none"; M?.suelta(del); M = null; }
   return {
     fin,
     ocupado: () => !!(accion || roto || bolas.length),
     // Algo hecho: si acaba de tocar un botón, va a por él; si no, puñetazo al aire. Si ya está en ello, este no se cuenta: nada de colas.
-    hecho(tipo) { if (calma.matches || !W || !libre()) return; const q = toque && performance.now() - toque.en < 1500 ? toque : {}; toque = null; if (tipo === "sigue" || tipo === "paso" || tipo === "empieza") if (!q.el) return; ocio = 120; ataca(q, tipo); },
+    hecho(tipo) { despierta(); if (calma.matches || !W || !libre()) return; const q = toque && performance.now() - toque.en < 1500 ? toque : {}; toque = null; if (tipo === "sigue" || tipo === "paso" || tipo === "empieza") if (!q.el) return; ocio = 120; ataca(q, tipo); },
     // Entra o sale del entreno: cambia de sitio, pero si está en mitad de un golpe lo acaba antes
-    cambia() { if (accion?.ataque) return; if (franja) crece(0); mirate(250); if (op.vivo()) { oculto = false; ir(rango()[0]); } else ocio = 6; sucio = true; },
+    cambia() { despierta(); if (accion?.ataque) return; if (franja) crece(0); mirate(250); if (op.vivo()) { oculto = false; ir(rango()[0]); } else ocio = 6; sucio = true; },
   };
 }

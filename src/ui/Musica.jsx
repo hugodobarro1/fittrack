@@ -26,7 +26,7 @@ function Avance({ M, tiempos }) {
   const [, tic] = useState(0), play = M.x?.play;
   useEffect(() => { if (!play) return; const t = setInterval(() => tic((n) => n + 1), 500); return () => clearInterval(t); }, [play]);
   const v = van(M), ms = M.x?.ms || 1;
-  return <><div className="prog"><i style={{ width: `${(v / ms) * 100}%` }} /></div>{tiempos && <div className="tiem"><span>{reloj(v)}</span><span>{reloj(ms)}</span></div>}</>;
+  return <><div className="prog"><i style={{ transform: `translateX(${Math.min(100, (v / ms) * 100) - 100}%)` }} /></div>{tiempos && <div className="tiem"><span>{reloj(v)}</span><span>{reloj(ms)}</span></div>}</>;
 }
 const ordena = (que, mas, ya) => manda(que, mas, ya).catch(falla);
 function Mandos({ x, children }) {

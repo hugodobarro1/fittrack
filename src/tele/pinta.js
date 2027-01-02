@@ -112,7 +112,7 @@
   function trazo(c) { return '<i class="pl ' + (c || "") + '"><svg viewBox="0 0 200 9" preserveAspectRatio="none"><path d="M1 5.6C22 3.2 48 2.6 74 3.7S126 5.2 150 3.4 186 1.8 199 2.6C187 3.6 172 4.9 151 6S102 6.8 74 6 20 6 1 5.6Z"/></svg></i>'; }
   function calma(p, k) {
     var c = C[p.t](p);
-    return '<div class="ca k' + (k % 4) + (c.clase || "") + '"><div class="ct"><div class="flo"><p class="et">' + e(c.et) + trazo(c.clase ? "rj" : "") + "</p>" + (c.num ? '<div class="nu">' + e(c.num) + "</div>" : '<h2 class="ti1">' + e(c.n) + "</h2>") + (c.sub ? '<p class="de1">' + e(c.sub) + '</p>' : "") + '</div></div><div class="cc"><div class="flo re"><span class="ho"></span><div class="so"></div></div></div><div class="sat"></div></div>';
+    return '<div class="ca k' + (k % 4) + (c.clase || "") + '"><div class="ct"><div class="flo"><p class="et"><span class="cet"></span>' + trazo(c.clase ? "rj" : "") + "</p>" + (c.num ? '<div class="nu">' + e(c.num) + "</div>" : '<h2 class="ti1">' + e(c.n) + "</h2>") + (c.sub ? '<p class="de1">' + e(c.sub) + '</p>' : "") + '</div></div><div class="cc"><div class="flo re"><span class="ho"></span><div class="so"></div></div></div><div class="sat"></div></div>';
   }
   function trozo(x) { return x.gran ? dib(x.gran) : (x.dib ? '<svg class="mi" viewBox="6 6 60 60">' + x.dib + "</svg>" : "") + (x.et ? '<p class="et">' + e(x.et) + "</p>" : "") + '<p class="na">' + e(x.n) + "</p>" + (x.sub ? '<p class="de1">' + e(x.sub) + "</p>" : ""); }
   function negro(d, i) { return d.modo === "vivo" || d.modo === "cinta" || (d.modo === "pases" && d.pases[i].t === "entreno"); }
@@ -165,16 +165,18 @@
       return true;
     }
     var salta = null, cursaba = null, sat = { i: 0, prox: 0, fila: 0 };
-    // La hora y la canción de la escena en calma, que cambian sin rehacerla
+    // La hora que dijo el servidor. Si lleva más de minuto y medio sin contestar, sigue andando sola: sin wifi no se queda parada.
+    function hora() { var m = Math.floor((t() - llego) / 60000), h = datos.hora.split(":"); if (m < 1 || t() - llego < 90000) return datos.hora; m = (h[0] * 60 + +h[1] + m) % 1440; h = m % 60; m = (m - h) / 60; return (m < 10 ? "0" : "") + m + ":" + (h < 10 ? "0" : "") + h; }
+    // La etiqueta, la hora y la canción de la escena en calma, que cambian sin rehacerla: «En 12 min» ya no la corta cada minuto
     function compas() {
       var x = cuerpo.querySelector(".ho"), y = cuerpo.querySelector(".so"), m = datos.musica; if (!x) return;
-      pon(x, e(datos.hora)); pon(y, m && m.n && m.play ? '<span class="tapa">' + (m.img ? '<img src="' + e(m.img) + '" alt="">' : "") + "</span><b>" + e(m.n) + "</b><small>" + (g.LogoTele || "") + e(m.a) + "</small>" : "");
+      pon(x, e(hora())); pon(cuerpo.querySelector(".cet"), e(C[V.pases[pase].t](V.pases[pase]).et)); pon(y, m && m.n && m.play ? '<span class="tapa">' + (m.img ? '<img src="' + e(m.img) + '" alt="">' : "") + "</span><b>" + e(m.n) + "</b><small>" + (g.LogoTele || "") + e(m.a) + "</small>" : "");
     }
     // Lo que va pasando a su lado: uno cada poco, en alturas distintas, y se borra solo
     function suelta() {
       var c = cuerpo.querySelector(".sat"), l, x, d, h = t(); if (!c) return;
       while (c.firstChild && h - c.firstChild._t > VIDA) c.removeChild(c.firstChild);
-      l = C[V.pases[pase].t](V.pases[pase]).l; if (sat.i >= l.length || h < sat.prox) return;
+      if (h < sat.prox) return; l = C[V.pases[pase].t](V.pases[pase]).l; if (sat.i >= l.length) return;
       x = l[sat.i++]; sat.prox = h + CADA; d = document.createElement("div"); d._t = h; d.className = "tz " + (x.clase || "") + (x.gran ? " gran1" : "");
       d.style.top = (x.gran ? 7 : [3.5, 16, 28.5][sat.fila % 3] + Math.random() * 3) + "em"; d.style.left = Math.random() * 5 + "em"; sat.fila += x.gran ? 0 : 1; if (x.gran) sat.prox += 5200;
       d.innerHTML = trozo(x); c.appendChild(d); traza(d);
@@ -182,7 +184,7 @@
     // Desde cuándo no la toca nadie
     function ocio() { return Math.max(toco, raton, uso); }
     function clase() {
-      var q = V.modo === "pases" && !musica() && !contando && t() - ocio() > CALMA, r = t() - ocio(), noche = parseInt(datos.hora, 10); noche = noche >= 23 || noche < 7;
+      var q = V.modo === "pases" && !musica() && !contando && t() - ocio() > CALMA, r = t() - ocio(), noche = parseInt(hora(), 10); noche = noche >= 23 || noche < 7;
       if (q !== quieta && !sale) { quieta = q; if (!q) despierta = t(); if (puesto) { a(pase); if (!q) uso = t(); } }
       var c = "tv" + (quieta ? " osc quieta" : negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (quieta ? noche ? " luz3" : r > 1200000 ? " luz2" : " luz1" : r > 900000 ? " luz1" : "") + (t() - toco < 25000 || t() - raton < 12000 ? " mando" : "") + (musica() ? " conmus" : "") + (mus && mus.sale() ? " conpes" : "");
       if (caja.className !== c) caja.className = c;
@@ -201,7 +203,7 @@
       if (!datos || sale) return;
       if (pase >= cuantos(V)) pase = 0;
       var f = foco(), dentroF = f && caja.contains(f) && clave(f.getAttribute("data-hacer")), h, i, b, x = null;
-      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : sal ? salida(V) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso && V.pases[pase].t !== "entreno" ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
+      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : sal ? salida(V) : dentro(V, pase); pon(cab.firstChild, e(hora())); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso && V.pases[pase].t !== "entreno" ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
       if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<button type="button" class="ir' + (k === pase ? " es" : "") + '" style="width:' + (100 / V.pases.length) + '%" data-hacer="' + e(JSON.stringify({ que: "ve", i: k })) + '"><i><b class="' + (k === pase ? "va" : "") + '"></b></i><span>' + e(NOMBRE[q.t]) + "</span></button>"; }); } } else { barra.innerHTML = ""; barra._n = ""; }
       if (h === puesto && !entra) { if (quieta) compas(); return; }
@@ -220,6 +222,9 @@
       setTimeout(function () { if (!vivo) return; sale = false; pase = (k + cuantos(V)) % cuantos(V); vez++; cambio = t(); clase(); indice = -1; if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }, quieta ? 1150 : 380);
     }
     function botones() { return musica() ? orb.querySelectorAll(".arriba button,.panel button") : caja.getElementsByTagName("button"); }
+    // Las cifras del reloj, siempre a mano: si se sueltan, la tele las vuelve a pedir en cada vuelta, llegan tarde y sin wifi no llegan
+    var manos = null;
+    function amano() { if (manos) return; manos = []; for (var i = 0, c = "0123456789:"; i < 11; i++) { manos[i] = new Image(); manos[i].src = nombre(c.charAt(i), "r"); } }
     function late() {
       var s = (t() - desde) / 1000, pasa = (t() - llego) / 1000, i, l = caja.querySelectorAll("[data-fig]"), uno = n % 22 < 10, x, r, fin = false;
       for (i = 0; i < l.length; i++) { x = l[i].childNodes; if (x[0].style.visibility !== (uno ? "visible" : "hidden")) { x[0].style.visibility = uno ? "visible" : "hidden"; x[1].style.visibility = uno ? "hidden" : "visible"; } }
@@ -228,7 +233,7 @@
         r = Math.ceil(V[l[i].getAttribute("data-resta")] - (l[i].getAttribute("data-quieto") ? 0 : pasa)); if (r <= 0) fin = true; r = Math.max(0, r);
         var bri = l[i].className.indexOf("crono") >= 0, ya = bri && r <= 3 && !l[i].getAttribute("data-quieto"); x = ya ? String(r) : reloj(r);
         if (l[i]._t === x) continue;
-        if (!bri) l[i].innerHTML = x;
+        if (bri) amano(); if (!bri) l[i].innerHTML = x;
         else if (!l[i]._t || l[i]._t.length !== x.length || ya) { l[i].innerHTML = cifras(x, "r"); l[i].className = "crono cif" + (ya ? " ya" : ""); var ar = l[i].parentNode.parentNode; if (ar.className.indexOf("aro") === 0) ar.className = "aro" + (ya ? " ya" : ""); }
         else for (var q = 0, im = l[i].firstChild.childNodes; q < x.length; q++) if (x.charAt(q) !== l[i]._t.charAt(q)) { im[q].src = nombre(x.charAt(q), "r"); im[q].className = im[q].className === "cae" ? "cae2" : "cae"; }
         l[i]._t = x;
@@ -239,13 +244,16 @@
       return fin;
     }
     // Las listas largas bajan solas, seguidas y despacio. Si se toca el mando o la rueda, paran y luego siguen desde donde estén.
-    var antes = 0, sigue = window.requestAnimationFrame || function (f) { return setTimeout(f, 33); };
+    var antes = 0, corre = false, sigue = window.requestAnimationFrame || function (f) { return setTimeout(f, 33); };
+    // Cuadro a cuadro solo mientras algo baja; si no, mira diez veces por segundo. Pedir cuadros sin parar gastaba media tele en calma.
     function baja() {
-      if (!vivo) return; sigue(baja);
-      var h = t(), d = Math.min(100, h - antes), v, i; antes = h;
-      if (!datos || sale || h - desde < 3500 || h - toco < 12000 || h - raton < 2500) return;
-      v = cuerpo.querySelectorAll("[data-ventana]");
-      for (i = 0; i < v.length; i++) if (v[i]._resto) { if (v[i]._va === undefined || Math.abs(v[i]._va - v[i].scrollTop) > 3) v[i]._va = v[i].scrollTop; v[i]._va = Math.min(v[i]._resto, v[i]._va + d / 1000 * talla * 1.7); v[i].scrollTop = v[i]._va; if (v[i]._va < v[i]._resto) cambio = Math.max(cambio, h - dura + 3000); }
+      if (!vivo) return;
+      var h = t(), d = corre ? Math.min(100, h - antes) : 16, v, i; antes = h; corre = false;
+      if (datos && !sale && !quieta && h - desde >= 3500 && h - toco >= 12000 && h - raton >= 2500) {
+        v = cuerpo.querySelectorAll("[data-ventana]");
+        for (i = 0; i < v.length; i++) if (v[i]._resto) { if (v[i]._va === undefined || Math.abs(v[i]._va - v[i].scrollTop) > 3) v[i]._va = v[i].scrollTop; if (v[i]._va < v[i]._resto) corre = true; else continue; v[i]._va = Math.min(v[i]._resto, v[i]._va + d / 1000 * talla * 1.7); v[i].scrollTop = v[i]._va; if (v[i]._va < v[i]._resto) cambio = Math.max(cambio, h - dura + 3000); }
+      }
+      if (corre) sigue(baja); else setTimeout(baja, 100);
     }
     function rueda(ev) {
       var v = cuerpo.querySelectorAll("[data-ventana]"), i, d = ev.deltaY || -ev.wheelDelta || 0; if (!d) return;
@@ -294,7 +302,7 @@
       return true;
     }
     var tic = setInterval(function () {
-      if (!datos) return; n++; if (dijo && t() - dijo > 6000) { dijo = 0; pon(roto, ""); } var fin = late(); avisa(); if (quieta && !sale) suelta();
+      if (!datos) return; n++; if (dijo && t() - dijo > 6000) { dijo = 0; pon(roto, ""); } var fin = false; if (!quieta || sale) fin = late(); avisa(); if (quieta && !sale) suelta();
       if (n % 8 === 0) { clase(); ajusta(); } if (mus && n % 3 === 0) mus.tic();
       if (V.modo === "pases" && !musica() && t() - toco > 25000 && t() - raton > 6000 && t() - cambio > dura && (quieta || t() - elegida > 45000)) a(pase + 1);
       if (contando || t() - aviso < 2500) return;
