@@ -158,7 +158,8 @@ describe("la conversación en el móvil", () => {
     vi.stubGlobal("fetch", async (u, o) => { const b = JSON.parse(o.body); if (u === "/api/casa") { Object.assign(nube, b.cambios); return Response.json({ rev: ++rev, cambios: {} }); } pide.push({ ...b, nube: { ...nube } }); return envia(b, o); });
     S = await import("../src/lib/store.js"); C = await import("../src/lib/charla.js"); S.ponLocal({ casa: "f".repeat(32) });
   });
-  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+  // El guardado del módulo viejo tarda 120 ms: si llega en la prueba siguiente, le mete sus mensajes como si fuera otra pestaña.
+  afterEach(async () => { vi.useRealTimers(); await new Promise((f) => setTimeout(f, 150)); vi.unstubAllGlobals(); });
   const ult = () => C.mensajes(S.estado()).at(-1);
   it("una respuesta vacía no dice «Hecho», y dos toques mandan una", async () => {
     envia = async () => linea({ con: "dia" }, { fin: 1 });

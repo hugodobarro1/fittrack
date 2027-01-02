@@ -5,10 +5,12 @@ import { connect } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { buildSync } from "esbuild";
+import * as E from "../src/lib/entreno.js";
+import { fusiona } from "../src/lib/registros.js";
 
 // Aparatos de verdad contra el servidor de verdad: cada uno con su disco, su reloj y sus cortes. Si hay redis-server, también el guion Lua.
 const HAY = !process.env.SIN_REDIS && !spawnSync("redis-server", ["--version"]).error, SITIO = mkdtempSync(tmpdir() + "/caza-");
-let proc, rest, cable, POST, COPIA, lib, alm;
+let proc, rest, cable, POST, COPIA, TELE, lib, alm;
 
 // Lo justo de Redis en memoria, para donde no haya redis-server. El guion hace lo mismo que LUA.
 function deMentira(MAX = 30000) {
@@ -54,7 +56,7 @@ beforeAll(async () => {
   rest = createServer((q, s) => { let t = ""; q.setEncoding("utf8").on("data", (d) => { t += d; }).on("end", async () => { const c = JSON.parse(t), uno = async (x) => { try { return { result: await alm(...x) }; } catch (e) { return { error: e.message }; } }; s.setHeader("content-type", "application/json"); s.end(JSON.stringify(Array.isArray(c[0]) ? await Promise.all(c.map(uno)) : await uno(c))); }); });
   await new Promise((ok) => rest.listen(0, "127.0.0.1", ok));
   process.env.KV_REST_API_URL = `http://127.0.0.1:${rest.address().port}`; process.env.KV_REST_API_TOKEN = "x";
-  ({ POST } = await import("../api/casa.js")); ({ POST: COPIA } = await import("../api/copia.js"));
+  ({ POST } = await import("../api/casa.js")); ({ POST: COPIA } = await import("../api/copia.js")); ({ POST: TELE } = await import("../api/tele.js"));
   lib = buildSync({ stdin: { contents: 'export * from "./store.js"; export * from "./sync.js"; export { val, porRestaurar } from "./registros.js";', resolveDir: new URL("../src/lib", import.meta.url).pathname }, bundle: true, write: false, format: "iife", globalName: "APP", define: { "import.meta.env.VITE_DEMO": '""', "process.env.NODE_ENV": '"production"' } }).outputFiles[0].text;
 }, 20000);
 afterAll(async () => { cable?.destroy(); proc?.kill(); await new Promise((ok) => rest.close(ok)); rmSync(SITIO, { recursive: true, force: true }); });
@@ -211,4 +213,73 @@ describe("deshacer y volver a una copia", () => {
     a.escribe(Object.fromEntries(Object.keys(datos).map((k) => [k, null]))); await a.sincroniza(); a.escribe(a.porRestaurar(a.estado(), datos)); await a.sincroniza();
     b.corte = null; const s = await igual(casa, b, a); expect([s["nota/1"].v, s["nota/699"].v, s["nota/nueva"].v]).toEqual([1, 699, "b"]);
   });
+});
+
+// El móvil guarda en su disco y lo manda cuando puede; la tele pide los cambios al servidor. Los dos tocan el mismo entreno.
+describe("el mismo entreno desde dos aparatos a la vez", () => {
+  const S1 = "Empuje", s = (kg = null, reps = null, ok = false) => ({ t: "normal", kg, reps, ok });
+  const nuevo = (n = ["Press mancuernas", "Remo con barra"]) => ({ nombre: S1, rutina: "libre", ini: Date.now() - 6e5, ej: 0, cal: true, ejercicios: n.map((x) => ({ n: x, m: "Pecho", pausa: 90, series: [s(), s(), s()] })) });
+  const tele = async (casa, hacer) => { const r = await TELE(new Request("https://x.app/api/tele", { method: "POST", body: JSON.stringify({ casa, hacer }) })); expect(r.status).toBe(200); return r.json(); };
+  const hace = (y, f, ...x) => { const c = E[f](y.estado(), ...x); return c && y.escribe(c); };
+  const hechas = (v) => v.ejercicios.map((e) => e.series.filter((x) => x.ok !== false).map((x) => `${x.kg}x${x.reps}`).join(" "));
+  const sesiones = (c) => Object.entries(c).filter(([k, r]) => k.startsWith("sesion/") && r.v).map(([, r]) => r.v);
+  const monta = async () => { const { a, casa } = await casaCon({ vivo: nuevo() }); return { a, casa, b: await entra(casa) }; };
+
+  // Como `igual`, pero la casa leída como la lee el servidor: el entreno y sus series se juntan al leer.
+  const junto = async (casa, ...l) => { for (let i = 0; i < 3; i++) for (const x of l) await x.sincroniza(); const c = fusiona({}, await enCasa(casa)), v = (R) => Object.fromEntries(Object.entries(R).map(([k, r]) => [k, r.v])); for (const x of l) { expect(v(x.estado())).toEqual(v(c)); expect(x.pendientes()).toEqual({}); } return c; };
+
+  it("la serie de la tele no se pierde si el móvil marca otra sin haberla visto", async () => {
+    const { a, casa, b } = await monta();
+    await tele(casa, { que: "kg", mas: 1 }); await tele(casa, { que: "hecha" }); const t = hechas(fusiona({}, await enCasa(casa)).vivo.v)[0]; expect(t).not.toBe("");
+    hace(a, "serie", 1, 0, { ok: true, kg: 30, reps: 9 }); await junto(casa, a, b); // el móvil seguía viendo el primero sin hacer
+    expect(hechas(a.ve("vivo"))).toEqual([t, "30x9"]);
+  });
+  it("si uno cambia el peso de la que el otro acaba de marcar, sigue hecha; si los dos marcan la misma, es una", async () => {
+    const { a, casa, b } = await monta();
+    hace(a, "serie", 0, 0, { ok: true, kg: 20, reps: 8 }); await tele(casa, { que: "reps", mas: 1 }); await junto(casa, a, b); expect(hechas(b.ve("vivo"))[0]).toBe("20x8");
+    hace(a, "serie", 0, 1, { ok: true, kg: 20, reps: 7 }); hace(b, "serie", 0, 1, { ok: true, kg: 22, reps: 7 }); await junto(casa, a, b); expect(hechas(a.ve("vivo"))[0]).toBe("20x8 22x7");
+  });
+  it("guardar en uno mientras el otro apunta la última: la sesión la tiene, también en la copia de la casa", async () => {
+    const { a, casa, b } = await monta(); hace(a, "serie", 0, 0, { ok: true, kg: 20, reps: 8 }); await junto(casa, a, b);
+    b.corte = "ida"; hace(b, "serie", 0, 1, { ok: true, kg: 21, reps: 7 }); await b.sincroniza();
+    await tele(casa, { que: "terminar" }); b.corte = null; const c = await junto(casa, a, b); expect(sesiones(c).map(hechas)).toEqual([["20x8 21x7"]]);
+  });
+  it("corregir y borrar mandan sobre lo de antes, y el otro puede seguir con otra serie", async () => {
+    const { a, casa, b } = await monta(); for (const i of [0, 1]) hace(a, "serie", 0, i, { ok: true, kg: 20, reps: 8 - i }); await junto(casa, a, b);
+    hace(a, "quitaSerie", 0, 0); hace(b, "serie", 1, 0, { ok: true, kg: 40, reps: 6 }); await junto(casa, a, b); expect(hechas(b.ve("vivo"))).toEqual(["20x7", "40x6"]);
+    hace(b, "serie", 0, 0, { kg: 25, reps: 7 }); hace(a, "serie", 1, 1, { ok: true, kg: 41, reps: 6 }); await junto(casa, a, b); expect(hechas(a.ve("vivo"))).toEqual(["25x7", "40x6 41x6"]);
+  });
+  it("lo añadido en uno (ejercicio, serie de propina, nota, cuántas más salían) aguanta lo que haga el otro", async () => {
+    const { a, casa, b } = await monta(); hace(a, "serie", 0, 0, { ok: true, kg: 20, reps: 8 }); await junto(casa, a, b);
+    hace(a, "anade", "Flexiones"); hace(a, "serie", 2, 0, { ok: true, reps: 12 }); hace(a, "bajaPeso", 0); hace(a, "anota", 0, "banco en el 2"); const v = structuredClone(a.ve("vivo")); v.ejercicios[0].series[0].rir = 2; a.escribe({ vivo: v });
+    hace(b, "serie", 1, 0, { ok: true, kg: 40, reps: 6 }); await junto(casa, a, b); const x = b.ve("vivo");
+    expect(hechas(x)).toEqual(["20x8", "40x6", "0x12"]); expect(x.ejercicios[0]).toMatchObject({ nota: "banco en el 2", series: [{ rir: 2 }, {}, {}, {}] }); expect(x.ejercicios[0].series.filter((y) => y.t === "baja")).toHaveLength(1);
+  });
+  it("quitar una sin hacer no borra la que el otro acaba de hacer; deshacer solo devuelve lo suyo", async () => {
+    const { a, casa, b } = await monta(); hace(b, "serie", 0, 0, { ok: true, kg: 20, reps: 8 }); hace(a, "quitaSerie", 0, 0); await junto(casa, a, b); expect(hechas(a.ve("vivo"))[0]).toBe("20x8");
+    const antes = hace(a, "quitaSerie", 0, 0); await junto(casa, a, b); hace(b, "serie", 1, 0, { ok: true, kg: 40, reps: 6 }); await junto(casa, a, b); expect(hechas(a.ve("vivo"))).toEqual(["", "40x6"]);
+    a.deshaz(antes); await junto(casa, a, b); expect(hechas(b.ve("vivo"))).toEqual(["20x8", "40x6"]);
+  });
+  it("el entreno siguiente no hereda nada del anterior, ni lo borrado vuelve", async () => {
+    const { a, casa, b } = await monta(); hace(a, "serie", 0, 0, { ok: true, kg: 20, reps: 8 }); hace(a, "termina"); await junto(casa, a, b);
+    const [k] = Object.entries(a.estado()).find(([q, r]) => q.startsWith("sesion/") && r.v); a.escribe({ [k]: null, vivo: { ...nuevo(), ini: Date.now() } }); await junto(casa, a, b); expect(hechas(b.ve("vivo"))).toEqual(["", ""]);
+    hace(b, "serie", 0, 0, { ok: true, kg: 50, reps: 5 }); await junto(casa, a, b); expect(a.ve(k)).toBe(null); expect(hechas(a.ve("vivo"))).toEqual(["50x5", ""]);
+  });
+  it("a lo loco, dos móviles y la tele, con cortes y recargas: cada serie hecha llega a la sesión", async () => {
+    for (let n = 1; n <= 25; n++) {
+      await alm("FLUSHALL"); let x = n * 7919; const azar = (m) => (x = (x * 1103515245 + 12345) % 2147483648) % m;
+      const { a, casa } = await casaCon({ vivo: nuevo() }), l = [a, await entra(casa)], hice = new Set();
+      for (let i = 0; i < 45; i++) {
+        const j = azar(2), y = l[j], q = azar(10);
+        if (q < 4) { const ei = azar(2), si = y.ve("vivo").ejercicios[ei].series.findIndex((z) => !z.ok); if (si >= 0) { hace(y, "serie", ei, si, { ok: true, kg: 10 + i, reps: 5 }); hice.add(`${ei}/${y.ve("vivo").ejercicios[ei].series[si].i}`); } }
+        else if (q < 6) { const v = fusiona({}, await enCasa(casa)).vivo.v, r = await tele(casa, { que: ["hecha", "kg", "ej"][azar(3)], mas: 1, a: azar(2) }); expect(r.ver).toBeTruthy(); const w = fusiona({}, await enCasa(casa)).vivo.v; w.ejercicios.forEach((e, ei) => e.series.forEach((z, si) => z.ok && !v.ejercicios[ei].series.some((u) => u.i === z.i && u.ok) && hice.add(`${ei}/${z.i}`))); }
+        else if (q === 6) hace(y, "otraSerie", azar(2)); else if (q === 7) y.corte = ["ida", "vuelta", null, null][azar(4)]; else if (q === 8) { y.cierra(); l[j] = abre(y.D); } else await y.sincroniza();
+      }
+      const fin = azar(3); if (fin < 2 && hechas(l[fin].ve("vivo")).some(Boolean)) hace(l[fin], "termina"); else await tele(casa, { que: "terminar" });
+      l.forEach((y) => { y.corte = null; }); let c = await junto(casa, ...l);
+      if (c.vivo.v) { hace(l[0], "termina"); c = await junto(casa, ...l); } // el otro siguió después de guardar: se vuelve a guardar, encima
+      const [z, ...mas] = sesiones(c); expect(mas).toEqual([]); const N = ["Press mancuernas", "Remo con barra"];
+      const hay = new Set((z?.ejercicios || []).flatMap((e) => e.series.map((u) => `${N.indexOf(e.n)}/${u.i}`))); expect([n, [...hay].sort()]).toEqual([n, [...hice].sort()]);
+    }
+  }, 60000);
 });
