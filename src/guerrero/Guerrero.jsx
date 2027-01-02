@@ -37,7 +37,7 @@ export default function Guerrero({ R, hoy, donde = "" }) {
     }).catch((e) => console.error(e));
     return () => { on = false; };
   }, [!g.fuera, N.n]);
-  useEffect(() => () => { el.current?.fin(); el.current = null; }, [!g.fuera]);
+  useEffect(() => () => { el.current?.fin(true); el.current = null; }, [!g.fuera]);
   useEffect(() => { if (grito === null) return; const t = setTimeout(() => ponG(null), 4200); return () => clearTimeout(t); }, [grito]);
   if (g.fuera) return null;
   return <><canvas ref={lienzo} className={"guerrero" + (donde && " en-" + donde)} aria-hidden="true" /><canvas ref={ef} className="guerrero-ki" aria-hidden="true" />
