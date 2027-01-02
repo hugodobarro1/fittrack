@@ -379,6 +379,7 @@ export const tocaEntreno = (R, f) => !enPausa(R, f) && (val(R, "toca/" + f)?.on 
 export function cae(x, f) {
   if (!x.fecha || f < x.fecha || (x.hasta && f > x.hasta)) return false;
   if (x.saltos?.includes(f)) return false;
+  if (x.cada && difDias(x.fecha, f) % (x.cada * (x.rep === "semana" ? 7 : 1))) return false; // cada 2 días, cada 3 semanas
   switch (x.rep) {
     case "dia": return true;
     case "laborable": return dow(f) < 5;
@@ -398,7 +399,7 @@ function deGoogle(R, google) {
   });
 }
 export const eventos = (R, f, google = []) => [
-  ...lista(R, "evento/").filter((e) => cae(e, f)).map((e) => ({ ...e, tipo: "evento" })),
+  ...lista(R, "evento/").filter((e) => cae(e, f)).map((e) => ({ ...e, tipo: "evento", dia: f })),
   ...deGoogle(R, google || []).filter((e) => e.fecha <= f && (e.finFecha || e.fecha) >= f).map((e) => ({ ...e, id: "g" + e.id, tipo: "google", hora: e.fecha === f ? e.hora : null })),
 ];
 export const tareas = (R, f, hoy) => lista(R, "tarea/").filter((t) => {
@@ -406,7 +407,7 @@ export const tareas = (R, f, hoy) => lista(R, "tarea/").filter((t) => {
   const fin = Object.keys(t.hechas || {})[0];
   if (fin) return fin === f;
   return t.fecha === f || (f === hoy && t.fecha < hoy); // lo atrasado pasa a hoy
-}).map((t) => ({ ...t, hecho: !!t.hechas?.[f], atrasada: !t.rep && t.fecha < f && !t.hechas?.[f] }));
+}).map((t) => ({ ...t, dia: f, hecho: !!t.hechas?.[f], atrasada: !t.rep && t.fecha < f && !t.hechas?.[f] }));
 
 export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10, difDias(hoy, f) + 2))) {
   const h = horario(R), rac = raciones(R, f), ya = comidos(R, f), out = [], rs = recetas(R), P = enPausa(R, f);
