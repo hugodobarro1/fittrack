@@ -1,14 +1,19 @@
 import { useSyncExternalStore } from "react";
-import { fusiona, val } from "./registros.js";
+import { fusiona, quieto, val } from "./registros.js";
 
 export const DEMO = import.meta.env.VITE_DEMO === "1" || new URLSearchParams(location.search).has("demo");
 const CLAVE = DEMO ? "hoy:demo" : "hoy:casa", LOCAL = CLAVE + ":este-aparato";
 const lee = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 
+const crudo = () => { try { return localStorage.getItem(LOCAL); } catch { return null; } };
+
+let visto = crudo(); // cómo quedó lo de este aparato la última vez: si ahora es otra cosa, ha guardado otra pestaña
 let R = fusiona({}, lee(CLAVE, {}));
 // Solo de este aparato: llave de la casa, eventos de Google ya leídos y nombre de la pantalla.
 let local = lee(LOCAL, {});
 let pend = new Set(local.pend || []), reloj = 0, guardado = true;
+let tocado = {}; // lo que ha cambiado esta pestaña desde que guardó
+const llego = new Map(); // con qué hora tiene cada cosa el servidor: otra pestaña puede creer aún que falta
 const oyentes = new Set();
 const avisa = () => oyentes.forEach((f) => f());
 
@@ -17,54 +22,90 @@ function guarda() {
   clearTimeout(temp);
   temp = setTimeout(guardaYa, 120);
 }
+// Otra pestaña ha guardado: se suma a lo de esta. Antes la última en guardar borraba lo que la otra tenía sin enviar, y hasta la llave de la casa.
+function junta() {
+  const o = lee(LOCAL, null);
+  if (!o) return false;
+  local = { ...o, ...tocado };
+  (o.pend || []).forEach((k) => R[k] && llego.get(k) !== R[k].t && pend.add(k));
+  return true;
+}
 function guardaYa() {
   clearTimeout(temp);
+  const l = crudo(), otra = l && l !== visto;
+  if (otra) { R = fusiona(R, lee(CLAVE, {})); junta(); }
   try {
+    // Primero la lista de lo que falta por enviar: si no cabe todo, mejor enviar algo de más que dejarlo sin enviar. `sello` distingue una vez de otra.
+    const x = JSON.stringify({ ...local, pend: [...pend], sello: Math.random() });
+    localStorage.setItem(LOCAL, x); visto = x; tocado = {};
     localStorage.setItem(CLAVE, JSON.stringify(R));
-    localStorage.setItem(LOCAL, JSON.stringify({ ...local, pend: [...pend] }));
     guardado = true;
   } catch { guardado = false; }
+  if (otra) avisa();
 }
 addEventListener("pagehide", guardaYa);
 // Dos pestañas del mismo aparato: se escuchan entre sí.
-addEventListener("storage", (e) => { if (e.key === CLAVE && e.newValue) { const n = fusiona(R, JSON.parse(e.newValue)); if (n !== R) { R = n; avisa(); } } });
+addEventListener("storage", (e) => { if (e.key === LOCAL && e.newValue && junta()) avisa(); if (e.key === CLAVE && e.newValue) { const n = fusiona(R, JSON.parse(e.newValue)); if (n !== R) { R = n; junta(); avisa(); } } });
 
 export const estado = () => R;
 export const estadoLocal = () => local;
 export const seGuarda = () => guardado;
-export function ponLocal(x) { local = { ...local, ...x }; guarda(); avisa(); }
+export function ponLocal(x) { local = { ...local, ...x }; Object.assign(tocado, x); guarda(); avisa(); }
 export function pendientes() { return Object.fromEntries([...pend].filter((k) => R[k]).map((k) => [k, R[k]])); }
-export function marcaEnviados(env) { for (const k in env) if (R[k]?.t === env[k].t) pend.delete(k); guarda(); }
-export function todoPendiente() { pend = new Set(Object.keys(R)); }
+export function marcaEnviados(env) { for (const k in env) if (R[k]?.t === env[k].t) { pend.delete(k); llego.set(k, env[k].t); } guarda(); }
+export function todoPendiente() { pend = new Set(Object.keys(R)); llego.clear(); }
 
-export function recibe(cambios) {
-  const n = fusiona(R, cambios);
-  if (n !== R) { R = n; guarda(); avisa(); }
+// Lo que dice el servidor es lo que hay, menos lo que aquí esté sin enviar. Con un reloj adelantado quedaba una hora futura, y lo que se cambiaba después en otro aparato no llegaba nunca.
+// hora: la del servidor, que no guarda nada más de un minuto por delante: lo que aquí la pase es de un reloj adelantado.
+// enviado: lo que se acaba de mandar. todo: si viene la casa entera. entra: cuándo se unió un aparato que no tenía casa; en lo de antes manda la casa, y lo generado sin ella no vale.
+export function recibe(cambios, { enviado = {}, todo, entra, hora = Infinity } = {}) { // → si hay algo más que enviar
+  if (!todo && !entra && !Object.keys(cambios).length) return false;
+  const base = { ...R }, soltar = (k) => { delete base[k]; pend.delete(k); };
+  let faltan = false;
+  if (entra) for (const k in R) if (R[k].t < 1e12 || (k in cambios && R[k].t <= entra)) soltar(k);
+  for (const [k, r] of Object.entries(cambios)) {
+    const a = base[k];
+    if (!a || pend.has(k) || a.t < r.t) continue;
+    const igual = JSON.stringify(a.v) === JSON.stringify(r.v);
+    if (igual ? a.t !== r.t : a.t === r.t || enviado[k]?.t === a.t || a.t > hora + 6e4) delete base[k];
+    else if (!igual) { pend.add(k); faltan = true; } // lo de aquí es posterior y no estaba en la lista: se vuelve a enviar
+  }
+  if (todo) for (const k in base) if (!(k in cambios) && !pend.has(k)) { pend.add(k); faltan = true; } // el servidor no lo tiene
+  const n = fusiona(base, cambios), nuevo = Object.keys(n).length !== Object.keys(R).length || Object.keys(cambios).some((k) => n[k] !== R[k]);
+  if (nuevo) R = quieto(n);
+  for (const k in cambios) if (!pend.has(k)) llego.set(k, R[k].t);
+  if (nuevo || faltan) guarda();
+  if (nuevo) avisa();
+  return faltan;
 }
 export function siembra(cambios) { // generado solo: t bajo, no pisa nada
-  const n = fusiona(R, cambios);
-  if (n === R) return;
-  for (const k in cambios) pend.add(k);
-  R = n; guarda(); avisa();
+  const c = Object.fromEntries(Object.entries(cambios).filter(([k, r]) => !(R[k]?.t >= r.t)));
+  if (!Object.keys(c).length) return;
+  Object.keys(c).forEach((k) => pend.add(k));
+  R = fusiona(R, c); guarda(); avisa();
 }
 
 let ultimo = null;
+const puesto = new WeakMap(); // qué se escribió en cada paso, para saber al deshacer si alguien lo ha cambiado después
 // escribe({ "clave": valor | null }) en un solo paso, con deshacer.
 export function escribe(cambios) {
   reloj = Math.max(Date.now(), reloj + 1);
   const antes = {}, con = {};
-  for (const [k, v] of Object.entries(cambios)) { antes[k] = val(R, k, null); con[k] = { v, t: Math.max(reloj, (R[k]?.t || 0) + 1) }; pend.add(k); }
+  for (const [k, v] of Object.entries(cambios)) { antes[k] = val(R, k, null); con[k] = { v: v ?? null, t: Math.max(reloj, (R[k]?.t || 0) + 1) }; pend.add(k); }
   R = fusiona(R, con);
-  ultimo = antes;
+  ultimo = antes; puesto.set(antes, con);
   guarda(); avisa();
   empuja?.();
   return antes;
 }
-export const deshaz = (antes = ultimo) => antes && escribe(antes);
+export function deshaz(antes = ultimo) { // lo que otro haya cambiado después se queda como está
+  const con = antes && puesto.get(antes);
+  return antes && escribe(!con ? antes : Object.fromEntries(Object.entries(antes).filter(([k]) => JSON.stringify(R[k]?.v) === JSON.stringify(con[k].v))));
+}
 let empuja = null;
 export const alEscribir = (f) => { empuja = f; };
 
 const sus = (f) => (oyentes.add(f), () => oyentes.delete(f));
 export const useR = () => useSyncExternalStore(sus, estado);
 export const useLocal = () => useSyncExternalStore(sus, estadoLocal);
-export function vacia() { R = {}; pend = new Set(); local = {}; guardaYa(); avisa(); }
+export function vacia() { R = {}; pend = new Set(); local = {}; visto = crudo(); llego.clear(); guardaYa(); avisa(); }
