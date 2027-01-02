@@ -11,6 +11,7 @@ import { iso } from "../src/lib/fecha.js";
 import { apunta, contesta, manda as avisa, pasada, recoge, subValida } from "../src/lib/servidor-avisos.js";
 import { botones } from "../src/lib/responde.js";
 import { delDia } from "../src/lib/recordatorios.js";
+import { dejaMovil, eventosDe, pideMovil } from "../src/lib/servidor-google.js";
 import { copia } from "../api/copia.js";
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { abreFoto, esSuCopia, estadoCopias, foto, sobran, vigila } from "../src/lib/servidor-copias.js";
@@ -233,5 +234,30 @@ describe("el buzón de la app de Android", () => {
     expect(await recoge(r, "c".repeat(32))).toEqual([]); expect(await recoge(r, { x: 1 })).toEqual([]);
     expect(await recoge(r, app)).toEqual([{ titulo: "Hola", k: "prueba" }]); expect(await recoge(r, app)).toEqual([]);
     await avisa(r, casa, { titulo: "Viejo", k: "v" }); expect(await recoge(r, app, Date.now() + 2 * 3600e3)).toEqual([]);
+  });
+});
+
+describe("Google Calendar por el móvil", () => {
+  const ev = (x) => ({ id: "5|1", g: "5", cal: "1", ini: 1, n: "Cena", fecha: "2027-01-10", finFecha: "2027-01-10", hora: "21:00", fin: "23:00", ...x });
+  it("el móvil recoge lo pendiente, lo apunta y todos leen lo que deja", async () => {
+    const r = almacen(), casa = (await atiende(r, { accion: "crear" })).body.casa;
+    await escribeCasa(r, casa, { "evento/a": { n: "Cena", fecha: "2027-01-10", hora: "21:00" } }, {});
+    expect(await pideMovil(await leeCasa(r, casa))).toEqual({ conectado: false });
+    await escribeCasa(r, casa, { "cfg/google": { movil: 1 } }, {});
+    const p = await pideMovil(await leeCasa(r, casa));
+    expect(p.cosas).toMatchObject([{ k: "evento/a", crea: true, n: "Cena" }]);
+    await dejaMovil(r, casa, await leeCasa(r, casa), { hechos: p.cosas, eventos: [ev({ de: "a" }), ev({ fecha: "mal" }), null] });
+    const R = await leeCasa(r, casa);
+    expect(val(R, "evento/a")).toBeUndefined();
+    expect(await eventosDe(r, casa, R)).toEqual([ev({ de: "a" })]);
+  });
+  it("lo que cambias mientras tanto no se pierde, y el móvil no puede borrar otra cosa", async () => {
+    const r = almacen(), casa = (await atiende(r, { accion: "crear" })).body.casa;
+    await escribeCasa(r, casa, { "cfg/google": { movil: 1 }, "evento/a": { n: "Cena", fecha: "2027-01-10" }, "peso/x": 70 }, {});
+    const p = await pideMovil(await leeCasa(r, casa));
+    await escribeCasa(r, casa, { "evento/a": { n: "Comida", fecha: "2027-01-10" } }, await leeCasa(r, casa), Date.now() + 5);
+    const R = await leeCasa(r, casa);
+    await dejaMovil(r, casa, R, { hechos: [...p.cosas, { k: "peso/x", t: R["peso/x"].t }], eventos: [] });
+    expect(val(await leeCasa(r, casa), "evento/a").n).toBe("Comida"); expect(val(await leeCasa(r, casa), "peso/x")).toBe(70);
   });
 });

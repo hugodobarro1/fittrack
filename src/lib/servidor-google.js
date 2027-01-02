@@ -1,10 +1,12 @@
-// Google Calendar en los dos sentidos, a través de un guion que vive en la cuenta de Google del dueño (guion-google.js).
+// Google Calendar en los dos sentidos.
+// Hay dos maneras de llegar a Google. Con la app de Android (cfg/google.movil), el móvil hace de puente con su propio calendario: recoge lo pendiente, lo apunta y deja aquí cómo ha quedado.
+// Sin ella (cfg/google.clave), un guion en la cuenta de su dueño.
 // Lo creado en la app (evento/ID) se pasa a Google y allí se queda; lo cambiado (gcambio/ID) se aplica y se borra la nota.
 import { escribeCasa, huellaDe } from "./servidor-casa.js";
 import { val } from "./registros.js";
 import { iso, masDias } from "./fecha.js";
 
-const FRESCO = 10 * 60e3, SIRVE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+const DURA = 30 * 86400, FRESCO = 10 * 60e3, SIRVE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 export const guionValido = (u) => SIRVE.test(u || "");
 const fallo = (codigo) => Object.assign(new Error(codigo), { codigo });
 
@@ -31,6 +33,7 @@ async function empuja(redis, casa, R, cfg, zona) {
 
 export async function eventosDe(redis, casa, R, { forzar = false } = {}) {
   const cfg = val(R, "cfg/google");
+  if (cfg?.movil) return JSON.parse((await redis.get("goog:" + huellaDe(casa))) || "null")?.eventos || []; // lo último que dejó el móvil
   if (!cfg?.clave) return [];
   const k = "goog:" + huellaDe(casa), a = JSON.parse((await redis.get(k)) || "null"), zona = val(R, "cfg/zona", "Europe/Madrid"), pend = pendientesGoogle(R).length > 0;
   if (a && !forzar && !pend && Date.now() - a.t < FRESCO) return a.eventos;
@@ -38,11 +41,29 @@ export async function eventosDe(redis, casa, R, { forzar = false } = {}) {
     if (pend) await empuja(redis, casa, R, cfg, zona);
     const hoy = iso(new Date()), { eventos } = await llama(cfg, { que: "lee", desde: masDias(hoy, -35), hasta: masDias(hoy, 120), zona });
     const l = eventos.slice(0, 1500);
-    await redis.set(k, JSON.stringify({ t: Date.now(), eventos: l }), { ex: 30 * 86400 });
+    await redis.set(k, JSON.stringify({ t: Date.now(), eventos: l }), { ex: DURA });
     return l;
   } catch (e) {
     if (forzar) throw e;
-    if (a) await redis.set(k, JSON.stringify({ ...a, t: Date.now() - FRESCO + 120e3 }), { ex: 30 * 86400 }); // no insiste durante dos minutos
+    if (a) await redis.set(k, JSON.stringify({ ...a, t: Date.now() - FRESCO + 120e3 }), { ex: DURA }); // no insiste durante dos minutos
     return a?.eventos || [];
   }
+}
+
+// ── El móvil como puente ────────────────────────────────────────────────────
+export async function pideMovil(R) {
+  if (!val(R, "cfg/google")?.movil) return { conectado: false };
+  const hoy = iso(new Date());
+  return { conectado: true, zona: val(R, "cfg/zona", "Europe/Madrid"), desde: masDias(hoy, -35), hasta: masDias(hoy, 120), cosas: pendientesGoogle(R).slice(0, 40).map((k) => ({ k, t: R[k].t, crea: k.startsWith("evento/"), ...R[k].v })) };
+}
+const texto = (x, n = 200) => (typeof x === "string" ? x.slice(0, n) : null), FECHA = /^\d{4}-\d\d-\d\d$/, HORA = /^\d\d:\d\d$/;
+const limpio = (e) => (!e || !FECHA.test(e.fecha) || !FECHA.test(e.finFecha) || !Number.isSafeInteger(e.ini) ? [] : [{ id: texto(e.id, 60), g: texto(e.g, 30), cal: texto(e.cal, 30), ini: e.ini, n: texto(e.n) || "(Sin título)", fecha: e.fecha, hora: HORA.test(e.hora) ? e.hora : null, fin: HORA.test(e.fin) ? e.fin : null, finFecha: e.finFecha, ...(texto(e.lugar) ? { lugar: texto(e.lugar) } : {}), ...(e.serie ? { serie: true } : {}), ...(e.solo ? { solo: true } : {}), ...(texto(e.de, 60) ? { de: texto(e.de, 60) } : {}) }]);
+export async function dejaMovil(redis, casa, R, { hechos, eventos }) {
+  if (!val(R, "cfg/google")?.movil) return { conectado: false };
+  if (!Array.isArray(eventos) || !Array.isArray(hechos)) throw fallo("json");
+  await redis.set("goog:" + huellaDe(casa), JSON.stringify({ t: Date.now(), eventos: eventos.slice(0, 1500).flatMap(limpio) }), { ex: DURA });
+  // Si lo has vuelto a tocar mientras el móvil lo apuntaba, se queda para la siguiente vuelta.
+  const ya = hechos.filter((h) => /^(evento|gcambio)\//.test(h?.k) && R[h.k]?.v && R[h.k].t === h.t).map((h) => [h.k, null]);
+  if (ya.length) await escribeCasa(redis, casa, Object.fromEntries(ya), R, 0);
+  return { conectado: true };
 }
