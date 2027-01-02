@@ -26,7 +26,7 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 6, MICRO = 21, AVISOS = 22;
+    static final int VERSION = 7, MICRO = 21, AVISOS = 22;
     private final Inicio a;
     private final FrameLayout caja;
     private final Actualiza nueva;
@@ -73,7 +73,7 @@ final class Puente {
             case "recoge": Avisos.recoge(a, null); break;
             case "app": Pantalla.app(a, Tienda.app(o.optString("t"))); break;
             case "cuenta": cuenta(); break;
-            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, "favorito".equals(o.optString("ir")) ? Inicio.CASA + "/favorito.html" : Cuenta.ENTRA)); break;
+            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, o.optString("ir").matches("favorito|extension") ? Inicio.CASA + "/" + o.optString("ir") + ".html" : Cuenta.entra(a))); break;
             case "olvida": Tienda.sesion(a, ""); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
             default:

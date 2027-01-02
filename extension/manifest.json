@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Hoy: pasar mi cuenta del súper",
+  "short_name": "Hoy",
+  "version": "1.0.0",
+  "description": "Entras en Mercadona como siempre y, si tú lo pides, tu sesión pasa a la app Hoy de este mismo móvil. No manda nada a ningún servidor.",
+  "icons": { "48": "icono-48.png", "128": "icono-128.png" },
+  "minimum_chrome_version": "111",
+  "content_scripts": [
+    { "matches": ["https://tienda.mercadona.es/*"], "js": ["ordenador.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://tienda.mercadona.es/*"], "js": ["sesion.js"], "run_at": "document_start" },
+    { "matches": ["https://fittrack-puce-two.vercel.app/extension.html"], "js": ["puesta.js"], "run_at": "document_start" }
+  ]
+}
