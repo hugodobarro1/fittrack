@@ -1,5 +1,4 @@
 // Notificaciones en el móvil. Las claves se crean solas la primera vez y viven en el almacén; cada móvil se apunta con su dirección.
-import * as webPush from "web-push";
 import { escribeCasa, huellaDe, leeCasa } from "./servidor-casa.js";
 import { eventosDe } from "./servidor-google.js";
 import { delDia, tocan } from "./recordatorios.js";
@@ -8,11 +7,12 @@ import { val } from "./registros.js";
 import { iso } from "./fecha.js";
 import { createHash, randomBytes } from "node:crypto";
 
-const wp = webPush.default?.sendNotification ? webPush.default : webPush;
+// Pesa, y casi ninguna vuelta lo usa: se carga la primera vez que hace falta.
+const wp = async () => { const m = await import("web-push"); return m.default?.sendNotification ? m.default : m; };
 export async function claves(redis) {
   const a = await redis.get("vapid");
   if (a) return JSON.parse(a);
-  await redis.set("vapid", JSON.stringify(wp.generateVAPIDKeys()), { nx: true });
+  await redis.set("vapid", JSON.stringify((await wp()).generateVAPIDKeys()), { nx: true });
   return JSON.parse(await redis.get("vapid"));
 }
 // Solo servicios de notificaciones conocidos: el servidor no llama a cualquier dirección que le manden.
@@ -36,7 +36,7 @@ export async function recoge(redis, app, ahora = Date.now()) {
   return l.map(([, v]) => (typeof v === "string" ? JSON.parse(v) : v)).filter((x) => ahora - x.t < DURA_BUZON * 1000).sort((a, b) => a.t - b.t).map((x) => x.a);
 }
 const pares = (x) => (Array.isArray(x) ? x.flatMap((y, i) => (i % 2 ? [[x[i - 1], y]] : [])) : Object.entries(x || {}));
-export async function manda(redis, casa, aviso, envia = wp.sendNotification.bind(wp)) {
+export async function manda(redis, casa, aviso, envia = async (...x) => (await wp()).sendNotification(...x)) {
   const k = "subs:" + huellaDe(casa), v = await claves(redis), x = (await redis.hgetall(k)) || {}, subs = pares(x);
   let bien = 0;
   await Promise.all(subs.map(async ([id, s]) => {
@@ -88,11 +88,13 @@ export async function contesta(redis, vale, que, casaDe, ahora = Date.now()) {
 
 // Una pasada del reloj. Cada aviso sale una vez al día aunque el reloj pase dos veces.
 export async function pasada(redis, casa, ahora = () => new Date(), envia) {
+  if (!(await redis.hlen("subs:" + huellaDe(casa)))) return []; // sin móviles apuntados no hay a quién avisar: ni se lee la casa
   const R = await leeCasa(redis, casa);
-  if (!R || !(await redis.hlen("subs:" + huellaDe(casa)))) return [];
+  if (!R) return [];
   const google = await eventosDe(redis, casa, R), d = ahora(), hechos = `avisado:${huellaDe(casa)}:${iso(d)}`, van = [];
   for (const x of tocan(R, d, google)) {
     if (!(await redis.hsetnx(hechos, x.k, "1"))) continue;
+    await redis.expire(hechos, 2 * 86400);
     const n = await manda(redis, casa, await conBotones(redis, casa, x, iso(d)), envia);
     if (n) van.push(x.k); else await redis.hdel(hechos, x.k);
   }
@@ -105,6 +107,5 @@ export async function pasada(redis, casa, ahora = () => new Date(), envia) {
     if (!x || (await manda(redis, casa, await conBotones(redis, casa, x, f), envia))) await redis.hdel(kl, k);
     if (x) van.push("luego " + k);
   }
-  await redis.expire(hechos, 2 * 86400);
   return van;
 }

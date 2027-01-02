@@ -11,6 +11,6 @@ export const POST = punto(async (r, b) => {
   if (!R) return j({ error: "casa-no-existe" }, 404);
   const c = b.hacer && haceTele(R, b.hacer);
   if (c) R = fusiona(R, await escribeCasa(r, b.casa, c, R));
-  const musica = await musicaTele(r, b.casa, R, b.hacer?.musica);
-  return j({ musica, ...datosTele(R, new Date(), await eventosDe(r, b.casa, R)), ver });
+  const [musica, google] = await Promise.all([musicaTele(r, b.casa, R, b.hacer?.musica), eventosDe(r, b.casa, R)]);
+  return j({ musica, ...datosTele(R, new Date(), google), ver });
 });

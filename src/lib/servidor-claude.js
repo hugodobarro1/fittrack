@@ -1,6 +1,5 @@
 // El equipo por dentro. Lee la casa, elige quién contesta, usa las herramientas y va mandando a la app lo que dice y lo que cambia.
 // Nada se escribe aquí: los cambios los guarda la app, que puede deshacerlos.
-import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "node:fs";
 import { AGENTES, ARCHIVO, elige, instrucciones, MODOS } from "./agentes.js";
 import { aplicaOrden, contexto, HERRAMIENTAS, memoria, ORDENA, usa } from "./claude-casa.js";
@@ -73,7 +72,7 @@ export async function conversa({ redis, R, google = [], b, manda, cliente, ahora
     const s = cliente.beta.messages.stream({ ...fijo, messages }, { signal: senal });
     s.on("text", (t) => { if (!abierto) { abierto = true; manda({ nuevo: 1 }); } manda({ t }); });
     try { m = await s.finalMessage(); } catch (e) {
-      if (e instanceof Anthropic.APIError || senal?.aborted || abierto || fallos++ > 1) throw e;
+      if (e instanceof (await import("@anthropic-ai/sdk")).APIError || senal?.aborted || abierto || fallos++ > 1) throw e;
       continue;
     }
     const usd = cuesta(m.usage, m.model || fijo.model); total += usd;

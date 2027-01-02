@@ -1,7 +1,7 @@
 // Las copias de cada día: las de dentro (ver y abrir) y la que pide el repositorio privado de GitHub, sin llave o con la antigua.
 import { createHash, randomBytes } from "node:crypto";
 import { j, punto } from "../src/lib/servidor.js";
-import { casaDe, huellaDe, leeCasa } from "../src/lib/servidor-casa.js";
+import { casaDe, hayCasa, huellaDe, leeCasa } from "../src/lib/servidor-casa.js";
 import { abreFoto, estadoCopias, esSuCopia, foto, limpia } from "../src/lib/servidor-copias.js";
 
 const de = (ll) => "copia:" + createHash("sha256").update(String(ll)).digest("hex"), suyas = (x) => String(x || "").split(" ").filter(Boolean);
@@ -15,7 +15,7 @@ export async function copia(r, b, _req, vale = esSuCopia) {
     return R ? j(limpia(R)) : j({ error: "casa-no-existe" }, 404);
   }
   if (b.casa) {
-    if (!(await leeCasa(r, b.casa))) return j({ error: "casa-no-existe" }, 404);
+    if (!(await hayCasa(r, b.casa))) return j({ error: "casa-no-existe" }, 404);
     const id = huellaDe(b.casa);
     if (b.que === "llave") { // la anterior sigue valiendo hasta que GitHub use la nueva: copiarla dos veces no rompe nada
       const llave = randomBytes(24).toString("hex"), l = [...suyas(await r.get("copia-de:" + id)), de(llave)], sobran = l.splice(0, Math.max(0, l.length - 5));

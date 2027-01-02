@@ -3,7 +3,7 @@
 // - Fuera: un repositorio privado de GitHub la pide cada noche. No lleva llave: GitHub firma quién es y aquí se comprueba.
 import { createPublicKey, verify } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { huellaDe, leeCasa } from "./servidor-casa.js";
+import { guardaBase, huellaDe, leeCasa } from "./servidor-casa.js";
 import { manda } from "./servidor-avisos.js";
 import { masDias } from "./fecha.js";
 import { DUENO_ID, PARA, REPOS } from "./copia-github.js";
@@ -25,12 +25,13 @@ export async function foto(redis, casa, ahora = Date.now()) {
   const R = await leeCasa(redis, casa), x = R && limpia(R);
   if (!x || !Object.keys(x).length) return false;
   await redis.hset(k, { [hoy]: gzipSync(JSON.stringify(x)).toString("base64") });
+  await guardaBase(redis, casa);
   const fuera = sobran(await redis.hkeys(k), hoy);
   if (fuera.length) await redis.hdel(k, ...fuera);
   return true;
 }
 export const abreFoto = async (redis, casa, dia) => { const x = /^\d{4}-\d\d-\d\d$/.test(dia) && (await redis.hget("copias:" + huellaDe(casa), dia)); return x ? JSON.parse(gunzipSync(Buffer.from(x, "base64")).toString()) : null; };
-export const estadoCopias = async (redis, casa) => ({ dias: (await redis.hkeys("copias:" + huellaDe(casa))).sort().reverse(), ultima: +(await redis.get("copia-ult:" + huellaDe(casa))) || null });
+export const estadoCopias = async (redis, casa) => { const [dias, u] = await Promise.all([redis.hkeys("copias:" + huellaDe(casa)), redis.get("copia-ult:" + huellaDe(casa))]); return { dias: dias.sort().reverse(), ultima: +u || null }; };
 
 // Si la de fuera funcionaba y lleva días parada, se avisa una vez por semana: una copia que se para callada no sirve.
 export async function vigila(redis, casa, ahora = Date.now(), envia) {
