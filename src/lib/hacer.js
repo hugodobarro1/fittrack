@@ -21,12 +21,16 @@ function deTaper(R, f, slot) {
 export const sobraMedia = (R, f, slot) => sobra(val(R, "tanda/" + deTaper(R, f, slot)), raciones(R, f)[slot]?.media);
 export const dichoComer = (R, f, slot) => `${slot} ${slot === "Desayuno" ? "hecho" : "hecha"}${sobraMedia(R, f, slot) ? ". La otra mitad, al congelador" : ""}`;
 export function comer(R, f, slot) {
-  const x = raciones(R, f)[slot], id = x.r.tanda ? deTaper(R, f, slot) || null : undefined, t = id && val(R, "tanda/" + id), otra = sobra(t, x.media) && nuevoId();
-  const c = { [`comido/${f}/${slot}`]: { r: x.id, m: x.m, ...(id !== undefined ? { tanda: id } : {}), ...(t && x.media ? { media: true } : {}), ...(otra ? { mitad: otra } : {}) }, ...gasta(R, x.dia) };
-  if (t) c["tanda/" + id] = otra ? { ...t, quedan: t.quedan - 1 } : sacaRacion(t, x.media);
-  if (otra) c["tanda/" + otra] = { r: x.id, quedan: 1, de: 1, medio: true, fecha: t.fecha, ...alHielo(R) };
+  const k = `comido/${f}/${slot}`, x = raciones(R, f)[slot];
+  if (val(R, k) || !x) return null; // un toque doble no gasta dos veces
+  const id = x.r.tanda && deTaper(R, f, slot), t = id && val(R, "tanda/" + id), otra = sobra(t, x.media) && nuevoId();
+  // Queda apuntado lo que de verdad se ha gastado: con eso se devuelve justo lo mismo.
+  const c = { [k]: { r: x.id, m: x.m, gasto: Object.fromEntries(Object.entries(x.dia).map(([i, g]) => [i, Math.min(g, despensa(R, i))]).filter((y) => y[1] > 0)) }, ...gasta(R, x.dia) };
+  if (t) { const v = otra ? { ...t, quedan: t.quedan - 1 } : sacaRacion(t, x.media); c["tanda/" + id] = v; c[k].saca = [id, mitades(t) - mitades(v)]; }
+  if (otra) { c["tanda/" + otra] = { r: x.id, quedan: 1, de: 1, medio: true, fecha: t.fecha, ...alHielo(R) }; c[k].mitad = otra; }
   return c;
 }
+const mitades = (t) => t.quedan * 2 - (t.medio ? 1 : 0), deMitades = (n) => ({ quedan: Math.ceil(n / 2), medio: n % 2 ? true : undefined });
 // Comer fuera: una estimación a ojo ocupa el sitio del plato previsto. El táper y la despensa no se tocan.
 export const FUERA = {
   ligero: { n: "Ligero", dicho: "Ensalada, bocadillo pequeño", m: { kcal: 500, p: 28, c: 50, g: 21, fib: 4 } },
@@ -57,14 +61,17 @@ export function descomer(R, f, slot) {
   if (!c?.r) return { [`comido/${f}/${slot}`]: null }; // comió fuera u otra cosa: no hay nada que devolver
   const r = recetas(R)[c.r];
   const out = { [`comido/${f}/${slot}`]: null };
+  if (c.gasto) {
+    for (const [i, g] of Object.entries(c.gasto)) Object.assign(out, hay(R, i, Math.round((despensa(R, i) + g) * 1e6) / 1e6));
+    const [id, n] = c.saca || [], t = id && (val(R, "tanda/" + id) ? { id, ...val(R, "tanda/" + id) } : lista(R, "tanda/").find((t) => t.r === c.r && t.id !== c.mitad)); // si esa pila se juntó con otra, a la otra
+    const otra = c.mitad && val(R, "tanda/" + c.mitad), entera = otra?.quedan === 1 && otra.medio && otra.sitio === "congelador"; // la media que se congeló vuelve con ella
+    if (t) { const { id: k, ...v } = t; out["tanda/" + k] = { ...v, ...deMitades(mitades(v) + (c.mitad && !entera ? n - 1 : n)) }; if (entera) out["tanda/" + c.mitad] = null; }
+    return out;
+  }
+  // Lo marcado antes de apuntar el gasto: a ojo.
   const x = raciones(R, f)[slot];
   if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) Object.assign(out, hay(R, i, despensa(R, i) + g));
-  if (!r?.tanda || c.tanda === null) return out; // null: no salió de ningún táper
-  // Vuelve al táper del que salió; si ya no está, o se apuntó antes de guardarlo, al primero de ese plato.
-  const otra = c.mitad && val(R, "tanda/" + c.mitad), entera = otra?.quedan === 1 && otra.medio && otra.sitio === "congelador", media = c.tanda ? c.media && !entera : x?.media;
-  const l = lista(R, "tanda/"), t = l.find((t) => t.id === c.tanda) || l.find((t) => t.r === c.r && t.id !== c.mitad);
-  if (t) { const { id, ...v } = t; out["tanda/" + id] = !media ? { ...v, quedan: v.quedan + 1 } : v.medio ? { ...v, medio: undefined } : { ...v, quedan: v.quedan + 1, medio: true }; }
-  if (t && entera) out["tanda/" + c.mitad] = null;
+  if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = { ...v, ...deMitades(mitades(v) + (x?.media ? 1 : 2)) }; } }
   return out;
 }
 export function cocinar(R, rid, nevera, congela2) {
@@ -77,9 +84,10 @@ export function cocinar(R, rid, nevera, congela2) {
 }
 export function descongela(R, id, n = 1, media = false) {
   const t = val(R, "tanda/" + id);
+  if (!(t?.quedan > 0)) return null;
+  n = Math.min(n, t.quedan);
   if (media) return { ["tanda/" + id]: sacaRacion(t, true), ["tanda/" + nuevoId()]: { r: t.r, quedan: 1, de: 1, medio: true, sitio: "nevera", fecha: hoy(), desc: true } };
-  const medio = n >= t.quedan && t.medio; // si sale el último y era medio, sigue siendo medio
-  return ({ ["tanda/" + id]: { ...t, quedan: t.quedan - n, ...(medio ? { medio: undefined } : {}) }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, ...(medio ? { medio } : {}), sitio: "nevera", fecha: hoy(), desc: true } });
+  return ({ ["tanda/" + id]: { ...t, quedan: t.quedan - n, medio: n === t.quedan ? undefined : t.medio }, ["tanda/" + nuevoId()]: { r: t.r, quedan: n, de: n, sitio: "nevera", fecha: hoy(), desc: true, ...(t.medio && n === t.quedan ? { medio: true } : {}) } });
 }
 const alFinal = (R, nivel) => 1 + Math.max(0, ...congelador(R).filter((t) => t.nivel === nivel).map((t) => t.pos));
 const alHielo = (R, nivel = cajonLibre(R)) => ({ sitio: "congelador", nivel, pos: alFinal(R, nivel) });
@@ -87,13 +95,13 @@ export const congela = (R, id) => ({ ["tanda/" + id]: { ...val(R, "tanda/" + id)
 export const meteTaper = (R, r, n, nivel) => ({ ["tanda/" + nuevoId()]: { r, quedan: n, de: n, fecha: hoy(), ...alHielo(R, nivel) } });
 export const cuentaTaper = (R, id, n) => ({ ["tanda/" + id]: { ...val(R, "tanda/" + id), quedan: n } });
 // Juntar pilas: dos medias hacen una entera.
-const suman = (l) => { const m = l.filter((x) => x.medio).length; return { quedan: l.reduce((a, x) => a + x.quedan, 0) - Math.floor(m / 2), medio: m % 2 ? true : undefined }; };
 // Lleva n táperes de una pila a otro cajón, detrás de otra pila (tras) o encima de una igual (junta).
 export function mueveTaper(R, id, n, { nivel, tras, junta }) {
   const t = val(R, "tanda/" + id), c = {}, entera = n >= t.quedan;
+  n = Math.min(n, t.quedan);
   if (junta) {
     const o = val(R, "tanda/" + junta);
-    c["tanda/" + junta] = { ...o, ...suman([o, { ...t, quedan: n, medio: entera && t.medio }]), fecha: o.fecha < t.fecha ? o.fecha : t.fecha }; // manda la más vieja
+    c["tanda/" + junta] = { ...o, ...deMitades(mitades(o) + (entera ? mitades(t) : 2 * n)), fecha: o.fecha < t.fecha ? o.fecha : t.fecha }; // manda la más vieja
     c["tanda/" + id] = entera ? null : { ...t, quedan: t.quedan - n };
     return c;
   }
@@ -113,7 +121,7 @@ export function separaTaper(R, id) {
 export function juntaTaper(R, id) {
   const t = val(R, "tanda/" + id), l = congelador(R).filter((x) => x.r === t.r), c = {};
   l.forEach((x) => { c["tanda/" + x.id] = null; });
-  c["tanda/" + id] = { ...t, ...suman(l), fecha: l.map((x) => x.fecha).sort()[0] };
+  c["tanda/" + id] = { ...t, ...deMitades(l.reduce((a, x) => a + mitades(x), 0)), fecha: l.map((x) => x.fecha).sort()[0] };
   return c;
 }
 export function ajustaTanda(R, rid, sitio, n) {
@@ -126,7 +134,7 @@ export function ajustaTanda(R, rid, sitio, n) {
   if (t) { const { id, ...v } = t; return ({ ["tanda/" + id]: { ...v, quedan: v.quedan + n } }); }
 }
 // Lo marcado hoy en la compra se queda apuntado en `cesta`, para poder devolverlo a la lista. g: lo que sumó.
-const enCesta = (R, x, g, texto) => { const c = val(R, "cesta"); return { cesta: { f: hoy(), l: [...(c?.f === hoy() ? c.l : []), { k: x.clave, id: x.id, n: x.n, g, ...(texto ? { texto } : {}), ...(x.mano ? { mano: true } : {}) }] } }; };
+const enCesta = (R, x, g, texto) => { const c = val(R, "cesta"); return { cesta: { f: hoy(), l: [...(c?.f === hoy() ? c.l : []), { k: x.clave, id: x.id, n: x.n, g, ...(texto ? { texto } : {}), ...(x.mano ? { mano: true } : {}), ...(val(R, "despensa/" + x.id)?.f ? { f0: val(R, "despensa/" + x.id).f } : {}) }] } }; };
 export const cesta = (R) => { const c = val(R, "cesta"); return c?.f === hoy() ? c.l : []; };
 // `g`: lo que trae de verdad, si no es el envase de siempre.
 export function comprado(R, x, g = x.env * ALIMENTOS[x.id]?.env.g) {
@@ -144,16 +152,16 @@ export function devuelve(R, i) {
   if (!y) return null;
   if (y.mano) { const v = val(R, "compra/" + y.id); if (v) c["compra/" + y.id] = { ...v, ok: undefined }; }
   else if (y.k.startsWith("s:")) { const o = val(R, "cfg/suplementos", {}); c["cfg/suplementos"] = { ...o, [y.id]: { on: true, stock: Math.max(0, (o[y.id]?.stock || 0) - y.g) } }; }
-  else Object.assign(c, hay(R, y.id, despensa(R, y.id) - y.g));
+  else c["despensa/" + y.id] = { g: Math.max(0, despensa(R, y.id) - y.g), ...(y.f0 ? { f: y.f0 } : {}) };
   return c;
 }
 // Ha llegado el pedido del súper: cada cosa a la despensa con los gramos que se pidieron, y fuera de la lista.
 export function llega(R) {
   const p = val(R, "super/pedido"), c = { "super/pedido": null };
-  for (const { k, g } of p?.l || []) {
+  for (const { k, n, g } of p?.l || []) {
     const id = k.slice(2);
     if (k.startsWith("m:")) { const v = val(R, "compra/" + id); if (v) c["compra/" + id] = { ...v, ok: hoy() }; }
-    else if (k.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === id); if (s) c["cfg/suplementos"] = { ...(c["cfg/suplementos"] || val(R, "cfg/suplementos", {})), [id]: { on: true, stock: (s.stock || 0) + s.env } }; }
+    else if (k.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === id); if (s) c["cfg/suplementos"] = { ...(c["cfg/suplementos"] || val(R, "cfg/suplementos", {})), [id]: { on: true, stock: (s.stock || 0) + s.env * (n || 1) } }; }
     else if (ALIMENTOS[id]) c["despensa/" + id] = { g: despensa(R, id) + (g || ALIMENTOS[id].env.g), f: hoy() };
   }
   return c;
@@ -169,8 +177,8 @@ export function apuntaCompra(R, cosas, acabado = false) {
   return Object.keys(c).length ? c : null;
 }
 export function supl(R, f, id) {
-  const k = `supl/${f}/${id}`, ya = val(R, k), s = suplementosActivos(R).find((s) => s.id === id), c = { [k]: ya ? null : { ok: 1 } };
-  if (s?.stock !== null && s) c["cfg/suplementos"] = { ...val(R, "cfg/suplementos", {}), [id]: { on: true, stock: Math.max(0, s.stock + (ya ? 1 : -1)) } };
+  const k = `supl/${f}/${id}`, ya = val(R, k), s = suplementosActivos(R).find((s) => s.id === id), c = { [k]: ya ? null : { ok: 1, ...(s?.stock === 0 ? { sin: true } : {}) } }; // `sin`: el bote estaba a cero, no hay toma que devolver
+  if (s?.stock !== null && s) c["cfg/suplementos"] = { ...val(R, "cfg/suplementos", {}), [id]: { on: true, stock: Math.max(0, s.stock + (ya ? (ya.sin ? 0 : 1) : -1)) } };
   return c;
 }
 export const preparado = (R, f, rid) => ({ [`prep/${f}/${rid}`]: val(R, `prep/${f}/${rid}`) ? null : { ok: 1 } });
@@ -179,7 +187,7 @@ export function tarea(R, id, f) {
   h[f] ? delete h[f] : (h[f] = 1);
   return ({ ["tarea/" + id]: { ...t, hechas: h } });
 }
-export const cambiaPlato = (R, f, slot, id) => ({ ["menu/" + f]: { ...menu(R, f), [slot]: id } });
+export const cambiaPlato = (R, f, slot, id) => ({ ["menu/" + f]: { ...(val(R, "menu/" + f) ? menu(R, f) : generaSemana(R, lunes(f))[f]), [slot]: id } }); // un día aún sin menú se rellena entero
 // Lo de ese día pasa al otro y al revés.
 export const intercambia = (R, f, g, slot) => ({ ...cambiaPlato(R, f, slot, menu(R, g)[slot]), ...cambiaPlato(R, g, slot, menu(R, f)[slot]) });
 // Borrar un plato puesto a mano: los días que lo tenían pasan a otro. Los del plan no se borran: para eso está «No la quiero más».
@@ -212,7 +220,8 @@ export const subeFase = (R, id) => plan(R, { oks: { ...val(R, "cfg/entreno", {})
 export const fasePronto = (R) => plan(R, { luego: planEntreno(R).total + 3 }); // vuelve a preguntar en 3 sesiones
 // Hoy no puedo: pasa al primer día libre, sin tocar los días fijos.
 export function mueveEntreno(R, f) {
-  let d = masDias(f, 1);
-  while (tocaEntreno(R, d)) d = masDias(d, 1);
-  return { d, cinta: tocaCinta(R, d), c: ({ ["toca/" + f]: { on: false }, ["toca/" + d]: { on: true } }) }; // cinta: ese día tocaba, y se queda sin ella
+  let d = masDias(f, 1), n = 0;
+  while ((tocaEntreno(R, d) || val(R, "toca/" + d)?.on === false) && ++n < 14) d = masDias(d, 1); // ni encima de otro ni en un descanso puesto a propósito
+  if (n > 13) return { d: masDias(f, 1), c: { ["toca/" + f]: { on: false } } }; // entrena todos los días: no hay hueco, sigue mañana
+  return { d, cinta: tocaCinta(R, d) || undefined, c: ({ ["toca/" + f]: { on: false }, ["toca/" + d]: { on: true } }) };
 }

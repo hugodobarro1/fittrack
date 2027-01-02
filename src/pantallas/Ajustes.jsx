@@ -3,7 +3,7 @@ import { Interruptor } from "../ui/Pausa.jsx";
 import { Ficha } from "../guerrero/Ficha.jsx";
 import { ArrowLeft, ChevronRight, CircleCheck, Copy, RefreshCw, X } from "lucide-react";
 import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
-import { Chips, Contador, di, enSuSitio, fluido, Hoja, ir, Pestanas } from "../ui/comun.jsx";
+import { Chips, Contador, di, enSuSitio, fluido, Hoja, ir, leeNumero, Pestanas } from "../ui/comun.jsx";
 import { ACTUALIZA, actualiza, EN_APP, pideVersion, ULTIMA } from "../lib/nativa.js";
 import { DEMO, escribe, estado, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
@@ -46,8 +46,10 @@ function guardaGustos(R, cambio) { // rehace los días que quedan con lo nuevo
   return escribe(c);
 }
 
-function Num({ id, n, v, pon, u }) {
-  return <label>{n}<input id={id} key={v} inputMode="decimal" defaultValue={String(v).replace(".", ",")} onBlur={(e) => { const x = parseFloat(e.target.value.replace(",", ".")); if (x > 0 && x !== v) pon(x); }} />{u}</label>;
+// Un número imposible (1,80 de altura, 800 kg) cambiaría las calorías de todo: no se guarda y vuelve el que había. Con `quita`, vacío es no tenerlo.
+function Num({ id, n, v, pon, u, de = 0.1, a = 500, quita }) {
+  const sale = (e) => { const x = leeNumero(e.target.value, de, a); if (x === null && quita) return v !== "" && pon(null); if (x) return x !== v && pon(x); e.target.value = String(v).replace(".", ","); if (x !== null) di("Ese número no puede ser"); };
+  return <label>{n}<input id={id} key={v} inputMode="decimal" defaultValue={String(v).replace(".", ",")} onBlur={sale} />{u}</label>;
 }
 
 export function Avisos({ R }) {
@@ -93,7 +95,7 @@ export function PlanNuevo({ codigo, id }) {
   const R = useR(), L = useLocal(), rs = recetas(R), cat = useCatalogo(); // un plan puede traer ejercicios de la biblioteca
   let p, mal = [];
   try { p = id ? val(R, "propuesta/" + id)?.plan : abre(codigo); if (id && !p) throw 0; mal = revisa(p, Object.keys(rs)); } catch { mal = [id ? "Ya no está pendiente: o lo pusiste, o lo descartaste." : "El enlace está cortado o no es un plan."]; }
-  const cerrar = () => ir("hoy");
+  const cerrar = () => enSuSitio("hoy"); // sin dejar el plan detrás: atrás volvería a abrirlo
   if (mal.length && cat === false && p?.entreno) return null;
   if (mal.length) return <Hoja titulo="Este plan no se puede abrir" cerrar={cerrar}><ul className="cues">{mal.map((m) => <li key={m}>{m}</li>)}</ul></Hoja>;
   p = soloNuevo(p, R);
@@ -133,7 +135,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
       ["dias", "Días", () => <><h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</>]]],
     comida: ["Tu comida", "Objetivo, lo que no comes y suplementos", [
       ["objetivo", "Objetivo", () => <><div className="fila"><span><b>Pesas {pesoActual(R).toLocaleString("es-ES")} kg</b><small>{pesado ? `Apuntado ${cuando(pesado.fecha, hoy)}` : "El que pusiste en tus datos"}</small></span><button type="button" className="sec" onClick={() => ponPesa(true)}>Apuntar mi peso</button></div>
-        <div className="dos"><Num id="p-peso" n="Empezaste en (kg)" v={p.peso} pon={P("peso")} /><Num id="p-meta" n="Quieres llegar a (kg)" v={p.meta} pon={P("meta")} /><Num id="p-edad" n="Edad" v={p.edad} pon={P("edad")} /><Num id="p-alt" n="Altura (cm)" v={p.altura} pon={P("altura")} /></div>
+        <div className="dos"><Num id="p-peso" n="Empezaste en (kg)" v={p.peso} de={35} a={250} pon={P("peso")} /><Num id="p-meta" n="Quieres llegar a (kg)" v={p.meta} de={35} a={250} pon={P("meta")} /><Num id="p-edad" n="Edad" v={p.edad} de={10} a={110} pon={P("edad")} /><Num id="p-alt" n="Altura (cm)" v={p.altura} de={100} a={230} pon={P("altura")} /></div>
         <div className="fila"><span><b>En cuántas semanas</b><small>{Math.abs((p.meta - p.peso) / p.semanas).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg por semana</small></span><Contador label="semanas" v={p.semanas} min={4} max={60} pon={P("semanas")} /></div>
         <Chips label="Actividad" v={p.actividad} pon={P("actividad")} ops={[[1.3, "Casi no me muevo"], [1.45, "Oficina y 2 a 4 entrenos"], [1.6, "Activo o 5 entrenos"], [1.75, "Muy activo"]]} />
         <p className="cuenta"><b>{o.kcal.toLocaleString("es-ES")} kcal</b> al día, con <b>{o.prot} g</b> de proteína</p>
@@ -154,7 +156,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
     entreno: ["Tu entreno", "Tus discos y tu guerrero", [
       ["discos", "Discos", () => <><p>Dime cuántos tienes de cada uno y subo el peso lo justo. Mientras no lo sepa, subo de 2 en 2 kg.</p>
         {[0.5, 1, 1.25, 2, 2.5, 5].map((k) => <div className="fila" key={k}><span><b>{k.toLocaleString("es-ES")} kg</b></span><Contador label={`discos de ${k} kg`} v={dis.d?.[k] || 0} max={20} pon={(n) => escribe({ "cfg/discos": { ...dis, d: { ...dis.d, [k]: n } } })} /></div>)}
-        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div><Vacias dis={dis} /></>],
+        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} quita pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} quita pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div><Vacias dis={dis} /></>],
       ["guerrero", "Guerrero", () => <Ficha R={R} />]]],
     avisos: ["Avisos y aspecto", "Qué te aviso, y claro u oscuro", [
       ["avisos", "Avisos", () => <Avisos R={R} />],

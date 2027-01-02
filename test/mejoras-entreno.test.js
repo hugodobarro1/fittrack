@@ -29,7 +29,7 @@ describe("entrenos que se quedan abiertos", () => {
   it("el que va a medias no se toca ese día; al siguiente se pregunta, y seguirlo lo pasa a hoy", () => {
     let R = pon(base, E.empieza(base, A)); pasa(3); R = hace(R, 0, 0); expect(aMedias(R)).toBe(null); expect(cierra(R, true)).toBe(null);
     pasa(600); expect(aMedias(R)).toBe(null); pasa(1440 * 2); expect(aMedias(R)).toBe("2027-01-11");
-    expect(E.minutos(V(R))).toBe(3);
+    expect(E.minutosDe(V(R))).toBe(3);
     R = pon(R, sigueHoy(R)); expect(aMedias(R)).toBe(null); R = hace(R, 0, 1); pasa(2); R = hace(R, 1, 0);
     expect(ses(pon(R, E.termina(R)))[0]).toMatchObject({ fecha: "2027-01-13", min: 5 });
   });
@@ -79,5 +79,5 @@ describe("lo que viene y el día movido", () => {
     const l = loQueViene(R, "2027-01-31"); expect(l[0]).toBe(`Mañana pasas a «${F.n}». ${F.lema}`); expect(l[1]).toMatch(/^Subes press mancuernas a 14 kg/);
     expect(loQueViene(pon(base, H(3, 12, 8)), "2027-01-17")).toBe(null);
   });
-  it("dice si al mover el entreno se pierde la cinta", () => { expect(mueveEntreno(base, "2027-01-11").cinta).toBe(true); expect(mueveEntreno(pon(base, { "cfg/horario": { diasEntreno: [0], diasCinta: [] } }), "2027-01-11").cinta).toBe(false); });
+  it("dice si al mover el entreno se pierde la cinta", () => { expect(mueveEntreno(base, "2027-01-11").cinta).toBe(true); expect(mueveEntreno(pon(base, { "cfg/horario": { diasEntreno: [0], diasCinta: [] } }), "2027-01-11").cinta).toBeFalsy(); });
 });

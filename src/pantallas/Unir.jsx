@@ -50,16 +50,17 @@ export function Cerca({ ruta }) {
 export function Entrar({ cerrar }) {
   const [c, pon] = useState(null), [mal, ponM] = useState(""), [pega, ponPe] = useState(null);
   useEffect(() => {
-    let vivo = true, t;
-    const pide = () => api("casa", { accion: "codigo", que: "movil" }).then((x) => { if (vivo) { pon(x); ponM(""); t = setTimeout(mira, 2500, x); } }, (e) => { if (vivo) { ponM("No hay conexión. Lo intento otra vez."); t = setTimeout(pide, 8000); } });
+    let vivo = true, t, mio = null;
+    const olvida = (x) => x && api("casa", { accion: "olvida", codigo: x.codigo, secreto: x.secreto }).catch(() => {});
+    const pide = () => api("casa", { accion: "codigo", que: "movil" }).then((x) => { if (!vivo) olvida(x); else { mio = x; pon(x); ponM(""); t = setTimeout(mira, 2500, x); } }, (e) => { if (vivo) { ponM("No hay conexión. Lo intento otra vez."); t = setTimeout(pide, 8000); } });
     const mira = async (x) => {
       let r = null;
       if (visible()) try { r = await api("casa", { accion: "esperar", codigo: x.codigo, secreto: x.secreto }); } catch (e) { if (vivo && e.codigo === "codigo-caducado") return pide(); }
-      if (r?.casa) { await entraEnCasa(r.casa); di("Ya estás en tu casa"); return cerrar(); }
+      if (r?.casa) { mio = null; await entraEnCasa(r.casa); di("Ya estás en tu casa"); return cerrar(); }
       if (vivo) t = setTimeout(mira, 2500, x);
     };
     pide();
-    return () => { vivo = false; clearTimeout(t); };
+    return () => { vivo = false; clearTimeout(t); olvida(mio); };
   }, []);
   const llave = pega?.match(/(?:^|acceso-)([a-f0-9]{32})\s*$/)?.[1];
   return <Hoja titulo="Entra en tu casa" cerrar={cerrar}>

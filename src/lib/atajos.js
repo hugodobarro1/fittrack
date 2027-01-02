@@ -3,7 +3,8 @@ import { agenda, bajo, compra, congelador, eventos, horario, llevas, menu, metaD
 import { enPausa, vuelta } from "./pausa.js";
 import { pesos, perfil } from "./nutricion.js";
 import { val } from "./registros.js";
-import { cuandoCae, guardados, interpreta } from "./captura.js";
+import { cuandoCae, esSuper, guardados, interpreta } from "./captura.js";
+import { alimentoDe, seAcaba } from "./despensa.js";
 import { llano } from "./agentes.js";
 import { aMin, cuando, DIAS, dow, iso, masDias, minDe } from "./fecha.js";
 
@@ -81,9 +82,9 @@ export function contesta(crudo, R, d, google) {
   if (pregunta || cuenta) { if (pregunta || !/^se (?:me )?ha(?:n)? acabado /.test(t)) return null; }
   const pide = /^(?:apunta(?:me)?|anota(?:me)?|recuerdame|acuerdate de|recordarme) /.test(t), falta = /^(?:me |nos )?(?:faltan?|hacen? falta) |^(?:ya )?se (?:me |nos )?(?:ha|han) acabado |^(?:ya )?no (?:me |nos )?quedan? |^necesito |^no tengo |^comprar? /.test(t);
   if (!pide && !falta) return null;
-  const x = interpreta(frase, d);
+  const x = interpreta(frase, d), fin = seAcaba(frase)?.every((c) => alimentoDe(c) || esSuper(c));
   const suelto = /^(?:apunta|anota)/.test(t); // «apunta un yogur» puede ser que se lo ha comido
-  if (x.destino === "compra") return (!suelto || /^\S+ compr/.test(t)) && x.cosas.every((c) => c.length <= 40) && x.cosas.length <= 12 ? { usa: ["compra", { anade: x.cosas }], t: "Hecho." } : null;
+  if (x.destino === "compra") return (!suelto || /^\S+ compr/.test(t)) && x.cosas.every((c) => c.length <= 40) && x.cosas.length <= 12 && (fin || /compr/.test(t.slice(0, 20)) || x.cosas.every((c) => alimentoDe(c) || esSuper(c))) ? { usa: ["compra", { anade: fin ? [frase] : x.cosas }], t: "Hecho." } : null;
   return pide && x.claro && (suelto ? x.dicha && x.fecha > hoy : x.dicha || x.hora) ? { cambios: guardados(x), dicho: `${x.n}, ${cuandoCae(x, hoy)}`, t: "Apuntado." } : null;
 }
 // «Ya he cenado» a las siete de la mañana habla de anoche: solo vale si es su hora.

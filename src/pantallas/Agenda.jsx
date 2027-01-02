@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Linea, useAbrir } from "./Hoy.jsx";
 import { InvitaCalendario } from "./ConectaCalendario.jsx";
@@ -11,6 +11,7 @@ import { deIso, difDias, iso, largo, lunes, masDias, MESES } from "../lib/fecha.
 
 export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
   const L = useLocal(), g = L.google, [f, pon] = useState(hoy), [mes, ponM] = useState(hoy.slice(0, 7));
+  useEffect(() => { if (f < hoy) { pon(hoy); ponM(hoy.slice(0, 7)); } }, [hoy]); // abierta desde ayer, pasa a hoy
   const ini = lunes(mes + "-01"), fin = new Date(+mes.slice(0, 4), +mes.slice(5), 0, 12);
   const n = Math.ceil((difDias(ini, iso(fin)) + 1) / 7) * 7;
   const mueve = (k) => { const x = new Date(+mes.slice(0, 4), +mes.slice(5) - 1 + k, 1, 12); ponM(iso(x).slice(0, 7)); };

@@ -2,21 +2,23 @@
 // La llave de la casa (128 bits) es la contraseña; en Redis solo queda su huella.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import qrcode from "qrcode-generator";
-import { fusiona, val } from "./registros.js";
+import { cabe, fusiona, val } from "./registros.js";
 
 // Una sola casa: cuando la tuya existe, nadie que encuentre la dirección puede crear otra ni gastar tu Claude.
-const MAX_CASAS = +process.env.MAX_CASAS || 1, MAX_CAMBIOS = 300, MAX_VALOR = 30000, MAX_CLAVES = 30000;
+const MAX_CASAS = +process.env.MAX_CASAS || 1, MAX_CAMBIOS = 300, MAX_CLAVES = 30000;
 // El reloj no tiene la llave, solo la huella. Es una clase para que nadie pueda colarla desde fuera en un JSON.
 class PorHuella { constructor(id) { this.id = id; } }
 export const casaDe = (id) => new PorHuella(id);
 const huella = (s) => (s instanceof PorHuella ? s.id : createHash("sha256").update(String(s)).digest("hex"));
 const LLAVE = /^[a-f0-9]{32}$/, CODIGO = /^\d{6}$/;
 
-// Atómico: aplica los cambios que ganan y devuelve lo que ha cambiado desde `desde`.
+// Atómico: aplica los cambios que ganan y devuelve lo que ha cambiado desde `desde`. Con la casa llena, lo nuevo que no entra vuelve vacío.
+// Entre dos cosas generadas solas (t = 1) se queda la primera: un aparato recién llegado no cambia el menú de la semana.
 export const LUA = `
 local h, r = KEYS[1], KEYS[2]
 local rev = tonumber(redis.call('GET', r) or '0')
 local n = tonumber(ARGV[2])
+local fuera = {}
 if n > 0 then
   local nueva, uso = rev + 1, false
   for i = 0, n - 1 do
@@ -26,13 +28,14 @@ if n > 0 then
     if a then
       local at, _, av = string.match(a, '^(%d+)|(%d+)|(.*)$')
       at = tonumber(at)
-      gana = t > at or (t == at and v > av)
-    elseif redis.call('HLEN', h) >= ${MAX_CLAVES} then gana = false end
+      gana = t > at or (t == at and t > 1 and v > av)
+    elseif redis.call('HLEN', h) >= ${MAX_CLAVES} then gana = false; fuera[#fuera+1] = k; fuera[#fuera+1] = '' end
     if gana then redis.call('HSET', h, k, string.format('%.0f', t) .. '|' .. nueva .. '|' .. v); uso = true end
   end
   if uso then rev = nueva; redis.call('SET', r, rev) end
 end
 local out = {tostring(rev)}
+for i = 1, #fuera do out[#out+1] = fuera[i] end
 if tonumber(ARGV[1]) ~= rev then
   local all = redis.call('HGETALL', h)
   for i = 1, #all, 2 do
@@ -85,15 +88,14 @@ export async function atiende(redis, b, ahora = Date.now(), red = {}) {
       if (c.length > MAX_CAMBIOS) return mal("demasiados-cambios", 413);
       const args = [];
       for (const [k, r] of c) {
-        const v = JSON.stringify(r?.v ?? null);
-        if (k.length > 200 || v.length > MAX_VALOR || !Number.isSafeInteger(r?.t) || r.t < 0) return mal("cambio-no-valido");
-        args.push(k, String(Math.min(r.t, ahora + 60000)), v); // un reloj adelantado no gana para siempre
+        if (!cabe(k, r)) return mal("cambio-no-valido");
+        args.push(k, String(Math.min(r.t, ahora + 60000)), JSON.stringify(r.v ?? null)); // un reloj adelantado no gana para siempre
       }
       const id = huella(b.casa);
       const out = await redis.eval(LUA, [`casa:${id}`, `rev:${id}`], [String(Number.isSafeInteger(b.desde) ? b.desde : 0), String(c.length), ...args]);
-      const cambios = {};
-      for (let i = 1; i < out.length; i += 2) { const m = String(out[i + 1]).match(/^(\d+)\|\d+\|([\s\S]*)$/); cambios[out[i]] = { t: +m[1], v: JSON.parse(m[2]) }; }
-      return { status: 200, body: { rev: +out[0], cambios } };
+      const cambios = {}, llena = [];
+      for (let i = 1; i < out.length; i += 2) { if (!out[i + 1]) { llena.push(out[i]); continue; } const m = String(out[i + 1]).match(/^(\d+)\|\d+\|([\s\S]*)$/); cambios[out[i]] = { t: +m[1], v: JSON.parse(m[2]) }; }
+      return { status: 200, body: { rev: +out[0], hora: ahora, cambios, ...(llena.length && { llena }) } };
     }
     // Unir un aparato. El nuevo (tele o móvil) pide un código; el tuyo lo ve solo si están en la misma red, o lo abre con la cámara, y dice que sí.
     // Sin ese sí nadie entra: la llave solo la recoge quien guarda el secreto del código.
@@ -123,6 +125,13 @@ export async function atiende(redis, b, ahora = Date.now(), red = {}) {
       if (!a || !timingSafeEqual(Buffer.from(a.h), Buffer.from(huella(b.secreto)))) return mal("codigo-caducado", 404);
       if (a.casa) await redis.del(`par:${b.codigo}`);
       return { status: 200, body: { casa: a.casa || null } };
+    }
+    // El aparato nuevo ya no espera (ha entrado de otra forma o ha cerrado): su número deja de salir en el tuyo.
+    case "olvida": {
+      const k = `par:${b.codigo}`, a = CODIGO.test(b.codigo) && LLAVE.test(b.secreto) ? par(await redis.get(k)) : null;
+      if (!a || !timingSafeEqual(Buffer.from(a.h), Buffer.from(huella(b.secreto)))) return mal("codigo-caducado", 404);
+      await redis.del(k); if (a.cerca) await redis.hdel(a.cerca, b.codigo);
+      return { status: 200, body: { ok: true } };
     }
     // Un pase para un móvil nuevo: vale una vez y cinco minutos. Una foto del dibujo no sirve después.
     case "pase": {
@@ -160,5 +169,6 @@ export async function escribeCasa(redis, casa, cambios, R, ahora = Date.now()) {
   const r = await atiende(redis, { accion: "sync", casa, desde: a.rev, cambios: con });
   if (r.status !== 200) throw new Error(r.body.error);
   vivas.set(id, { rev: r.body.rev, R: fusiona(a.R, r.body.cambios) });
+  if (r.body.llena) throw new Error("casa-llena");
   return con;
 }

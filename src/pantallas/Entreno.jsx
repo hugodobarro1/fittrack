@@ -5,8 +5,8 @@ import { Chips, di, fluido, Hoja, ir, useAhora } from "../ui/comun.jsx";
 import { val } from "../lib/registros.js";
 import Cuenta from "../ui/Cuenta.jsx";
 import Cifras from "../ui/Cifras.jsx";
-import { Aro, Banda, Bot, calienta, Fondo, gasta, Tira } from "../ui/Brocha.jsx";
-import CintaViva, { pita } from "../ui/Cinta.jsx";
+import { Aro, Banda, Bot, calienta, Fondo, gasta, Punto, Tira } from "../ui/Brocha.jsx";
+import CintaViva, { pita, useDespierta } from "../ui/Cinta.jsx";
 import Figura, { conMas } from "../ui/Figura.jsx";
 import { cinta, cintas, tocaCinta, ejercicio, horario, pauta, metasEntreno, planEntreno, rutinas, sesiones, siguienteSesion, tocaEntreno } from "../lib/motor.js";
 import { nivel } from "../lib/niveles.js";
@@ -22,6 +22,7 @@ import { Lista, Numeros, Opciones, Sobran, Tecnica } from "../ui/EnSerie.jsx";
 import { cadaLado } from "../lib/discos.js";
 import { cuenta, puntua } from "../lib/tipos.js";
 import { aMedias } from "../lib/olvidos.js";
+import { minutosDe } from "../lib/entreno.js";
 import Progreso from "./Progreso.jsx";
 import Aparte from "../ui/Aparte.jsx";
 
@@ -50,7 +51,10 @@ function Calienta({ v, espera, listo }) {
   const c = v.asalto, i = c?.i ?? 0, p = WARMUP_STEPS[i], sig = WARMUP_STEPS[i + 1], ms = c ? c.fin - Date.now() : ASALTO[0] * 1000, q = Math.min(ASALTO[i], Math.max(0, Math.ceil(ms / 1000)));
   const pasa = () => (sig ? fluido(() => A.vivo((y) => ({ ...y, asalto: { i: i + 1, fin: Date.now() + ASALTO[i + 1] * 1000 } })), "paso") : listo());
   useEffect(() => { if (!c && !espera) A.vivo((y) => ({ ...y, asalto: { i: 0, fin: Date.now() + ASALTO[0] * 1000 } })); }, [c, espera]);
-  useEffect(() => { if (!c || espera) return; if (q === 0) { pita(2); navigator.vibrate?.([200, 100, 200]); pasa(); } else if (q <= 3) pita(1); }, [q, i]);
+  useEffect(() => { if (!c || espera || document.hidden) return; if (q > 0) { if (q <= 3) pita(1); return; }
+    const ya = () => { pita(2); navigator.vibrate?.([200, 100, 200]); pasa(); }; if (Date.now() - c.fin < 1500) return ya();
+    // Acabó con la pantalla apagada: antes de escribir se espera a saber si ya ha seguido desde la tele, o borraría las series hechas allí.
+    const t = setTimeout(ya, 5000); return () => clearTimeout(t); }, [q, i, espera, document.hidden]);
   return <><div className="cuerpo asalto"><p className="ronda"><Tira key={i}>Calentamiento {i + 1} de {WARMUP_STEPS.length}</Tira></p><h1 key={i}><i className="t">{p.name}</i></h1><b className="crono" role="timer"><Cifras t={q <= 3 ? String(q) : reloj(q)} ya={q <= 3} /></b>
     <p className="cuanto">{p.duration}</p><p className="flojo">{p.cues[0]}</p></div>
     <footer className="abajo"><Bot onClick={pasa}>{sig ? "Siguiente" : "A pelear"}</Bot><button type="button" className="enlace" onClick={listo}>Ya he calentado</button><p>{sig ? `Luego, ${sig.name.toLowerCase()}` : `Empiezas con ${v.ejercicios[0].n.toLowerCase()}`}</p></footer></>;
@@ -95,7 +99,7 @@ function Fin({ R, v, otro }) {
   const t = v.ejercicios.reduce((a, e) => a + hechas(e), 0), gana = useMemo(() => A.marcas(R, v.ejercicios), [R]), kg = v.ejercicios.reduce((a, e) => a + e.series.reduce((b, s) => b + (s.ok ? (s.kg || 0) * s.reps : 0), 0), 0), [est, ponE] = useState(false);
   // Lo que se quedó sin contestar: la última serie de cada ejercicio, empezando por el último, de una en una.
   const falta = v.ejercicios.map((e, i) => [i, e.series.findLastIndex((s) => s.ok && cuenta(s))]).filter(([i, j]) => j >= 0 && v.ejercicios[i].series[j].rir === undefined && !pauta(R, v.nombre, v.ejercicios[i].n).fijo).at(-1);
-  return <><div className="cuerpo"><h1 className="gana">Victoria</h1><dl className="resumen"><div><dt>min</dt><dd>{A.minutos(v)}</dd></div><div><dt>series</dt><dd>{t}</dd></div>{kg > 0 && <div><dt>kg movidos</dt><dd>{Math.round(kg).toLocaleString("es-ES")}</dd></div>}</dl>
+  return <><div className="cuerpo"><h1 className="gana">Victoria</h1><dl className="resumen"><div><dt>min</dt><dd>{minutosDe(v)}</dd></div><div><dt>series</dt><dd>{t}</dd></div>{kg > 0 && <div><dt>kg movidos</dt><dd>{Math.round(kg).toLocaleString("es-ES")}</dd></div>}</dl>
     {falta && <div style={{ margin: "4px 0 18px" }}><Sobran key={falta.join()} de={v.ejercicios[falta[0]].n} pon={(n) => A.vivo((x) => { x.ejercicios[falta[0]].series[falta[1]].rir = n; return x; })} /></div>}
     <ul className="ejs">{v.ejercicios.filter(hechas).map((e) => <li key={e.n}><Figura n={e.n} size={56} /><span><b>{e.n}</b><small>{e.series.filter((s) => s.ok).map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}{gana.includes(e.n) && <b className="gano">Récord</b>}</small></span></li>)}</ul></div>
     <footer className="abajo"><Bot onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}>Guardar entreno</Bot>{otro && <button type="button" className="enlace" style={{ marginRight: 22 }} onClick={otro}>Añadir otro ejercicio</button>}<button type="button" className="enlace" onClick={() => ponE(true)}>Estirar 5 minutos</button></footer>
@@ -110,7 +114,7 @@ function Vivo({ R, v }) {
   const nv = planosDe(R), [hoja, ponH] = useState(null), [cuenta, ponC] = useState(() => (!v.cal && !v.asalto && Date.now() - v.ini < 3000 ? "¡Calienta!" : null)), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
   const descansa = v.descanso > Date.now() && si >= 0, antes = useRef(descansa), x0 = useRef(null);
   useEffect(() => { if (antes.current && !descansa && v.descanso && Date.now() - v.descanso < 2000) { pita(2); navigator.vibrate?.([200, 100, 200]); } antes.current = descansa; }, [descansa]);
-  useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
+  useDespierta();
   const desliza = (ev) => { const d = ev.changedTouches[0].clientX - (x0.current ?? 0); if (hoja || x0.current === null || Math.abs(d) < 70 || todas || !(v.cal || alguna)) return; const i = ej + (d < 0 ? 1 : -1); if (v.ejercicios[i]) salta(i); };
   return <section className="vivo" onTouchStart={(ev) => { x0.current = ev.target.closest(".numero,.hoja") ? null : ev.touches[0].clientX; }} onTouchEnd={desliza}><Fondo />
     <header><button type="button" className="redondo" aria-label="Salir del entreno" onClick={() => ponH("salir")}><X size={20} strokeWidth={1.7} /></button>
@@ -152,7 +156,7 @@ function Plan({ R, hoy }) {
 }
 
 const traeMias = () => import("../ui/Rutinas.jsx");
-const Mias = (p) => <Aparte trae={traeMias} falla={(t) => <Hoja titulo="Sin conexión" cerrar={p.cerrar}>{t}</Hoja>} {...p} />;
+const Mias = (p) => <Aparte trae={traeMias} falla={(t) => <Hoja titulo="No se puede abrir" cerrar={p.cerrar}>{t}</Hoja>} {...p} />;
 
 function Fases({ R }) {
   const [al, ponA] = useState(null), m = rutinas(R).length, PL = planEntreno(R), ids = Object.keys(PL.fases), va = ids.indexOf(PL.fase);

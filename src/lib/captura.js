@@ -20,6 +20,8 @@ const CITA = /^(?:(?:el|la|un|una|mi|tengo|voy|hay) )*(?:al? |de )?(?:cumple(?:a
 const TEMPRANO = /\b(desayun\w*|levant\w*|despert\w*|madrug\w*|vuelo|avion|tren|ave|bus|autobus)\b/, TARDE = /\b(cen(?:a|ar|o|amos)|copas|cine|teatro|concierto|discoteca|fiesta)\b/;
 const COLA = /(?:^| )(?:de|del|el|la|las|los|un|una|a|al|en|y|e|o|para|por|con|cada|antes|hasta|desde|que|entre|sobre|todos|todas|es|sera|hay|tengo)$/, CABEZA = /^(?:y|e|o|que|al|del|en|los|las|temprano) /;
 
+// ¿Es algo que se compra? Por la primera palabra.
+export const esSuper = (x) => { const w = llano(x).replace(/^(?:mas|otro|otra) /, "").split(" ").filter((y) => y.length > 1 && !/^\d|^(?:kg|kilos?|litros?|docena|medi[oa]|botes?|latas?|paquetes?|cajas?|del?|el|la|los|las|un|una|unos|unas|dos|tres|mas)$/.test(y)); return w.length > 0 && w.length <= 5 && esDeCasa(w[0]) && !/ con (?:[A-ZÁÉÍÓÚÑ]|mi |mis |el |la |los |las )/.test(x); };
 // dia: el que se está mirando, si no es hoy. → { destino, n, fecha, hora, fin, rep, … } o { destino: "compra", cosas }.
 // dicha: si ha dicho el día. claro: si se ha entendido todo. Solo si hacen falta: `hasta` (último día), `cada` (cada 2 días o semanas) y `dias` (uno por cada fecha).
 export function interpreta(texto, d = new Date(), dia) {
@@ -37,7 +39,7 @@ export function interpreta(texto, d = new Date(), dia) {
     s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length);
   };
   const prox = (i) => masDias(hoy, (i - dow(hoy) + 7) % 7 || 7), cual = (x) => SEM.findIndex((y) => y.startsWith(x.slice(0, 4)));
-  const fut = (n, mes, y = +hoy.slice(0, 4)) => { for (const a of [y, y + 1]) { const x = new Date(a, mes, n, 12); if (x.getMonth() !== mes) return null; if (iso(x) >= hoy) return iso(x); } return null; };
+  const fut = (n, mes, y = +hoy.slice(0, 4)) => { for (const a of [y, y + 1, y + 2, y + 3, y + 4]) { const x = new Date(a, mes, n, 12); if (x.getMonth() !== mes) continue; if (iso(x) >= hoy) return iso(x); } return null; };
   const delMes = (n) => { const h = deIso(hoy); for (let i = h.getDate() > n ? 1 : 0; i < 4; i++) { const x = new Date(h.getFullYear(), h.getMonth() + i, n, 12); if (x.getDate() === n) return iso(x); } return null; };
   // Con un plazo («antes del viernes») el texto se queda entero, porque quitar el día le cambiaría el sentido.
   const plazo = sin().match(/ (antes|hasta|desde|despues|a partir) (?:de )?(?:del? |el |la |las |los )?/);
@@ -127,7 +129,6 @@ export function interpreta(texto, d = new Date(), dia) {
   let n = s.replace(/\s+/g, " ").replace(/ ([,;])/g, "$1").replace(/^[\s,;]+|[\s,;]+$/g, "").replace(/,,+/g, ","), destino;
   const limpia = () => { limpio = n; pide(); n = limpio.trim(); };
   limpia();
-  const esSuper = (x) => { const w = llano(x).replace(/^(?:mas|otro|otra) /, "").split(" ").filter((y) => y.length > 1 && !/^\d|^(?:kg|kilos?|litros?|docena|medi[oa]|botes?|latas?|paquetes?|cajas?|del?|el|la|los|las|un|una|unos|unas|dos|tres|mas)$/.test(y)); return w.length > 0 && w.length <= 5 && esDeCasa(w[0]) && !/ con (?:[A-ZÁÉÍÓÚÑ]|mi |mis |el |la |los |las )/.test(x); };
   const cosas = () => n.replace(/[¿?]/g, "").split(/(?<!\d),|,(?!\d)| y | e /).map((x) => x.trim().replace(/^(?:el|la|los|las|más) /i, "")).filter(Boolean), todas = () => cosas().length > 0 && cosas().every(esSuper);
   const verbo = /^(?!azucar)\S+(?:ar|er|ir)(?:me|te|se|lo|la|los|las|le|nos)?(?: |$)|^(?:que|tiempo|ganas|dinero|nada|ayuda|sueno|hambre|prisa|idea|un rato|descans\w+) ?/;
   const pre = llano(n).match(/^(?:comprar?|(?:me |nos )?faltan?|(?:ya )?se (?:me |nos )?(?:ha|han) acabado|(?:ya )?no (?:me |nos )?quedan?|(?:me |nos )?quedan? poc[oa]s?|necesito|necesitamos|(?:me |nos )?hacen? falta|no (?:tengo|tenemos|hay)) /);

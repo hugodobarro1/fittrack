@@ -25,7 +25,7 @@ function dice(t, luego) {
 }
 
 const Cambios = ({ l, id, m }) => l?.length > 0 && <div className={"cambios" + (m?.deshecho ? " nada" : "")}><ul>{l.map((x, i) => <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg><span>{x}</span></li>)}</ul>
-  {m?.deshecho ? <small>Deshecho</small> : id && puedeDeshacer(id) && <button type="button" className="enlace" onClick={() => deshazRespuesta(id)}>Deshacer</button>}</div>;
+  {m?.deshecho ? <small>Deshecho</small> : id && puedeDeshacer(id) && <button type="button" className="enlace" onClick={() => deshazRespuesta(id) && di("Una parte ha cambiado después y se queda como está")}>Deshacer</button>}</div>;
 
 // Lo que Claude ha calculado a ojo, con su ración a mano para corregirla: ya está guardado, y tocarlo no gasta nada.
 const Raciones = ({ R, l, abre }) => { const v = l.map((k) => suelto(R, k)).filter(Boolean); return v.length > 0 && <div className="raciones"><small>¿Era más o menos eso?</small>{v.map((x) => <button type="button" key={x.k} onClick={() => abre(x)}><span><b>{x.n}</b><small>{x.gr ? `${x.gr} ${x.ml ? "ml" : "g"}, ` : ""}{Math.round(x.kcal)} kcal{Number.isFinite(x.p) ? `, ${Math.round(x.p)} g de proteína` : ""}</small></span><em>Ajustar</em></button>)}</div>; };
@@ -107,7 +107,7 @@ export default function Charla({ R, hoy, ruta }) {
         {!voz && <div className="quien" role="group" aria-label="Con quién hablas">{[[null, "Quien toque"], ...ELEGIBLES.map((k) => [k, DUENOS[k]])].map(([k, n]) => <button type="button" key={n} aria-pressed={con === k} onClick={() => ponC(k)}>{n}</button>)}</div>}
         {voz ? <div className="oyendo"><span className={oye ? "on" : ""} aria-hidden="true"><i /><i /><i /><i /><i /></span><p>{oye ? t || "Te escucho" : ocupado ? "Un momento" : "Contestando"}</p><button type="button" className="redondo cierra" aria-label="Terminar de hablar" onClick={calla}><Square size={16} fill="currentColor" /></button></div> : <>
           <label className="redondo" aria-label="Mandar una foto"><Camera size={21} strokeWidth={1.5} /><input type="file" accept="image/*" multiple hidden onChange={conFotos} /></label>
-          <textarea id="charla" ref={caja} rows={1} value={t} onChange={(e) => pon(e.target.value)} placeholder="Cuéntame o pregunta" aria-label="Mensaje" enterKeyHint="send" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); manda(); } }} />
+          <textarea id="charla" ref={caja} rows={1} maxLength={8000} value={t} onChange={(e) => pon(e.target.value)} placeholder="Cuéntame o pregunta" aria-label="Mensaje" enterKeyHint="send" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); manda(); } }} />
           {ocupado && !DEMO ? <button type="button" className="redondo cierra" aria-label="Parar" onClick={para}><Square size={16} fill="currentColor" /></button> : t.trim() || fotos.length || !Oido ? <button type="submit" className="redondo cierra" aria-label="Enviar" disabled={ocupado}><ArrowUp size={21} /></button> : <button type="button" className="redondo cierra" aria-label="Hablar" disabled={ocupado} onClick={escucha}><Mic size={20} strokeWidth={1.7} /></button>}</>}
       </form>
       {ve && <LoQueVen R={R} cerrar={() => ponVe(false)} />}

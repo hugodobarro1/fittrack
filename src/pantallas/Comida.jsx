@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { enPausa } from "../lib/pausa.js";
 import { ChevronLeft, ChevronRight, CookingPot, Plus } from "lucide-react";
 import { Contador, Corre, di, enSuSitio, fluido, Hoja, Pestanas, Titulo, vt } from "../ui/comun.jsx";
@@ -60,6 +60,8 @@ function Resto({ R, f, hoy, t, sin }) { // sin: de algo no se saben los hidratos
 export default function Comida({ R, hoy, ruta, cocina, mide }) {
   const ve = ruta.slice(7) || "menu", [bal, ponB] = useState(false);
   const [ex, ponEx] = useState(null), [sem, ponS] = useState(0), l = masDias(lunes(hoy), sem * 7), [f, ponF] = useState(hoy), [ab, ponAb] = useState(null), [caja, ponCaja] = useState(null), [otra, ponO] = useState(false), [toda, ponT] = useState(false);
+  // Con la app abierta desde ayer, lo que marcaras iría a ayer. Si estás a mitad de apuntar algo, no se mueve.
+  useEffect(() => { if (!ab && !ex && !otra) { ponS(0); ponF(hoy); } }, [hoy]);
   const rs = recetas(R), rac = raciones(R, f), ya = comidos(R, f), mas = extras(R, f), sin = f < hoy && !val(R, "menu/" + f), t = suma([...SLOTS.map((s) => (ya[s] || (!sin && rac[s]))?.m).filter(Boolean), ...mas]);
   const prev = prever(R, hoy, 14), pc = porCocinar(R, hoy, prev), rep = repaso(R, l), mios = lista(R, "receta/").filter((r) => rs[r.id].n && !r.base);
   const mueve = (n) => fluido(() => { ponS(sem + n); ponF(sem + n ? masDias(f, n * 7) : hoy); }, "paso", n < 0 ? "izquierda" : "derecha");

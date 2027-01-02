@@ -19,12 +19,12 @@
   function b(o, h, clase, dice) { return '<button type="button" class="' + (clase || "") + '" data-hacer="' + e(JSON.stringify(o)) + '"' + (dice ? ' aria-label="' + e(dice) + '"' : "") + ">" + h + "</button>"; }
   function tapa(u, c) { return '<span class="tapa ' + (c || "") + '">' + (u ? '<img src="' + e(u) + '" alt="">' : "") + "</span>"; }
   function reloj(ms) { var s = Math.floor(ms / 1000), r = s % 60; return Math.floor(s / 60) + ":" + (r < 10 ? "0" : "") + r; }
-  function ahora() { return new Date().getTime(); }
+  function ahora() { return g.PintaTele.ahora(); }
   function junta(a, c) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in c) o[k] = c[k]; return o; }
   function mapa(l, f) { var o = ""; for (var i = 0; i < l.length; i++) o += f(l[i], i); return o; }
 
   // caja: la tele entera. arriba y panel: donde van la pestaña y lo que se abre. cambia: avisa al abrir o cerrar.
-  g.MusicaTele = function (caja, arriba, panel, pide, cambia) {
+  g.MusicaTele = function (caja, arriba, panel, pide, cambia, dice) {
     var x = {}, t0 = 0, fresco = 0, hay = false, tapada = false, orden = 0, ab = false, v = "ahora", q = "", res = null, d = null, pag = 0, ti = null, lado = "", elige = false, nota = "", notaT = 0, uso = 0, prox = 0, reloj1 = null, nb = 0, ultima = "";
     panel.innerHTML = '<div class="mh"></div><div class="mc"></div><div class="mn"></div>';
     var cab = panel.childNodes[0], cu = panel.childNodes[1], pieN = panel.childNodes[2], c1, c2, c3;
@@ -35,7 +35,7 @@
       l = el.getElementsByTagName("button"); for (i = 0; i < l.length; i++) if (l[i].getAttribute("data-hacer") === k) { l[i].focus(); break; }
     }
     function di(s) { nota = s; notaT = ahora(); }
-    function falla(m) { di(FALLO[m] || "No se ha podido. Prueba otra vez."); pinta(); }
+    function falla(m) { di(FALLO[m] || "No se ha podido. Prueba otra vez."); if (!ab) dice(nota); pinta(); } // con el panel cerrado, el recado va abajo
     function toma(r) { if (r.uri && r.uri === x.uri && r.gusta === undefined) r.gusta = x.gusta; x = r; t0 = fresco = ahora(); }
     function pregunta() { var n = orden; prox = ahora() + 5000; pide({ que: "suena", gusta: ab }, function (r) { if (n === orden) { toma(r); pinta(); } }, function (m) { if (n === orden && ab) { if (m === "spotify-espera") prox = ahora() + 60000; if (nota !== FALLO[m]) falla(m); } }); }
     function trae() { pide({ que: "parati" }, function (r) { ti = r; pinta(); }, function () { ti = ti || { mal: true }; pinta(); }); pide({ que: "todo" }, function (r) { d = r; pinta(); }, falla); }
@@ -130,7 +130,7 @@
       // Lo que cuenta /api/tele cada poco. Si acabamos de hablar con Spotify, lo nuestro es más nuevo.
       recibe: function (m, ocupado) {
         tapada = ocupado; if (ab) return;
-        if (!m) hay = false; else { hay = true; if (ahora() - fresco > 16000) { if (m.uri === x.uri) m = junta({ gusta: x.gusta, ctx: x.ctx, ap: x.ap }, m); x = m; t0 = ahora(); } }
+        if (m === null) hay = false; else if (m) { hay = true; if (ahora() - fresco > 16000) { if (m.uri === x.uri) m = junta({ gusta: x.gusta, ctx: x.ctx, ap: x.ap }, m); x = m; t0 = ahora(); } }
         pinta();
       },
       pulsa: pulsa, tic: tic, abierta: function () { return ab; }, sale: function () { return hay && !tapada; }, usa: function () { uso = ahora(); }, cierra: function () { abre(false); },

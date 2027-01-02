@@ -23,7 +23,10 @@ export const gustos = (R) => ({ no: [], alergias: [], fav: [], vetadas: [], ...v
 // ── Recetas ─────────────────────────────────────────────────────────────────
 export function recetas(R) {
   const out = { ...RECETAS };
-  for (const r of lista(R, "receta/")) out[r.id] = { ...out[r.id], ...r, tipo: r.tipo || [], propia: true }; // tus medidas mandan
+  for (const r of lista(R, "receta/")) {
+    const b = out[r.id] || {};
+    out[r.id] = { ...b, ...r, min: r.min || b.min || 30, tipo: [r.tipo || []].flat(), propia: true }; // tus medidas mandan
+  }
   return out;
 }
 // Si uno tuyo se llama igual que uno de serie, en las listas basta con el tuyo, salvo que quede hecho del otro.
@@ -87,7 +90,7 @@ export function generaSemana(R, lun, previas = [], libre = false) {
         if (r.tipo.includes("pescado") && ultimos.slice(-5).some((x) => rs[x]?.tipo.includes("pescado"))) s -= 5;
         return s;
       };
-      const quiere = [fija[d]?.[slot] || []].flat().filter((x) => ops.includes(x)); // varios platos: uno cada semana
+      const quiere = [fija[d]?.[slot] || []].flat().filter((x) => rs[x] && !rs[x].base && !g.vetadas.includes(x) && permitida(rs[x], g)); // varios platos: uno cada semana; vale una cena a mediodía
       const id = quiere[semilla % quiere.length] || ops.map((o, i) => [o, puntua(o, i)]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
       sem[f][slot] = id;
       ultimos.push(id);
@@ -100,15 +103,15 @@ export function generaSemana(R, lun, previas = [], libre = false) {
 
 // Rellena solo los días sin menú. Se guardan con t = 1 para que nunca pisen un cambio tuyo.
 export function menuQueFalta(R, hoy, semanas = 2) {
-  const out = {};
+  const out = {}, hay = (f) => val(R, "menu/" + f); // uno borrado al deshacer también falta
   let previas = [];
   for (let w = 0; w < semanas; w++) {
     const l = masDias(lunes(hoy), w * 7);
     const dias = Array.from({ length: 7 }, (_, i) => masDias(l, i));
     const s = generaSemana(R, l, previas);
     previas = Object.values(s).flatMap((d) => FUERTES.map((x) => d[x])).filter(Boolean);
-    if (dias.every((f) => R["menu/" + f])) continue;
-    dias.forEach((f) => { if (!R["menu/" + f]) out["menu/" + f] = { v: s[f], t: 1 }; });
+    if (dias.every(hay)) continue;
+    dias.forEach((f) => { if (!hay(f)) out["menu/" + f] = { v: s[f], t: (R["menu/" + f]?.t || 0) + 1 }; });
   }
   return out;
 }
@@ -284,7 +287,7 @@ export function compra(R, hoy) {
     const usos = [...new Set([...l.slice(i), ...l].map((y) => y[2]))], frio = congelar(x.id, [...new Set(l.slice(i).map((y) => y[0]))], hoy);
     return { ...x, usos, para: l[i][0], clave, n: a.n, pasillo: a.pasillo, falta, env, frio, texto: envases(x.id, env), euros: env * val(R, "precio/" + x.id, a.precio), color: a.color };
   }).filter(Boolean);
-  const P = enPausa(R, hoy), sup = P && !auto.length ? [] : suplementosActivos(R).filter((s) => s.stock !== null && s.stock <= 7 && !pedido.has("s:" + s.id)).map((s) => ({ clave: "s:" + s.id, id: s.id, n: s.n, pasillo: "Suplementos", texto: s.stock ? `quedan ${s.stock} tomas` : "no te queda", para: masDias(P ? vuelta(R) || hoy : hoy, Math.max(0, s.stock)), usos: [], euros: 0, color: "#cfd6dd" }));
+  const P = enPausa(R, hoy), sup = P && !auto.length ? [] : suplementosActivos(R).filter((s) => s.stock !== null && s.stock <= 7 && !pedido.has("s:" + s.id)).map((s) => ({ clave: "s:" + s.id, id: s.id, n: s.n, pasillo: "Suplementos", texto: s.stock ? `queda${s.stock > 1 ? "n" : ""} ${s.stock} toma${s.stock > 1 ? "s" : ""}` : "se ha acabado", para: masDias(P ? vuelta(R) || hoy : hoy, Math.max(0, s.stock)), usos: [], euros: 0, color: "#cfd6dd" }));
   const mano = lista(R, "compra/").filter((x) => !x.ok && !pedido.has("m:" + x.id)).map((x) => ({ ...x, clave: "m:" + x.id, pasillo: x.pasillo || pasilloDe(x.n), texto: x.cant || "", usos: [], euros: 0, color: "#c9cdd3", mano: true }));
   return [...mano, ...auto, ...sup];
 }
@@ -405,8 +408,9 @@ export function cae(x, f) {
     case "dia": return true;
     case "laborable": return dow(f) < 5;
     case "semana": return dow(f) === dow(x.fecha);
-    case "mes": return deIso(f).getDate() === deIso(x.fecha).getDate();
-    case "año": return f.slice(5) === x.fecha.slice(5);
+    // El día 31 (o el 29 de febrero) cae en el último día de los meses más cortos.
+    case "mes": return +f.slice(8) === Math.min(+x.fecha.slice(8), new Date(+f.slice(0, 4), +f.slice(5, 7), 0).getDate());
+    case "año": return f.slice(5, 7) === x.fecha.slice(5, 7) && +f.slice(8) === Math.min(+x.fecha.slice(8), new Date(+f.slice(0, 4), +f.slice(5, 7), 0).getDate());
     default: return f === x.fecha;
   }
 }
@@ -435,7 +439,7 @@ export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10
   for (const s of SLOTS) {
     if (!rac[s] || (P && !ya[s])) continue;
     const c = ya[s], id = c ? c.r : rac[s].id;
-    out.push({ k: "comida-" + s, tipo: "comida", slot: s, hora: h[s], n: c?.n || rs[id]?.n || "Comida", rid: id, rac: c && !c.r ? { ...rac[s], m: c.m } : rac[s], de: prev.plan[f]?.[s]?.de, hecho: !!c });
+    out.push({ k: "comida-" + s, tipo: "comida", slot: s, hora: h[s], n: c?.n || rs[id]?.n || "Comida", rid: id, rac: c ? { ...rac[s], ...(rs[c.r] ? { id: c.r, r: rs[c.r] } : {}), m: c.m } : rac[s], de: prev.plan[f]?.[s]?.de, hecho: !!c });
   }
   const hechas = sesiones(R).filter((s) => s.fecha === f);
   if (hechas.length) out.push({ k: "entreno", tipo: "entreno", hora: h.entreno, n: hechas[0].nombre, hecho: true });
@@ -469,11 +473,13 @@ function horaCocina(h, f, c, r) {
 const restaHora = (h, m) => { const t = Math.max(0, aMin(h) - m); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 export const bajo = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
+export const finDe = (i) => (i.fin ? aMin(i.fin) + (aMin(i.fin) <= aMin(i.hora) ? 1440 : 0) : aMin(i.hora) + 60); // el que acaba pasada la medianoche sigue vivo
+export const acostarse = (h) => aMin(h.dormir) + (aMin(h.dormir) < aMin(h.despertar) ? 1440 : 0); // las 00:30 son de este día, no de la madrugada anterior
 // Una sola cosa: lo último que ya toca (entre lo de la misma hora, lo primero) y, si no hay nada, lo siguiente.
 // Lo pendiente de hace más de 3 h no te persigue. Un evento que ya ha empezado no tapa lo que se puede marcar.
 export function ahora(items, d) {
   const m = minDe(d);
-  const vivo = items.filter((i) => !i.hecho && i.hora && i.tipo !== "suplemento" && (["evento", "google"].includes(i.tipo) ? aMin(i.fin || i.hora) + (i.fin ? 0 : 60) > m : aMin(i.hora) > m - 180));
+  const vivo = items.filter((i) => !i.hecho && i.hora && i.tipo !== "suplemento" && (["evento", "google"].includes(i.tipo) ? finDe(i) > m : aMin(i.hora) > m - 180));
   const ya = vivo.filter((i) => aMin(i.hora) <= m), mio = ya.filter((i) => !["evento", "google"].includes(i.tipo)), l = mio.length ? mio : ya;
   return l.find((i) => i.hora === l.at(-1).hora) || vivo[0] || null;
 }
@@ -483,7 +489,7 @@ export const atras = (items, d, y) => { const m = minDe(d); return items.filter(
 export function choca(R, en, e) {
   if (!en?.hora || !e.hora) return false;
   const a = aMin(en.hora), b = a + (en.k === "entreno" ? planEntreno(R).F.min || 45 : 30);
-  return aMin(e.hora) < b && (e.fin ? aMin(e.fin) : aMin(e.hora) + 60) > a;
+  return aMin(e.hora) < b && finDe(e) > a;
 }
 // La pregunta de la noche está contestada si hay diario de ese día o si se ha hablado. `dia`: el día por el que se preguntaba.
 export const contada = (R, f) => !!val(R, "diario/" + f) || lista(R, "charla/").some((m) => m.modo === "noche" && m.de === "yo" && (m.dia || m.fecha) === f);
@@ -510,7 +516,7 @@ export function avisos(R, d, google = []) {
   // Al acabar el día, un minuto para contar cómo ha ido. El domingo, la semana entera.
   const ayer = minDe(d) < 720 && quedaAyer(R, hoy), h = horario(R);
   if (ayer) pon(1, "ayer", "noche", "¿Cómo fue ayer?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
-  if (!P && minDe(d) >= aMin(h.dormir) - 120 && !contada(R, hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
+  if (!P && minDe(d) >= acostarse(h) - 120 && !contada(R, hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
   if (!P && dow(hoy) === 6 && minDe(d) >= 600 && !repasada(R, hoy)) pon(2, "semana", "semana", "Tu semana, repasada", "Cómo ha ido y qué cambiaría", { ir: "repaso" });
   const urge = faltan > 1 ? [] : lst.filter((x) => x.para <= man);
   if (urge.length) {
@@ -537,7 +543,7 @@ export function avisos(R, d, google = []) {
     pon(c ? 1 : 2, "man-" + e.id, "calendario", `Mañana: ${e.n}`, (e.hora ? `A las ${e.hora}` : "Todo el día") + (c ? ". Coincide con tu entreno" : ""), { ir: "agenda" });
     if (c) out.unshift({ ...out.pop(), ...(en.k === "entreno" ? { pasa: man } : {}) }); // lo primero, y las pesas se pasan a otro día de un toque
   }
-  if (!P) for (const s of suplementosActivos(R)) if (s.stock !== null && s.stock <= 7) pon(3, "sup-" + s.id, "supl", s.stock ? `Te quedan ${s.stock} días de ${bajo(s.n)}` : `Se ha acabado: ${bajo(s.n)}`, "Ya está en la lista de la compra", { ir: "compra" });
+  if (!P) for (const s of suplementosActivos(R)) if (s.stock !== null && s.stock <= 7) pon(3, "sup-" + s.id, "supl", s.stock ? `Te queda${s.stock > 1 ? "n" : ""} ${s.stock} día${s.stock > 1 ? "s" : ""} de ${bajo(s.n)}` : `Se ha acabado: ${bajo(s.n)}`, "Ya está en la lista de la compra", { ir: "compra" });
   if (P) return out.sort((a, b) => a.p - b.p);
   const ses = sesiones(R), sin = ses.some(suya) && difDias(mayor(ses.at(-1).fecha, finPausa(R, hoy)), hoy);
   if (sin >= 5) pon(2, "entreno", "entreno", `${sin} días sin entrenar`, `Te toca ${bajo(siguienteSesion(R))}`, { ir: "entreno" });

@@ -19,7 +19,7 @@ import Super, { Pedido } from "./Super.jsx";
 
 export function Anade({ grande }) {
   const [t, pon] = useState("");
-  return <form className="apunta" onSubmit={(e) => { e.preventDefault(); if (!t.trim()) return; const fin = seAcaba(t), l = fin || interpreta("comprar " + t).cosas, antes = A.apuntaCompra(l, !!fin); di(l.length > 1 ? `${l.length} cosas a la compra` : antes ? `${l[0]}, a la compra` : `${l[0]}: ya está en la lista`, antes); pon(""); }}>
+  return <form className="apunta" onSubmit={(e) => { e.preventDefault(); if (!t.trim()) return; const fin = seAcaba(t), l = fin || interpreta("comprar " + t).cosas || [t.trim()], antes = A.apuntaCompra(l, !!fin); di(l.length > 1 ? `${l.length} cosas a la compra` : antes ? `${l[0]}, a la compra` : `${l[0]}: ya está en la lista`, antes); pon(""); }}>
     <input id={grande ? "tele-compra" : "nueva-compra"} value={t} onChange={(e) => pon(e.target.value)} placeholder="Añadir a la lista" aria-label="Añadir a la lista de la compra" autoComplete="off" enterKeyHint="done" /><button type="submit" className="redondo on" aria-label="Añadir"><Plus size={22} /></button></form>;
 }
 export const compra1 = (x) => di(`${x.n}, en casa`, A.comprado(x));

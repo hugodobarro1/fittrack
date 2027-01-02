@@ -1,5 +1,6 @@
 // Lo que haces en la app: guarda lo que dicen hacer.js y entreno.js y devuelve cómo deshacerlo.
 import { escribe, estado } from "./store.js";
+import { alDia } from "./sync.js";
 import { val } from "./registros.js";
 import * as H from "./hacer.js";
 import * as E from "./entreno.js";
@@ -43,7 +44,7 @@ export const fasePronto = con(H.fasePronto);
 export const mueveEntreno = (f) => { const { d, c, cinta } = H.mueveEntreno(estado(), f); return { d, cinta, antes: escribe(c) }; };
 
 // ── Entreno en vivo: un solo registro que comparten el móvil y la tele ──────
-export { bate, calentar, conPlanos, corrido, grupo, laAnterior, luegoDe, marcas, mejor, minutos, notaAnterior, queBusca, records, reta, sugiere, ultimaVez } from "./entreno.js";
+export { bate, calentar, conPlanos, corrido, grupo, laAnterior, luegoDe, marcas, mejor, minutosDe, notaAnterior, queBusca, records, reta, sugiere, ultimaVez } from "./entreno.js";
 export const nuevoEjercicio = (n, sesion) => E.nuevoEjercicio(estado(), n, sesion);
 export const empiezaRutina = con(E.empiezaRutina);
 export const empiezaLibre = con(E.empiezaLibre);
@@ -57,7 +58,7 @@ export const quitaEjercicio = con(E.quitaEjercicio);
 export const cambiaEjercicio = con(E.cambiaEjercicio);
 export const sigueHoy = con(O.sigueHoy);
 // Guarda lo terminado que se quedó abierto y devuelve qué decir, si hay algo que decir.
-export const cierra = (sale) => { const x = O.cierra(estado(), sale); if (x) escribe(x.cambios); return x?.dicho; };
+export const cierra = (sale) => { if (!sale && !alDia()) return; const x = O.cierra(estado(), sale); if (x) escribe(x.cambios); return x?.dicho; };
 export const otraSerie = con(E.otraSerie);
 export const ponCalentar = con(E.ponCalentar);
 export const junta = con(E.junta);

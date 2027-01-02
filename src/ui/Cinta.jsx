@@ -10,6 +10,13 @@ import { Banda, Bot, Fondo } from "./Brocha.jsx";
 
 let audio;
 export function pita(veces = 3) { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); Array.from({ length: veces }, (_, i) => i * 0.35).forEach((t) => { const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = 880; o.connect(v).connect(audio.destination); v.gain.setValueAtTime(0.25, audio.currentTime + t); v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.3); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.3); }); } catch { /* sin sonido */ } }
+// La pantalla no se apaga. El navegador lo suelta al cambiar de app, así que se vuelve a pedir al volver.
+export function useDespierta() {
+  useEffect(() => {
+    let w, va = true; const pide = () => document.visibilityState === "visible" && navigator.wakeLock?.request("screen").then((y) => { if (va) w = y; else y.release(); }, () => {});
+    pide(); document.addEventListener("visibilitychange", pide); return () => { va = false; document.removeEventListener("visibilitychange", pide); w?.release?.(); };
+  }, []);
+}
 const reloj = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 // El temporizador se calcula con la hora de inicio, así que el móvil y la tele van a la vez.
@@ -17,7 +24,7 @@ export default function CintaViva({ R }) {
   useAhora(500);
   const v = val(R, "corriendo"), x = tramoDe(v, Date.now()), T = v.tramos[x.i], sig = v.tramos[x.i + 1], antes = useRef(x.i);
   useEffect(() => { if (x.i !== antes.current) { antes.current = x.i; if (!v.parado) { pita(x.fin ? 3 : 2); navigator.vibrate?.([250, 120, 250]); } } }, [x.i, x.fin]);
-  useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
+  useDespierta();
   const [cuenta, ponC] = useState(() => Date.now() - v.ini < 3000);
   const guarda = () => { if (A.corrido(v) <= 300) return di("Cinta descartada", A.dejaCinta()); const antes = A.acabaCinta(); di(v.extra ? "Guardado. Te quedan " + v.extra : "Cinta guardada", antes); };
   return <section className={"cinta " + (x.fin ? "fin" : T.t)}>{cuenta && <Cuenta titulo="Cinta" grito="¡En marcha!" fin={() => ponC(false)} />}

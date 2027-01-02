@@ -70,7 +70,7 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
 export function Evento({ e, cerrar }) {
   const tipo = e.tipo === "tarea" ? "tarea" : "evento", R = useR(), k = `${tipo}/${e.id}`, orig = val(R, k, e), serie = !!orig.rep, dia = e.dia || orig.fecha;
   const [todos, ponT] = useState(!!orig.hasta), [v, pon] = useState({ n: e.n, fecha: orig.fecha, dia, hora: orig.hora || "", fin: orig.fin || "", hasta: orig.hasta || "", rep: orig.rep || null, cada: orig.cada });
-  const c = (q) => (x) => pon({ ...v, [q]: x.target ? x.target.value : x }), uno = serie && !todos, cual = uno ? "dia" : "fecha";
+  const c = (q) => (x) => pon({ ...v, [q]: x?.target ? x.target.value : x }), uno = serie && !todos, cual = uno ? "dia" : "fecha";
   if (e.tipo === "google") return <DeGoogle e={e} cerrar={cerrar} />;
   const horas = { hora: v.hora || null, fin: (v.hora && v.fin) || undefined }, sinDia = { [k]: { ...orig, saltos: [...(orig.saltos || []), dia] } }; // la serie se queda sin este día
   const borra = () => { di(uno ? "Borrado solo este día" : serie ? "Borrados todos" : "Borrado", escribe(uno ? sinDia : { [k]: null })); cerrar(); };
@@ -96,10 +96,10 @@ export function Evento({ e, cerrar }) {
 
 // Un evento que vive en Google: se cambia aquí y se cambia allí.
 function DeGoogle({ e, cerrar }) {
-  const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: g.fecha, hora: g.hora || "", fin: g.fin || "" }), [todos, ponT] = useState(false);
+  const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: e.fecha || g.fecha, hora: e.hora || "", fin: e.fin || "" }), [todos, ponT] = useState(false);
   const c = (k) => (x) => pon({ ...v, [k]: x.target.value }), dura = g.fecha !== g.finFecha;
   const manda = (que, texto) => { di(texto, escribe({ ["gcambio/" + nuevoId()]: { g: g.g, cal: g.cal, ini: g.ini, n: v.n.trim(), ...(todos ? { todos: true } : {}), ...que } })); cerrar(); };
-  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? `, de ${g.hora} a ${g.fin}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
+  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? g.fin ? `, de ${g.hora} a ${g.fin}` : `, a las ${g.hora}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
   if (g.solo || !g.g) return <Hoja titulo={e.n} cerrar={cerrar}>{cuando}{e.lugar && <p>{e.lugar}</p>}<p className="flojo">{g.g ? "Es de un calendario compartido que no puedes cambiar." : "Evento de ejemplo de Google Calendar."}</p></Hoja>;
   const fijo = todos || dura;
   return (

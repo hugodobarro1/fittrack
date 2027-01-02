@@ -4,6 +4,7 @@ import { Chips, Contador, di, Hoja } from "./comun.jsx";
 import { Macros } from "./hojas.jsx";
 import { macros, suma } from "../lib/nutricion.js";
 import { recetas } from "../lib/motor.js";
+import { numero } from "../lib/producto.js";
 import { nuevoId } from "../lib/registros.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
@@ -19,7 +20,7 @@ const MAC = [["kcal", "Calorías (kcal)"], ["p", "Proteína (g)"], ["c", "Hidrat
 export default function MiPlato({ id, cerrar }) {
   const R = useR(), o = id && recetas(R)[id];
   const [v, pon] = useState(() => o ? { ...o, id: undefined, tanda: o.tanda || 1, m: o.m, ing: por(o.ing, o.tanda || 1), pasos: o.pasos.join("\n") } : { n: "", slot: "Comida", min: 25, tanda: 1, tipo: [], ing: {}, pasos: "" }), [q, ponQ] = useState(""), [modo, ponM] = useState(o?.m || !o ? "kcal" : "ing"), [k, ponK] = useState(() => Object.fromEntries(MAC.map(([i]) => [i, o?.m ? (Number.isFinite(o.m[i]) ? String(Math.round(o.m[i])) : "") : ""])));
-  const num = (x) => Math.max(0, parseFloat(String(x).replace(",", ".")) || 0), mano = !v.base && modo === "kcal";
+  const num = (x) => numero(x) ?? Math.max(0, parseFloat(String(x).replace(",", ".")) || 0), mano = !v.base && modo === "kcal";
   const hay = Object.entries(ALIMENTOS).filter(([i, a]) => !(i in v.ing) && q && a.n.toLowerCase().includes(q.toLowerCase())).slice(0, 5);
   const dia = v.dia || {};
   const gramos = (q) => <ul className="ings">{Object.entries(v[q]).map(([i, g]) => <li key={i}><span>{ALIMENTOS[i].n}</span><input id={`mp-${q === "dia" ? "dia-" : ""}${i}`} aria-label={`Gramos de ${ALIMENTOS[i].n}`} inputMode="numeric" value={g} onChange={(e) => pon({ ...v, [q]: { ...v[q], [i]: +e.target.value.replace(/\D/g, "") || 0 } })} />g<button type="button" className="redondo" aria-label={`Quitar ${ALIMENTOS[i].n}`} onClick={() => { const { [i]: _, ...queda } = v[q]; pon({ ...v, [q]: queda }); }}><Trash2 size={16} /></button></li>)}</ul>;
@@ -27,7 +28,7 @@ export default function MiPlato({ id, cerrar }) {
   return (
     <Hoja titulo={o ? `Tus medidas: ${o.n}` : "Un plato tuyo"} cerrar={cerrar} pie={<button type="button" className="pri" disabled={!listo} onClick={() => {
       const { pasos, tanda, id: _, propia, ...x } = v;
-      di(o ? "Medidas guardadas" : "Plato añadido", escribe({ ["receta/" + (id || nuevoId())]: { ...x, m: mano ? Object.fromEntries(MAC.filter(([i]) => k[i].trim()).map(([i]) => [i, num(k[i])])) : undefined, ing: tanda > 1 ? por(v.ing, 1 / tanda) : { ...v.ing, ...Object.fromEntries(Object.entries(dia).map(([i, g]) => [i, (v.ing[i] || 0) + g])) }, ...(v.dia ? { dia: tanda > 1 ? dia : {} } : {}), n: v.n.trim(), pasos: pasos.split("\n").filter((p) => p.trim()), tanda: tanda > 1 ? tanda : undefined } })); cerrar();
+      di(o ? "Medidas guardadas" : "Plato añadido", escribe({ ["receta/" + (id || nuevoId())]: { ...x, m: mano ? Object.fromEntries(MAC.filter(([i]) => k[i].trim()).map(([i]) => [i, num(k[i])])) : undefined, ing: tanda > 1 ? por(v.ing, 1 / tanda) : { ...v.ing, ...Object.fromEntries(Object.entries(dia).map(([i, g]) => [i, (v.ing[i] || 0) + g])) }, ...(v.dia ? { dia: tanda > 1 ? dia : {} } : {}), n: v.n.trim(), pasos: pasos.split("\n").filter((p) => p.trim()), tanda: tanda > 1 ? tanda : null } })); cerrar();
     }}>Guardar plato</button>}>
       <label>Nombre<input id="mp-n" value={v.n} onChange={(e) => pon({ ...v, n: e.target.value })} placeholder="Arroz con pollo de mi madre" /></label>
       {!v.base && <Chips label="Cuándo" v={v.slot} pon={(slot) => pon({ ...v, slot })} ops={SLOTS.map((s) => [s, s])} />}

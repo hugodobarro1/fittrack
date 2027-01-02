@@ -73,6 +73,6 @@ describe("la compra", () => {
   });
   it("en pausa, la creatina es para el día en que se empieza", () => {
     const R = con({ "cfg/pausa": { on: true, desde: "2027-03-01", hasta: "2027-03-08" }, "cfg/suplementos": { creatina: { on: true, stock: 0 } } });
-    expect(M.compra(R, HOY).find((x) => x.id === "creatina")).toMatchObject({ para: "2027-03-08", texto: "no te queda" });
+    expect(M.compra(R, HOY).find((x) => x.id === "creatina")).toMatchObject({ para: "2027-03-08", texto: "se ha acabado" });
   });
 });

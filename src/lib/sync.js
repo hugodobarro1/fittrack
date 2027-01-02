@@ -1,5 +1,5 @@
 import { DEMO, alEscribir, escribe, estadoLocal, marcaEnviados, pendientes, ponLocal, recibe, todoPendiente } from "./store.js";
-import { val } from "./registros.js";
+import { cabe, val } from "./registros.js";
 import { estado } from "./store.js";
 import { CALENDARIO, calendario, EN_APP, manda, pideVersion } from "./nativa.js";
 
@@ -10,8 +10,25 @@ export async function api(ruta, cuerpo, signal) {
   return j;
 }
 
+// Lo que no cabe se queda aquí y no para a los demás. Se prueba otra vez al cambiarlo o al abrir la app.
+const noCaben = new Map();
+export const sinSitio = () => (noCaben.size ? Object.entries(pendientes()).filter(([k, r]) => noCaben.get(k) === r.t).length : 0);
+// Lo que va en un viaje: hasta 300 cosas y un millón de letras, que el servidor no traga más.
+function siguiente() {
+  const lote = {}; let n = 0, tam = 0;
+  for (const [k, r] of Object.entries(pendientes())) {
+    if (noCaben.get(k) === r.t) continue;
+    if (!cabe(k, r)) { noCaben.set(k, r.t); continue; }
+    tam += JSON.stringify(r).length;
+    if (n === 300 || (n && tam > 1e6)) return { lote, mas: true };
+    lote[k] = r; n++;
+  }
+  return { lote, mas: false };
+}
 // Con mala cobertura una petición puede quedarse colgada: a los 8 s se deja y se vuelve a probar, con más margen cada vez.
 let enCurso = false, otra = false, rev = 0, novedad = 0, espera = 8e3;
+// Si en esta apertura ya se ha visto lo que hay en la casa: antes de eso no se cierra nada por su cuenta.
+export const alDia = () => DEMO || !estadoLocal().casa || rev > 0;
 export async function sincroniza() {
   const { casa } = estadoLocal();
   if (!casa || DEMO) return;
@@ -21,14 +38,20 @@ export async function sincroniza() {
   try {
     let mas = true;
     while (mas) {
-      const todos = Object.entries(pendientes()), lote = Object.fromEntries(todos.slice(0, 300));
+      // Un aparato que acaba de entrar primero mira lo que hay en la casa y luego manda lo suyo.
+      const { entra } = estadoLocal(), x = entra ? { lote: {}, mas: true } : siguiente(), lote = x.lote;
+      if (entra) rev = 0;
+      const desde = rev;
       corte = AbortSignal.timeout?.(espera);
-      const j = await api("casa", { accion: "sync", casa, desde: rev, cambios: lote }, corte);
+      const j = await api("casa", { accion: "sync", casa, desde, cambios: lote }, corte);
+      for (const k of j.llena || []) { noCaben.set(k, lote[k].t); delete lote[k]; }
       marcaEnviados(lote);
-      recibe(j.cambios);
+      const faltan = recibe(j.cambios, { enviado: lote, todo: !desde, entra, hora: j.hora });
+      if (Object.entries(j.cambios).some(([k, r]) => r.v === null && /^(evento|gcambio)\//.test(k))) google = 0; // ya está en Google: se vuelve a leer, o desaparecería de aquí un rato
+      if (entra) ponLocal({ entra: null });
       if (rev && j.rev !== rev) novedad = Date.now();
       rev = j.rev;
-      mas = todos.length > 300;
+      mas = x.mas || faltan;
     }
     espera = 8e3;
     if (estadoLocal().sync !== "ok" || estadoLocal().falla) ponLocal({ sync: "ok", falla: null });
@@ -55,7 +78,7 @@ export async function creaCasa() {
   ponLocal({ casa: j.casa });
   await sincroniza();
 }
-export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa }); await sincroniza(); }
+export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa, ...(estadoLocal().casa ? {} : { entra: Date.now() }) }); await sincroniza(); }
 
 // Con la app de Android, quien habla con Google es el móvil: se le pide una vuelta y luego se lee lo que ha dejado en el servidor.
 let google = 0;
@@ -68,6 +91,7 @@ async function vueltaMovil(que, x) {
 }
 export async function leeGoogle(forzar, cada = 10 * 60e3, [que, x] = ["calendariolee"]) {
   const { casa } = estadoLocal(), cfg = val(estado(), "cfg/google");
+  if (!cfg && casa && !DEMO && estadoLocal().google) ponLocal({ google: null, googleError: null }); // se ha quitado desde otro aparato
   if (!cfg || !casa || DEMO) return;
   const mio = cfg.movil && (await puente()); // leer el propio móvil no cuesta nada: se mira más a menudo
   if (!forzar && Date.now() - google < (mio ? Math.min(cada, 60e3) : cada)) return;

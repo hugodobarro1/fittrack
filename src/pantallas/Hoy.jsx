@@ -23,7 +23,9 @@ export const subDe = (i) => i.tipo === "comida" ? `${i.slot}, ${Math.round(i.rac
 const falta = (hora, d) => { const m = aMin(hora) - minDe(d); return m <= 0 ? "Ahora" : m < 60 ? `En ${m} min` : `A las ${hora}`; };
 
 // Marcar algo de la línea del día: lo mismo en el móvil que en la tele.
+const dados = new WeakSet(); // el cambio llega un instante después del toque: un segundo toque en la misma fila no puede gastar otro táper ni desmarcarla
 export function hazlo(i, f, x = {}) {
+  if (MARCA.includes(i.tipo) && i.de !== "cocinar") { if (dados.has(i)) return; dados.add(i); }
   if (i.tipo === "comida") return i.hecho ? A.descomer(f, i.slot) : i.de === "cocinar" ? x.cocina?.(i.rid) : di(dichoComer(estado(), f, i.slot), A.comer(f, i.slot));
   if (i.tipo === "tarea") return A.tarea(i.id, f);
   if (i.tipo === "preparar") return A.preparado(f, i.rid);
@@ -54,8 +56,8 @@ export function Linea({ items, f, d, abre, cocina }) {
 
 export function useAbrir(f, cocina, mide) {
   const [s, pon] = useState(null), cerrar = () => pon(null);
-  const abre = (i) => ({ comida: () => pon(i), evento: () => pon(i), google: () => pon(i), tarea: () => pon(i), entreno: () => ir("entreno"), cocinar: () => cocina(i.rid, i.c.raciones), descongelar: () => ir("comida-casa"), preparar: () => A.preparado(f, i.rid), suplemento: () => A.supl(f, i.sid) })[i.tipo]();
-  return [abre, s && (s.tipo === "comida" ? <Comida f={f} slot={s.slot} cerrar={cerrar} cocina={cocina} mide={mide} /> : <Evento e={s} cerrar={cerrar} />)];
+  const abre = (i) => ({ comida: () => pon({ ...i, f }), evento: () => pon(i), google: () => pon(i), tarea: () => pon(i), entreno: () => ir("entreno"), cocinar: () => cocina(i.rid, i.c.raciones), descongelar: () => ir("comida-casa"), preparar: () => A.preparado(f, i.rid), suplemento: () => A.supl(f, i.sid) })[i.tipo]();
+  return [abre, s && (s.tipo === "comida" ? <Comida f={s.f} slot={s.slot} cerrar={cerrar} cocina={cocina} mide={mide} /> : <Evento e={s} cerrar={cerrar} />)];
 }
 
 function Nota({ id, cerrar }) {
@@ -81,7 +83,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
   // Comer fuera: primero la comida que toca. La del mediodía deja de salir la primera a las cinco.
   const sale = items.filter((i) => i.tipo === "comida" && !i.hecho && ["Comida", "Cena"].includes(i.slot)).map((i) => i.slot);
   if (sale.length > 1 && d.getHours() >= 17) sale.reverse();
-  useEffect(() => { const t = A.cierra(); if (t) di(t); }, []);
+  useEffect(() => { const f = () => { const t = A.cierra(); if (t) di(t); }, a = setTimeout(f, 3000), c = setInterval(f, 30000); return () => { clearTimeout(a); clearInterval(c); }; }, []);
   return (
     <>
       <header className="cab hoy1"><h1><b>{DIAS[dow(hoy)]}</b> {deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</h1>
