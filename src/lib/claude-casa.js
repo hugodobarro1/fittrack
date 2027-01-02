@@ -264,12 +264,12 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
 export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${r0(m.p)} g${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
 
 // Lo que ha pasado hoy, para que la pregunta de la noche no sea la misma para todos los días.
-export function preguntaNoche(R, d) {
+export function preguntaNoche(R, d, ayer = false) {
   if (enPausa(R, iso(d))) return "¿Cómo te has encontrado hoy y qué tal has dormido?";
   const hoy = iso(d), it = agenda(R, hoy, hoy), sin = it.filter((i) => i.tipo === "comida" && !i.hecho).map((i) => i.slot.toLowerCase()), en = it.filter((i) => i.tipo === "entreno"), ll = llevas(R, hoy), o = metaDia(R, hoy);
-  const comida = sin.length === 0 ? `Has marcado todas las comidas: ${r0(ll.kcal).toLocaleString("es-ES")} kcal de ${r0(o.kcal).toLocaleString("es-ES")}.` : sin.length === SLOTS.length ? "Hoy no has marcado ninguna comida." : `Me falta saber qué tal ${sin.length === 1 ? `la ${sin[0]}` : sin.slice(0, -1).join(", ") + " y " + sin.at(-1)}.`.replace("la desayuno", "el desayuno");
+  const comida = sin.length === 0 ? `Has marcado todas las comidas: ${r0(ll.kcal).toLocaleString("es-ES")} kcal de ${r0(o.kcal).toLocaleString("es-ES")}.` : sin.length === SLOTS.length ? ayer ? "Ayer no marcaste ninguna comida." : "Hoy no has marcado ninguna comida." : `Me falta saber qué tal ${sin.length === 1 ? `la ${sin[0]}` : sin.slice(0, -1).join(", ") + " y " + sin.at(-1)}.`.replace("la desayuno", "el desayuno");
   const entreno = en.some((e) => e.hecho) ? `El entreno está hecho.` : en.length ? "Tocaba entrenar y no lo veo apuntado." : "";
-  return `${comida} ${entreno} ¿Qué has comido al final, cómo te has encontrado y qué tal has dormido?`.replace(/ +/g, " ");
+  return `${ayer && sin.length < SLOTS.length ? "Lo de ayer. " : ""}${comida} ${entreno} ${ayer ? "¿Qué comiste al final y cómo te encontraste?" : "¿Qué has comido al final, cómo te has encontrado y qué tal has dormido?"}`.replace(/ +/g, " ");
 }
 export const quedaRepaso = (R, hoy) => !repasada(R, hoy);
 export { quedan };
