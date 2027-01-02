@@ -56,6 +56,32 @@ describe("permiso para la cuenta de Claude", () => {
     expect((await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: "otro" })).error).toBe("invalid_grant");
     expect((await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: ver })).error).toBe("invalid_grant"); // ya gastado
   });
+  it("con el botón Conectar basta un sí, y solo en el navegador que lo pidió", async () => {
+    const q = (x) => new URLSearchParams(x), req = (h) => new Request(O, { headers: h }), busca = { client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata", redirect_uri: V, response_type: "code", code_challenge: reto, code_challenge_method: "S256", resource: O + "/api/mcp" };
+    const abre = async (x = {}) => { const { t } = await (await P.empieza(r, { casa })).json(), v = await P.va(r, q({ t, ...x }), O); return { t, v, cookie: v.headers.get("set-cookie").split(";")[0] }; };
+    expect((await P.empieza(r, { casa: "f".repeat(32) })).status).toBe(404);
+    const a = await abre(), ir = new URL(a.v.headers.get("location"));
+    expect([ir.origin + ir.pathname, ir.searchParams.get("connectorUrl")]).toEqual(["https://claude.ai/customize/connectors", O + "/api/mcp"]);
+    expect(a.v.headers.get("set-cookie")).toMatch(/^__Host-.*HttpOnly; Secure; SameSite=Lax$/); expect(a.v.headers.get("location")).not.toContain(a.t);
+    expect((await P.va(r, q({ t: a.t }), O)).status).toBe(404); // el enlace vale una vez
+    // Desde cualquier página que no sea Claude, el pase solo enseña el botón
+    for (const referer of ["https://malo.com/", "https://claude.ai.malo.com/", ""]) { const p = await P.entra(r, q({ ...busca, state: "s1" }), O, req({ cookie: a.cookie, ...(referer && { referer }) })); expect(p.status).toBe(200); expect(await p.text()).toMatch(/,1\)<\/script>/); }
+    const t = await (await P.entra(r, q({ ...busca, state: "s1" }), O, req({ cookie: a.cookie }))).text(), [, codigo, secreto] = t.match(/\("(\d{6})","(\w+)",1\)/);
+    expect((await P.acepta(r, { codigo }, req({}))).status).toBe(404); expect((await P.acepta(r, { codigo }, req({ cookie: a.cookie.slice(0, -1) + "x" }))).status).toBe(404);
+    expect((await P.acepta(r, { codigo }, req({ cookie: a.cookie }))).status).toBe(200);
+    expect((await (await P.mira(r, { codigo, secreto }, O)).json()).ir).toContain(V);
+    expect(await (await P.entra(r, q({ ...busca, state: "s2" }), O, req({ cookie: a.cookie }))).text()).not.toMatch(/,1\)<\/script>/); // el pase se gasta
+    // Viniendo de Claude, vuelve sola y sirve de verdad
+    const b = await abre({ ya: 1 }); expect(b.v.headers.get("location")).toBe("https://claude.ai/customize/connectors");
+    const s = await P.entra(r, q({ ...busca, state: "s3" }), O, req({ cookie: b.cookie, referer: "https://claude.ai/" })), u = new URL(s.headers.get("location"));
+    expect([s.status, u.origin + u.pathname, u.searchParams.get("state")]).toEqual([302, V, "s3"]);
+    const f = await cambia({ client_id: busca.client_id, grant_type: "authorization_code", code: u.searchParams.get("code"), redirect_uri: V, code_verifier: ver });
+    expect(await P.deQuien(r, con(f.access_token))).toBe(id);
+    // Conectar otra vez no corta lo que ya funcionaba; desconectar recuerda que Hoy sigue en la lista de Claude
+    const c = await abre(); await P.entra(r, q({ ...busca, state: "s4" }), O, req({ cookie: c.cookie, referer: "https://claude.ai/" }));
+    expect(await P.deQuien(r, con(f.access_token))).toBe(id);
+    expect(await (await P.conexion(r, { casa, corta: true })).json()).toMatchObject({ lista: false, ya: true });
+  });
   it("las fichas se renuevan y desconectar las mata todas", async () => {
     const { codigo, secreto } = await pide(); await P.acepta(r, { casa, codigo });
     const code = new URL((await (await P.mira(r, { codigo, secreto }, O)).json()).ir).searchParams.get("code"), a = await cambia({ grant_type: "authorization_code", code, redirect_uri: V, code_verifier: ver });

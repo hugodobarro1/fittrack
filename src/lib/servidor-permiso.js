@@ -1,9 +1,10 @@
-// El permiso para que tu cuenta de Claude entre en la casa (OAuth 2.1 con PKCE). Se da desde la app, escribiendo un código:
-// quien llegue a la página sin estar en tu móvil no puede pasar de ahí. Las fichas se guardan solo como huella.
+// El permiso para que tu cuenta de Claude entre en la casa (OAuth 2.1 con PKCE). Se da desde la app: el botón Conectar deja un pase
+// en el navegador y basta decir que sí; sin pase, con un código. Quien llegue a la página sin estar en tu móvil no puede pasar de ahí. Las fichas se guardan solo como huella.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { huellaDe, leeCasa } from "./servidor-casa.js";
 
-const VUELTAS = ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"], CLIENTE = "claude", AMBITO = "casa";
+const VUELTAS = ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"], CLIENTE = "claude", PUBLICO = "https://claude.ai/oauth/mcp-oauth-client-metadata", AMBITO = "casa";
+const clienteVale = (c) => c === CLIENTE || c === PUBLICO; // apuntado aquí, o con la identidad que publica Claude
 const HORA = 3600, MES = 30 * 86400, CODIGO = /^\d{6}$/, SECRETO = /^[a-f0-9]{64}$/;
 const h = (x) => createHash("sha256").update(String(x)).digest("hex"), nuevo = () => randomBytes(32).toString("hex"), lee = async (r, k) => JSON.parse((await r.get(k)) || "null");
 const j = (x, status = 200) => Response.json(x, { status, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } });
@@ -11,7 +12,7 @@ const mal = (error, status = 400) => j({ error }, status);
 
 export const RUTA = "/api/mcp";
 export const recurso = (o) => ({ resource: o + RUTA, authorization_servers: [o], scopes_supported: [AMBITO], bearer_methods_supported: ["header"], resource_name: "Hoy" });
-export const servidor = (o) => ({ issuer: o, authorization_endpoint: o + "/api/permiso/entra", token_endpoint: o + "/api/permiso/ficha", registration_endpoint: o + "/api/permiso/alta", response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], scopes_supported: [AMBITO], authorization_response_iss_parameter_supported: true });
+export const servidor = (o) => ({ issuer: o, authorization_endpoint: o + "/api/permiso/entra", token_endpoint: o + "/api/permiso/ficha", registration_endpoint: o + "/api/permiso/alta", response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], client_id_metadata_document_supported: true, scopes_supported: [AMBITO], authorization_response_iss_parameter_supported: true });
 
 // Solo Claude puede apuntarse: cualquier otra dirección de vuelta se rechaza.
 export function alta(b) {
@@ -19,38 +20,71 @@ export function alta(b) {
   return j({ client_id: CLIENTE, client_name: String(b.client_name || "Claude").slice(0, 60), redirect_uris: b.redirect_uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", scope: AMBITO }, 201);
 }
 
-export async function entra(redis, q, o) {
+// ── El botón Conectar ───────────────────────────────────────────────────────
+// La app pide un pase de un solo uso y lo abre en el navegador. Ahí se cambia por una galleta que solo lee este servidor, y se sigue a Claude con todo relleno.
+// Así, cuando Claude vuelve a pedir permiso en ese mismo navegador, ya se sabe de qué casa es.
+const PASE = "__Host-pase-claude", RATO = 900, DE_CLAUDE = /^https:\/\/claude\.(ai|com)(\/|$)/;
+const galleta = (v, ex) => `${PASE}=${v}; Path=/; Max-Age=${ex}; HttpOnly; Secure; SameSite=Lax`;
+const paseDe = (req) => (req?.headers.get("cookie") || "").match(new RegExp(`(?:^|; *)${PASE}=([a-f0-9]{64})(?:;|$)`))?.[1];
+export const enClaude = (o, ya) => "https://claude.ai/customize/connectors" + (ya ? "" : "?" + new URLSearchParams({ modal: "add-custom-connector", connectorName: "Hoy", connectorUrl: o + RUTA }));
+export async function empieza(redis, b) {
+  if (!b.casa || !(await leeCasa(redis, b.casa))) return mal("casa-no-existe", 404);
+  const t = nuevo();
+  await redis.set("permiso-v:" + h(t), huellaDe(b.casa), { ex: 180 });
+  return j({ t });
+}
+export async function va(redis, q, o) {
+  const k = "permiso-v:" + h(q.get("t") || ""), id = await redis.get(k);
+  if (!id || !(await redis.del(k))) return pagina("<h1>Este botón ya se ha usado</h1><p>Vuelve a Hoy y pulsa Conectar otra vez.</p>", 404);
+  const t = nuevo();
+  await redis.set("permiso-g:" + h(t), id, { ex: RATO });
+  return new Response(null, { status: 302, headers: { location: enClaude(o, q.get("ya")), "set-cookie": galleta(t, RATO), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+}
+const abreCasa = (redis, id) => redis.set("mcp:" + id, JSON.stringify({ g: nuevo().slice(0, 16), desde: Date.now() }), { nx: true }); // si ya había conexión, no la toca
+
+export async function entra(redis, q, o, req) {
   const x = (k) => q.get(k) || "", red = x("redirect_uri");
-  if (x("client_id") !== CLIENTE || !VUELTAS.includes(red)) return pagina("<h1>Este enlace no vale</h1><p>Vuelve a Claude y pulsa Conectar otra vez.</p>", 400);
+  if (!clienteVale(x("client_id")) || !VUELTAS.includes(red)) return pagina("<h1>Este enlace no vale</h1><p>Vuelve a Claude y pulsa Conectar otra vez.</p>", 400);
   if (x("response_type") !== "code" || x("code_challenge_method") !== "S256" || !/^[\w-]{43}$/.test(x("code_challenge")) || (x("resource") && x("resource") !== o + RUTA)) return vuelve(red, { error: "invalid_request", state: x("state"), iss: o });
+  const pase = paseDe(req), kg = "permiso-g:" + h(pase || ""), id = pase && (await redis.get(kg));
+  // Con el pase y viniendo de la propia página de Claude no hay nada más que preguntar: el sí ya se dio en la app. Desde cualquier otro sitio, hace falta tocar Autorizar.
+  if (id && DE_CLAUDE.test(req.headers.get("referer") || "") && (await redis.del(kg))) {
+    await abreCasa(redis, id);
+    const c = nuevo();
+    await redis.set("permiso-c:" + h(c), JSON.stringify({ id, red, reto: x("code_challenge") }), { ex: 600 });
+    const r = vuelve(red, { code: c, state: x("state"), iss: o });
+    r.headers.set("set-cookie", galleta("", 0));
+    return r;
+  }
   // Si el móvil recarga la página al volver de la app, sigue valiendo el mismo código. Con él no basta: hace falta el verificador, que solo tiene Claude.
   const kr = "permiso-r:" + h(x("code_challenge") + "|" + x("state")), ya = await lee(redis, kr);
-  if (ya && (await redis.get("permiso:" + ya.c))) return pagina(cuerpo(ya.c, ya.secreto), 200, true);
+  if (ya && (await redis.get("permiso:" + ya.c))) return pagina(cuerpo(ya.c, ya.secreto, id), 200, true);
   const secreto = nuevo(), datos = JSON.stringify({ s: h(secreto), red, est: x("state").slice(0, 8000), reto: x("code_challenge") });
   for (let i = 0; i < 5; i++) {
     const c = String(randomInt(0, 1e6)).padStart(6, "0");
-    if (await redis.set("permiso:" + c, datos, { ex: 900, nx: true })) { await redis.set(kr, JSON.stringify({ c, secreto }), { ex: 900 }); return pagina(cuerpo(c, secreto), 200, true); }
+    if (await redis.set("permiso:" + c, datos, { ex: 900, nx: true })) { await redis.set(kr, JSON.stringify({ c, secreto }), { ex: 900 }); return pagina(cuerpo(c, secreto, id), 200, true); }
   }
   return pagina("<h1>Prueba otra vez</h1><p>No se ha podido crear el código.</p>", 503);
 }
 const vuelve = (red, x) => { const u = new URL(red); for (const k in x) if (x[k]) u.searchParams.set(k, x[k]); return new Response(null, { status: 302, headers: { location: u.href, "cache-control": "no-store" } }); };
 
-// Desde la app: tú dices que sí.
-export async function acepta(redis, b) {
-  if (!CODIGO.test(b.codigo) || !b.casa || !(await leeCasa(redis, b.casa))) return mal("casa-no-existe", 404);
+// Desde la app, o desde la página del permiso si ese navegador tiene el pase: tú dices que sí.
+export async function acepta(redis, b, req) {
+  const pase = !b.casa && paseDe(req), kg = "permiso-g:" + h(pase || ""), id = pase ? await redis.get(kg) : b.casa && (await leeCasa(redis, b.casa)) && huellaDe(b.casa);
+  if (!CODIGO.test(b.codigo) || !id) return mal("casa-no-existe", 404);
   const k = "permiso:" + b.codigo, a = await lee(redis, k);
   if (!a || a.id) return mal("codigo-caducado", 404);
-  const id = huellaDe(b.casa);
-  await redis.set("mcp:" + id, JSON.stringify({ g: nuevo().slice(0, 16), desde: Date.now() }), { nx: true });
+  if (pase && !(await redis.del(kg))) return mal("casa-no-existe", 404);
+  await abreCasa(redis, id);
   await redis.set(k, JSON.stringify({ ...a, id }), { ex: 900 });
   return j({ ok: true });
 }
 export async function conexion(redis, b) {
   if (!b.casa || !(await leeCasa(redis, b.casa))) return mal("casa-no-existe", 404);
-  const k = "mcp:" + huellaDe(b.casa);
-  if (b.corta) await redis.del(k); // sin ella, ninguna ficha sirve
+  const k = "mcp:" + huellaDe(b.casa), ka = "mcp-ya:" + huellaDe(b.casa);
+  if (b.corta) { if ((await lee(redis, k))?.lista) await redis.set(ka, "1"); await redis.del(k); } // sin ella, ninguna ficha sirve
   const m = await lee(redis, k);
-  return j({ desde: m?.desde || null, lista: !!m?.lista, vuelto: !!m?.vuelto });
+  return j({ desde: m?.desde || null, lista: !!m?.lista, vuelto: !!m?.vuelto, ya: !!(m?.lista || (await redis.get(ka))) }); // ya: Hoy sigue en la lista de Claude y no hay que añadirlo otra vez
 }
 // La página pregunta si ya has dicho que sí, y entonces vuelve a Claude con un código de un solo uso.
 export async function mira(redis, b, o) {
@@ -73,7 +107,7 @@ async function reparte(redis, id, g) {
   return j({ access_token: a, token_type: "Bearer", expires_in: HORA, refresh_token: r, scope: AMBITO });
 }
 export async function ficha(redis, q, o) {
-  if (q.get("client_id") && q.get("client_id") !== CLIENTE) return mal("invalid_client", 401);
+  if (q.get("client_id") && !clienteVale(q.get("client_id"))) return mal("invalid_client", 401);
   if (q.get("resource") && q.get("resource") !== o + RUTA) return mal("invalid_target");
   if (q.get("grant_type") === "authorization_code") {
     const k = "permiso-c:" + h(q.get("code") || ""), a = await lee(redis, k);
@@ -100,12 +134,12 @@ export async function deQuien(redis, req) {
 
 // ── La página del código ────────────────────────────────────────────────────
 // Android puede abrir esta página dentro de la app instalada. Ahí está la llave de la casa: basta un botón, y se termina en el navegador donde se empezó.
-const cuerpo = (c, secreto) => `<h1>Conectar con Claude</h1><div id="n"><p>Abre tu app Hoy, entra en Ajustes, Tu equipo, Claude, y escribe este código:</p><p class="c">${c.slice(0, 3)} ${c.slice(3)}</p></div>
+const cuerpo = (c, secreto, pase) => `<h1>Conectar con Claude</h1><div id="n"><p>En tu app Hoy, en Ajustes, Tu equipo, Claude, toca «Tengo un código» y escribe este:</p><p class="c">${c.slice(0, 3)} ${c.slice(3)}</p><a class="b" id="h" href="intent://entra#Intent;scheme=hoy;package=app.hoy.movil;S.ir=claude-${c};end" hidden>Autorizar en la app Hoy</a></div>
 <div id="d" hidden><p>Tu cuenta de Claude quiere entrar en tu app. Autorízalo solo si acabas de pulsar Conectar.</p><button id="s">Autorizar</button></div>
 <div id="v" hidden><p>Autorizado. Falta terminar en el navegador donde pulsaste Conectar:</p><a class="b" id="vb">Terminar en Brave</a><a class="b o" id="vc">Terminar en Chrome</a></div>
 <p id="e"><b>Después vuelve a esta página</b>: termina sola en cuanto la mires.</p><p class="f">Podrá ver y cambiar tus comidas, entrenos, agenda y compra. Lo que cambie se puede deshacer, y puedes cortarlo cuando quieras. Si no lo has pedido tú, cierra esta página.</p>
-<script nonce="@@">(${guion})("${c}","${secreto}")</script>`;
-const guion = `function(c,secreto){
+<script nonce="@@">(${guion})("${c}","${secreto}"${pase ? ",1" : ""})</script>`;
+const guion = `function(c,secreto,pase){
 var fin=false,casa=null,$=function(i){return document.getElementById(i)},e=$("e");
 try{casa=JSON.parse(localStorage.getItem("hoy:casa:este-aparato")||"{}").casa}catch(x){}
 function pide(r,b){return fetch("/api/permiso/"+r,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json()})}
@@ -115,8 +149,9 @@ function acaba(u){fin=true;
 if(/Android/.test(navigator.userAgent)&&matchMedia("(display-mode: standalone)").matches){$("n").hidden=$("d").hidden=e.hidden=true;$("vb").href=en(u,"com.brave.browser");$("vc").href=en(u,"com.android.chrome");$("v").hidden=false}
 else{e.textContent="Hecho. Volviendo a Claude…";location.replace(u)}}
 function m(){if(fin||document.hidden)return;pide("mira",{codigo:c,secreto:secreto}).then(function(x){if(fin)return;if(x.ir)acaba(x.ir);else if(x.error==="codigo-caducado")caduca()}).catch(function(){})}
-if(casa){$("n").hidden=true;$("d").hidden=false;e.textContent="";$("s").onclick=function(){var b=this;b.disabled=true;e.textContent="Un momento…";
-pide("acepta",{codigo:c,casa:casa}).then(function(x){if(x.ok)m();else if(x.error==="codigo-caducado")caduca();else{$("d").hidden=true;$("n").hidden=false;e.textContent="Escribe el código en la app."}}).catch(function(){b.disabled=false;e.textContent="No hay conexión. Prueba otra vez."})}}
+if(!casa&&/Android/.test(navigator.userAgent))$("h").hidden=false;
+if(casa||pase){$("n").hidden=true;$("d").hidden=false;e.textContent="";$("s").onclick=function(){var b=this;b.disabled=true;e.textContent="Un momento…";
+pide("acepta",pase?{codigo:c}:{codigo:c,casa:casa}).then(function(x){if(x.ok)m();else if(x.error==="codigo-caducado")caduca();else{$("d").hidden=true;$("n").hidden=false;e.textContent="Escribe el código en la app."}}).catch(function(){b.disabled=false;e.textContent="No hay conexión. Prueba otra vez."})}}
 m();setInterval(m,2500);document.addEventListener("visibilitychange",m)}`;
 function pagina(html, status = 200, guion = false) {
   const n = randomBytes(12).toString("base64");

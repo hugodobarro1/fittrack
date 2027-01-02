@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { deshace, hechos } from "../lib/hecho.js";
 import { Interruptor } from "../ui/Pausa.jsx";
 import { Ficha } from "../guerrero/Ficha.jsx";
 import { ArrowLeft, ChevronRight, CircleCheck, Copy, RefreshCw, X } from "lucide-react";
@@ -11,7 +10,6 @@ import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api } from "../lib/sync.js";
 import { lista, val } from "../lib/registros.js";
-import { conCuenta } from "../lib/cuenta.js";
 import { Copias } from "./Copias.jsx";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
 import { abre, aplica, cierra, apartados, informe, revisa, soloNuevo } from "../lib/plan.js";
@@ -21,6 +19,7 @@ import { SUPLEMENTOS } from "../data/suplementos.js";
 import { AGENTES } from "../lib/agentes.js";
 import { Google } from "./ConectaCalendario.jsx";
 import { Puesta, useCuenta } from "./TraerCuenta.jsx";
+import { ConCuenta, Cuenta } from "./CuentaClaude.jsx";
 import { Mejoras } from "./Memoria.jsx";
 import { Pantallas } from "./Unir.jsx";
 import { SLOTS } from "../data/recetas.js";
@@ -64,13 +63,6 @@ function Claude() {
   return <><p className="cuenta"><b>{usd(g.mes)} $</b> este mes, de un tope de {usd(g.topeMes)} $</p><div className="barra"><i style={{ width: `${Math.min(100, (g.mes / g.topeMes) * 100)}%` }} /></div>
     {por.length > 0 && <ul className="reparto">{por.map(([k, x]) => <li key={k}><span>{AGENTES[k]?.n || "Ordenar la memoria"}{k === "plan" && <small>Repaso y cambios de plan</small>}</span><small>{x.n} {x.n === 1 ? "vez" : "veces"}, {x.usd / Math.max(1, x.n) < 0.001 ? "menos de 0,1" : "a " + (x.usd / x.n * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })} cts</small><b>{usd(x.usd)} $</b></li>)}</ul>}<p className="flojo chico">Es mi cálculo. La cuenta exacta está en la consola de Claude.</p></>;
 }
-// Con qué se habla: con tu cuenta (se abre Claude y gasta tu plan) o con la clave (contesta aquí y cuesta céntimos).
-function ConCuenta({ R }) {
-  const L = useLocal(), on = conCuenta(R), [lista, ponL] = useState(null);
-  useEffect(() => { if (on && L.casa) api("permiso/conexion", { casa: L.casa }).then((d) => ponL(!!d.lista), () => {}); }, [on, L.casa]);
-  return <><div className="fila"><span><b>Hablar con mi cuenta de Claude</b><small>{on ? "Tu mensaje se abre en Claude, con tu plan. Lo que cambie llega aquí" : "Ahora contestan aquí dentro, con la clave, y cuesta céntimos"}</small></span><button type="button" role="switch" aria-checked={on} aria-label="Hablar con mi cuenta de Claude" className="inter" onClick={() => escribe({ "cfg/claude": { cuenta: !on } })} /></div>
-    {on && lista === false && <p className="ojo">Falta conectar tu cuenta con la app: está al lado, en <a href="#ajustes-equipo-claude">Claude</a>.</p>}</>;
-}
 function CuentaMercadona() { const si = useCuenta(); return <><Puesta si={si} /><a className="sec" href="#mercadona">{si === "si" ? "Ver o borrar mi cuenta" : "Poner mi cuenta"}</a></>; }
 // La app de Android: bajarla, pasarle tu casa de un toque y saber si hay que ponerla otra vez.
 const PASO = {
@@ -92,29 +84,6 @@ function AppMovil() {
   if (!/android/i.test(navigator.userAgent)) return <p className="flojo">Abre esto desde tu móvil Android para instalarla.</p>;
   return <><p>Una app de verdad, sin navegador por debajo. Lleva tus mismos datos y llena el carrito del súper.</p><div className="dos">{baja}{L.casa && <button type="button" className="pri" onClick={() => { location.href = `intent://entra?casa=${L.casa}#Intent;scheme=hoy;package=app.hoy.movil;end`; }}>2. Pasar mi casa</button>}</div><p className="flojo chico">Cuando actives los avisos en la nueva, quítalos en esta para que no te lleguen dos veces.</p></>;
 }
-// El conector: tu cuenta de Claude lee y apunta aquí. Se autoriza con un código que sale en la página de Claude.
-export function Cuenta({ R, codigo = "" }) {
-  const L = useLocal(), [d, ponD] = useState(undefined), [cod, ponC] = useState(codigo), [esp, ponE] = useState(false), h = hechos(R), dir = location.origin + "/api/mcp";
-  useEffect(() => { if (L.casa) api("permiso/conexion", { casa: L.casa }).then(ponD, () => {}); }, [L.casa]);
-  const espera = !!d?.desde && !d.lista;
-  useEffect(() => { // mientras falta volver a Claude, mira si ya ha terminado
-    if (!espera) return;
-    const mira = () => !document.hidden && api("permiso/conexion", { casa: L.casa }).then(ponD, () => {}), t = setInterval(mira, 4000);
-    document.addEventListener("visibilitychange", mira);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", mira); };
-  }, [espera, L.casa]);
-  if (!L.casa) return <p className="flojo">Abre la app donde la usas siempre: este navegador no está unido a tu casa.</p>;
-  const acepta = async (e) => { e.preventDefault(); ponE(true); try { await api("permiso/acepta", { casa: L.casa, codigo: cod }); ponD(await api("permiso/conexion", { casa: L.casa })); ponC(""); di("Código aceptado. Vuelve a la página de Claude"); } catch (x) { fallo(x); } ponE(false); };
-  return <>
-    {espera && <p className="ojo">{d.vuelto ? "Volviste a Claude, pero no ha terminado de conectarse. Si sigue así en un minuto, dímelo." : "Falta el último paso: vuelve a la página de Claude donde salió el código y espera a que termine. Si ya no la tienes, pulsa Conectar otra vez y escribe aquí el código nuevo."}</p>}
-    {d?.lista ? <p className="bien"><CircleCheck size={18} /> Conectada. Tus asesores ven y apuntan aquí</p> : <><p>Para que tu nutricionista y tu entrenador de Claude trabajen con estos mismos datos.</p>
-      <ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(dir).then(() => di("Copiada"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia esta dirección</button></li><li>En <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">los conectores de Claude</a>, añade uno personalizado, ponle de nombre Hoy y pega la dirección.</li><li>Pulsa Conectar. Si se abre dentro de esta app, toca Autorizar y termina en Brave.</li><li>Si sale un código, escríbelo aquí y vuelve a esa página: termina sola.</li></ol></>}
-    <form className="apunta" onSubmit={acepta}><input id="codigo-claude" inputMode="numeric" maxLength={7} value={cod} onChange={(e) => ponC(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Código de 6 cifras" aria-label="Código que sale en la página de Claude" autoComplete="off" /><button type="submit" className="pri" disabled={cod.length !== 6 || esp}>Autorizar</button></form>
-    <p className="flojo chico">Autoriza solo un código que hayas pedido tú. Podrá ver y cambiar tus datos, pero no la conexión con Google ni tu enlace de acceso.</p>
-    {h.length > 0 && <><h3>Lo último que ha cambiado</h3><ul className="hechos">{h.slice(0, 6).map((x) => { const c = deshace(R, x.id); return <li key={x.id}><span><b>{x.dicho.split("\n")[0]}</b><small>{cuando(x.fecha, iso(new Date()))}</small></span>{c && <button type="button" className="enlace" onClick={() => di("Deshecho", escribe(c))}>Deshacer</button>}</li>; })}</ul></>}
-    {d?.desde && <button type="button" className="enlace peligro" onClick={() => api("permiso/conexion", { casa: L.casa, corta: true }).then(() => { ponD({}); di("Desconectada"); }, fallo)}>Desconectar</button>}</>;
-}
-
 // Lo que propone un asesor: se lee entero antes de aceptar.
 export function PlanNuevo({ codigo, id }) {
   const R = useR(), L = useLocal(), rs = recetas(R);
