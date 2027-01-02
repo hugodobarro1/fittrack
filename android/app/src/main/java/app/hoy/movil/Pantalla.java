@@ -6,8 +6,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.SystemClock;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -19,6 +22,21 @@ import java.nio.charset.StandardCharsets;
 /** Lo común a las dos pantallas: una web a pantalla completa que respeta las barras del móvil. */
 final class Pantalla {
     private Pantalla() { }
+
+    /** Si Android cierra la página por falta de memoria, sin esto se cierra la app entera: se vuelve a abrir donde estaba. */
+    static class Cliente extends WebViewClient {
+        private static long ultima = -60_000;
+        private final Activity a;
+        Cliente(Activity a) { this.a = a; }
+        @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) {
+            if (a.isFinishing() || a.isDestroyed()) return true;
+            long ahora = SystemClock.elapsedRealtime();
+            boolean seguida = ahora - ultima < 20_000;
+            ultima = ahora;
+            if (seguida) a.finish(); else a.recreate();
+            return true;
+        }
+    }
 
     static WebView monta(Activity a, FrameLayout caja) {
         WebView web = new WebView(a);

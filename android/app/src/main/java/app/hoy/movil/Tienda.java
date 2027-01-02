@@ -9,7 +9,6 @@ import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebViewCompat;
@@ -45,7 +44,7 @@ public class Tienda extends Activity {
         s.setDisplayZoomControls(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // el pago pasa por el banco
         alEmpezar = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
-        web.setWebViewClient(new WebViewClient() {
+        web.setWebViewClient(new Pantalla.Cliente(this) {
             @Override public void onPageStarted(WebView w, String u, Bitmap i) { if (!alEmpezar && u.startsWith(tienda.web + "/")) w.evaluateJavascript(ayudante, null); }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 if ("https".equals(r.getUrl().getScheme())) return false;

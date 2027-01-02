@@ -11,7 +11,6 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import androidx.core.content.FileProvider;
 import java.io.File;
@@ -31,7 +30,7 @@ public class Inicio extends Activity {
         web = Pantalla.monta(this, caja);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         puente = new Puente(this, caja, web);
-        web.setWebViewClient(new WebViewClient() {
+        web.setWebViewClient(new Pantalla.Cliente(this) {
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 if (!r.isForMainFrame() || nuestra(r.getUrl())) return false;
                 Pantalla.fuera(Inicio.this, r.getUrl());
