@@ -45,7 +45,7 @@ function Fuerza({ R, hoy, plazo, sem }) {
       : <p className="flojo vas">{x ? "Con dos entrenos dibujo la línea." : "En este tiempo no lo has hecho."}</p>}
     {rec[cual] && <p className="flojo">Tu mejor marca: {kgs(rec[cual], bw)}{bw || !rec[cual].kg ? ` ${x?.u === "segundos" ? "segundos" : "repeticiones"}` : ""}, {cuando(rec[cual].fecha, hoy)}.</p>}
     {lleno && <><h2>Semana a semana</h2><Grafica key={"s" + plazo} barras alto={104} pts={sem.map((w) => ({ f: w.l, y: w.series, va: w.va }))} u="series" dice={semanaDel} d={0} />
-      {sem.some((w) => w.kg) && <><Grafica key={"k" + plazo} barras alto={104} pts={sem.map((w) => ({ f: w.l, y: w.kg, va: w.va }))} u="kg movidos" dice={semanaDel} d={0} /><p className="flojo chico">Peso por repeticiones, sin contar el calentamiento ni tu propio cuerpo.</p></>}</>}
+      {sem.some((w) => w.kg) && <><h2>Kilos movidos</h2><Grafica key={"k" + plazo} barras alto={104} pts={sem.map((w) => ({ f: w.l, y: w.kg, va: w.va }))} u="kg" dice={semanaDel} d={0} /><p className="flojo chico">Peso por repeticiones, sin contar el calentamiento ni tu propio cuerpo.</p></>}</>}
   </section>;
 }
 

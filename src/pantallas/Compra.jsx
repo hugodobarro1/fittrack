@@ -65,7 +65,7 @@ export default function Compra({ R, hoy }) {
   const grupos = por === "pasillo" ? PASILLOS.map((p) => [p, l.filter((x) => x.pasillo === p)]) : [["Para hoy y mañana", l.filter((x) => x.para && difDias(hoy, x.para) <= 1)], ["Para esta semana", l.filter((x) => x.para && difDias(hoy, x.para) > 1)], ["Apuntado por ti", l.filter((x) => !x.para)]];
   return (
     <>
-      <header className="cab plano"><Titulo sub={l.length ? `${l.length} ${l.length === 1 ? "cosa" : "cosas"}, unos ${Math.round(euros)} €` : ""}>Compra</Titulo><Cesta R={R} dentro={dentro} sitio={sitio} /></header>
+      <header className="cab plano"><Titulo sub={l.length ? `${l.length} ${l.length === 1 ? "cosa" : "cosas"}${euros >= 1 ? `, unos ${Math.round(euros)} €` : ""}` : ""}>Compra</Titulo><Cesta R={R} dentro={dentro} sitio={sitio} /></header>
       <section className="junto"><Anade /></section>
       {val(R, "super/pedido") ? <Pedido R={R} hoy={hoy} /> : l.length > 0 && <section className="junto"><button type="button" className="pri pide" onClick={() => ponPide(true)}>Pedirla online</button></section>}
       {l.length > 0 && <Chips label="Ordenar" v={por} pon={ponP} ops={[["pasillo", "Por pasillo"], ["prisa", "Por prisa"]]} />}

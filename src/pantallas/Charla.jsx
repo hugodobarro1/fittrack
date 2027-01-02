@@ -39,7 +39,7 @@ function LoQueVen({ R, cerrar }) {
 }
 
 export default function Charla({ R, hoy, ruta }) {
-  const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), fin = useRef(null), oido = useRef(null), sigue = useRef(false), [con, ponC] = useState(null), caja = useRef(null);
+  const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), oido = useRef(null), sigue = useRef(false), [con, ponC] = useState(null), caja = useRef(null);
   const ocupado = v && !v.error, cuenta = !DEMO && conCuenta(R), [ve, ponVe] = useState(false), [aj, ponAj] = useState(null);
   useEffect(() => {
     if (ruta === "charla-noche") abreNoche();
@@ -50,7 +50,7 @@ export default function Charla({ R, hoy, ruta }) {
     return () => { sigue.current = false; oido.current?.abort(); window.speechSynthesis?.cancel(); };
   }, []);
   const visto = useRef(false);
-  useLayoutEffect(() => { fin.current?.scrollIntoView({ block: "end", behavior: visto.current ? "smooth" : "auto" }); visto.current = true; }, [l.length, v?.t, v?.hecho?.length, v?.error]);
+  useLayoutEffect(() => { scrollTo({ top: document.documentElement.scrollHeight, behavior: visto.current ? "smooth" : "auto" }); visto.current = true; }, [l.length, v?.t, v?.hecho?.length, v?.error]);
   useEffect(() => { const c = caja.current; if (!c) return; c.style.height = "auto"; c.style.height = Math.min(150, c.scrollHeight) + "px"; }, [t, voz]); // mientras hablas no hay caja de texto
 
   async function manda(texto = t, hablado = false) {
@@ -98,7 +98,6 @@ export default function Charla({ R, hoy, ruta }) {
         {v?.error && <div className="claude"><p className="ojo">{v.error}</p><button type="button" className="enlace" onClick={reintenta}>Probar otra vez</button></div>}
         {!v && l.at(-1)?.modo === "noche" && l.at(-1).de === "claude" && !l.slice(0, -1).some((m) => m.de === "yo" && m.modo === "noche" && m.dia === l.at(-1).dia) && <SinEscribir R={R} f={l.at(-1).dia || l.at(-1).fecha} google={estadoLocal().google} />}
         {l.length > 0 && l.at(-1).fecha !== hoy && !v && !t && <div className="saluda otra1">{sugiere}</div>}
-        <i ref={fin} />
       </div>
       {aj && <Extra f={aj.f} edita={aj.k} cerrar={() => ponAj(null)} />}
       <form className="escribe" onSubmit={(e) => { e.preventDefault(); manda(); }}>

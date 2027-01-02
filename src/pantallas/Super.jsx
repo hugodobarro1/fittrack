@@ -25,7 +25,7 @@ function Ofertas({ l, t, acepta }) {
   return <section className="ofertas"><h3>{l.length === 1 ? "Una oferta te ahorra" : `${l.length} ofertas te ahorran`} {eur(suma)}</h3>
     <ul>{l.map((o) => <li key={o.x.clave}><p><b>{o.p.n}</b><small>{[talla(o.p), `${o.n > 1 && !o.p.paso ? `${o.n} a ` : ""}${eur(o.p.precio)}${o.p.paso ? "/kg" : ""}`, antes(o.p)].filter(Boolean).join(", ")}</small><small>En lugar de {[o.de.n, talla(o.de)].filter(Boolean).join(", ")}. Ahorras {eur(o.ahorro)}.</small></p>
       <div><button type="button" className="sec" aria-label={`Dejar ${o.de.n}`} onClick={una(() => di("Se queda como estaba", escribe(contesta(t, o, false))))}>No</button><button type="button" className="sec" aria-label={`Cambiar por ${o.p.n}`} onClick={una(() => acepta([o]))}>Cambiar</button></div></li>)}</ul>
-    {l.length > 1 && <button type="button" className="pri" onClick={una(() => acepta(l))}>Aceptar las {l.length}</button>}</section>;
+    {l.length > 1 && <button type="button" className="sec" onClick={una(() => acepta(l))}>Aceptar las {l.length}</button>}</section>;
 }
 
 // Lo que ya está pedido: un botón cuando llega y todo pasa a la despensa.
@@ -98,17 +98,17 @@ export default function Super({ R, l, hoy, cerrar }) {
     : puede ? <button type="button" className="pri" onClick={llena}>Llenar mi carrito, {eur(c.total)}</button> : <button type="button" className="pri" onClick={() => { window.open(WEB[t], "_blank", "noopener"); ponIdo(Date.now()); }}>Abrir {T.n} y pedirlo yo</button>)}>
     <button type="button" className="cp" onClick={() => ponOtroCp(true)}><span>Precios para el <b>{C.cp}</b></span><i>Cambiar</i></button>
     <div className="tiendas" role="group" aria-label="Súper">{Object.entries(TIENDAS).map(([id, x]) => { const k = de(id); return <button type="button" key={id} aria-pressed={t === id} onClick={() => { ponT(id); ponIdo(false); cfg({ t: id }); }}><span>{x.n}</span><b>{k ? (k.lineas.length ? eur(k.total) : "Sin precios") : res[id]?.error ? "Sin precios" : "Mirando…"}</b><small>{k ? (k.faltan.length ? `sin ${k.faltan.length} ${k.faltan.length === 1 ? "cosa" : "cosas"}` : "con envío") : " "}</small></button>; })}</div>
-    {e && <p className="vacio"><b>{T.n} {FALLO[e] || "no contesta"}.</b><button type="button" className="sec" onClick={() => pregunta(t)}>Probar otra vez</button></p>}
+    {e && <p className="vacio"><b>{T.n} {FALLO[e] || "no contesta"}.</b><button type="button" className="sec" onClick={() => (e === "sin-reparto" ? ponOtroCp(true) : pregunta(t))}>{e === "sin-reparto" ? "Cambiar código postal" : "Probar otra vez"}</button></p>}
     {!c && !e && <p className="vacio">Mirando los precios de hoy en {T.n}…</p>}
     {c && <>
       {c.lineas.length > 0 && <dl className="cuentas"><div><dt>{van.length} productos</dt><dd>{eur(c.productos)}</dd></div><div><dt>Envío{T.seguro ? "" : ", aproximado"}</dt><dd>{c.envio ? eur(c.envio) : "Gratis"}</dd></div><div><dt>Total</dt><dd>{eur(c.total)}</dd></div></dl>}
+      {t === "mercadona" && (cuenta === "no" || cuenta === "caducada") && <p className="aviso2">{cuenta === "no" ? "Tu cuenta de Mercadona aún no está puesta." : "Tu sesión de Mercadona ha caducado."} <a href="#mercadona">Ponerla ahora</a></p>}
       {c.corto > 0 && <p className="aviso2">Te faltan {eur(c.corto)} para el pedido mínimo de {T.minimo}{"\u00a0€"}.</p>}
       {c.faltan.length > 0 && <div className="aviso2"><p>No {c.faltan.length === 1 ? "lo he encontrado" : "los he encontrado"}, así que no {c.faltan.length === 1 ? "está" : "están"} en el total. Toca para buscarlo tú.</p>{c.faltan.map((x) => <button type="button" className="enlace" key={x.clave} onClick={() => ponVe({ x, ops: [], otros: parecidos(x, res[t].res[x.clave] || []) })}>{x.n}</button>)}</div>}
       {c.peso && <p className="flojo chico">Lo que va al peso puede variar unos céntimos al prepararlo.</p>}
       {c.ofertas.length > 0 && <Ofertas l={c.ofertas} t={t} acepta={acepta} />}
       <ul className="cesta2">{c.lineas.map((y) => <li key={y.x.clave} className={y.n ? "" : "no"}><button type="button" className="que" onClick={() => ponVe(y)}>{y.p.img && <img src={y.p.img} alt="" loading="lazy" width="52" height="52" />}<span><b>{y.p.n}</b><small>{[talla(y.p), eur(y.e), antes(y.p)].filter(Boolean).join(", ")}</small>{y.sin && <small>En lugar de {y.sin}, que ahora no sale</small>}</span></button>
         {y.p.paso && y.p.paso < 1 ? <span className="kilos">{y.n ? `${String(y.n).replace(".", ",")} kg` : ""}<button type="button" className="enlace" onClick={() => ponN((m) => { const { [y.x.clave]: _, ...o } = m[t] || {}; return { ...m, [t]: y.n ? { ...o, [y.x.clave]: 0 } : o }; })}>{y.n ? "Quitar" : "Poner"}</button></span> : <Contador v={y.n} max={20} label={y.x.n} pon={(v) => ponN((m) => ({ ...m, [t]: { ...m[t], [y.x.clave]: v } }))} />}</li>)}</ul>
-      {t === "mercadona" && (cuenta === "no" || cuenta === "caducada") && <p className="aviso2">{cuenta === "no" ? "Tu cuenta de Mercadona aún no está puesta." : "Tu sesión de Mercadona ha caducado."} <a href="#mercadona">Ponerla ahora</a></p>}
       {abreApp && <p><button type="button" className="sec" onClick={() => { manda("app", { t }); }}>Abrir la app de {T.n}</button></p>}
       {abreApp && <p className="flojo chico">No puedo meter la lista directamente en su app: llena antes el carrito y ábrela después con la misma cuenta.</p>}
       {puede && EN_APP && <p className="flojo chico">La web de {T.n} se abre aquí mismo, dentro de Hoy. La primera vez entras en tu cuenta y después el carrito se llena solo.</p>}

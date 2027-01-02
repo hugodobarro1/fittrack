@@ -35,6 +35,7 @@ export function hazlo(i, f, x = {}) {
   if (i.tipo === "entreno") return ir("entreno");
 }
 
+const raya1 = (d) => <li key="ahora" className="ya" aria-label="Ahora"><time>{String(d.getHours()).padStart(2, "0")}:{String(d.getMinutes()).padStart(2, "0")}</time><i /><span>Ahora</span></li>;
 const MARCA = ["comida", "tarea", "suplemento", "descongelar", "preparar"];
 export function Linea({ items, f, d, abre, cocina }) {
   const m = d && minDe(d);
@@ -44,13 +45,13 @@ export function Linea({ items, f, d, abre, cocina }) {
       const antes = m === undefined ? false : i.hora ? aMin(i.hora) <= m : true, raya = d && !puesta && i.hora && !antes;
       if (raya) puesta = true;
       const marca = MARCA.includes(i.tipo) && !(i.tipo === "comida" && i.de === "cocinar");
-      return [raya && <li key="ahora" className="ya" aria-label="Ahora"><time>{String(d.getHours()).padStart(2, "0")}:{String(d.getMinutes()).padStart(2, "0")}</time><i /><span>Ahora</span></li>,
+      return [raya && raya1(d),
         <li key={i.k} className={(i.hecho ? "hecho " : "") + (antes ? "antes" : "")}>
           <time>{i.hora || ""}</time>
           {marca ? <Tic ok={i.hecho} label={`${i.hecho ? "Desmarcar" : "Hecho"}: ${i.n}`} onClick={() => fluido(() => hazlo(i, f, { cocina }))} /> : <span className="nodo">{i.hecho ? <Tic ok label="Hecho" onClick={() => abre(i)} /> : <Icono de={i.tipo} size={18} strokeWidth={1.4} />}</span>}
           <button type="button" className="que" onClick={() => abre(i)}><b>{i.n}</b>{(subDe(i) || i.dosis || i.atrasada) && <small className={i.atrasada || i.de === "cocinar" ? "ojo" : ""}>{i.atrasada ? "Pendiente de otro día" : i.dosis || subDe(i)}</small>}</button>
         </li>];
-    })}</ol>
+    })}{d && !puesta && raya1(d)}</ol>
   );
 }
 

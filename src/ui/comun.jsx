@@ -54,7 +54,7 @@ export function Corre({ v }) {
     const f = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 520)); pon(a + (v - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(f); };
     id = requestAnimationFrame(f); return () => cancelAnimationFrame(id);
   }, [v]);
-  return Math.round(n).toLocaleString("es-ES");
+  return Math.round(n).toLocaleString("es-ES", { useGrouping: "always" });
 }
 
 // Una frase que entra palabra a palabra, cada una desde debajo de su línea
@@ -138,6 +138,7 @@ export const Contador = ({ v, pon, min = 0, max = 99, label }) => (
     <button type="button" aria-label={`Añadir, ${label}`} disabled={v >= max} onClick={() => pon(v + 1)}>+</button>
   </div>
 );
-export const Chips = ({ ops, v, pon, label }) => (
-  <div className="chips" role="group" aria-label={label}>{ops.map(([id, n]) => { const on = Array.isArray(v) ? v.includes(id) : v === id; return <button type="button" key={id} aria-pressed={on} onClick={() => pon(id)}>{n}</button>; })}</div>
+export const LETRA = ["L", "M", "X", "J", "V", "S", "D"];
+export const Chips = ({ ops, v, pon, label, clase = "" }) => (
+  <div className={"chips " + clase} role="group" aria-label={label}>{ops.map(([id, n]) => { const on = Array.isArray(v) ? v.includes(id) : v === id; return <button type="button" key={id} aria-pressed={on} onClick={() => pon(id)}>{n}</button>; })}</div>
 );
