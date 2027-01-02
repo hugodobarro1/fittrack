@@ -26,7 +26,7 @@ export function Copias() {
       <p className="bien"><CircleCheck size={18} /> {e.dias[0] ? `Se hace sola cada día. La última, ${cuando(e.dias[0], hoy)}` : "Se hará sola hoy"}</p>
       {e.ultima ? <p className="flojo chico">También se guarda fuera de la app, en tu GitHub privado: la última, {cuando(iso(new Date(e.ultima)), hoy)}.</p>
         : <details><summary>Guardarla también en mi GitHub privado</summary><ol className="pasos"><li><a href={G.crear} target="_blank" rel="noreferrer">Crea el repositorio</a>: marca "Add README" y pulsa Create.</li><li><a href={G.tarea} target="_blank" rel="noreferrer">Pon la tarea diaria</a>: ya viene escrita, pulsa Commit changes.</li></ol></details>}
-      {e.dias.length > 0 && <button type="button" className="sec" onClick={() => ponV(true)}><History size={18} />Volver a como estaba un día</button>}</>}
+      {e.dias.length > 0 && <button type="button" className="sec" style={{ marginTop: 12 }} onClick={() => ponV(true)}><History size={18} />Volver a como estaba un día</button>}</>}
     <div className="dos"><button type="button" className="sec" onClick={() => aPapel(() => JSON.stringify(estado()), "Copiado. Pégalo en un sitio seguro")}><Copy size={18} />Copiar mis datos</button><button type="button" className="sec" onClick={() => ponP("")}>Restaurar</button></div>
     {L.casa && <><button type="button" className="enlace" onClick={() => aPapel(() => `${location.origin}/#acceso-${L.casa}`, "Copiado. Guárdalo donde tengas tus contraseñas")}><Copy size={18} />Copiar mi enlace de acceso</button>
       <p className="flojo chico">Ese enlace abre tu casa en un móvil nuevo. Quien lo tenga puede verlo todo.</p></>}

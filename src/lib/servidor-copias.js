@@ -36,7 +36,7 @@ export const estadoCopias = async (redis, casa) => ({ dias: (await redis.hkeys("
 export async function vigila(redis, casa, ahora = Date.now(), envia) {
   const id = huellaDe(casa), u = +(await redis.get("copia-ult:" + id)) || 0;
   if (!u || ahora - u < AVISA || !(await redis.set("copia-aviso:" + id, "1", { ex: 7 * 86400, nx: true }))) return false;
-  const n = await manda(redis, casa, { k: "copia", titulo: "La copia de seguridad se ha parado", texto: `La última en GitHub es de hace ${Math.floor((ahora - u) / 864e5)} días. Díselo al desarrollador.`, ir: "ajustes" }, envia);
+  const n = await manda(redis, casa, { k: "copia", titulo: "La copia de seguridad se ha parado", texto: `La última en GitHub es de hace ${Math.floor((ahora - u) / 864e5)} días. Díselo al desarrollador.`, ir: "ajustes-app-copia" }, envia);
   if (!n) await redis.del("copia-aviso:" + id);
   return n > 0;
 }

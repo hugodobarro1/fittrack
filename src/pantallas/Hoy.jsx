@@ -50,7 +50,7 @@ export function Linea({ items, f, d, abre, cocina }) {
 
 export function useAbrir(f, cocina, mide) {
   const [s, pon] = useState(null), cerrar = () => pon(null);
-  const abre = (i) => ({ comida: () => pon(i), evento: () => pon(i), google: () => pon(i), tarea: () => pon(i), entreno: () => ir("entreno"), cocinar: () => cocina(i.rid, i.c.raciones), descongelar: () => ir("comida"), preparar: () => A.preparado(f, i.rid), suplemento: () => A.supl(f, i.sid) })[i.tipo]();
+  const abre = (i) => ({ comida: () => pon(i), evento: () => pon(i), google: () => pon(i), tarea: () => pon(i), entreno: () => ir("entreno"), cocinar: () => cocina(i.rid, i.c.raciones), descongelar: () => ir("comida-casa"), preparar: () => A.preparado(f, i.rid), suplemento: () => A.supl(f, i.sid) })[i.tipo]();
   return [abre, s && (s.tipo === "comida" ? <Comida f={f} slot={s.slot} cerrar={cerrar} cocina={cocina} mide={mide} /> : <Evento e={s} cerrar={cerrar} />)];
 }
 

@@ -15,7 +15,7 @@
 
   function une() {
     pide("casa", { accion: "codigo" }, function (c) {
-      mensaje("En el móvil, entra en Ajustes, Tus teles, y escribe este número", '<div class="codigo">' + c.codigo.slice(0, 3) + " " + c.codigo.slice(3) + "</div>");
+      mensaje("En el móvil, entra en Ajustes, Teles, y escribe este número", '<div class="codigo">' + c.codigo.slice(0, 3) + " " + c.codigo.slice(3) + "</div>");
       (function mira() {
         setTimeout(function () { pide("casa", { accion: "esperar", codigo: c.codigo, secreto: c.secreto }, function (r) { if (r.casa) { casa = r.casa; guarda("casa", casa); mensaje("Unida"); trae(); } else mira(); }, function (m) { if (m === "codigo-caducado") une(); else mira(); }); }, 3000);
       })();

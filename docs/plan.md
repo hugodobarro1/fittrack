@@ -14,7 +14,7 @@ Lo más cómodo es que llegue solo. `plan-envia.mjs` lo firma y lo deja en Hoy, 
 node scripts/plan-envia.mjs plan.json llave.pem
 ```
 
-También se puede pegar el JSON en Ajustes, Tus asesores, Pegar un plan. Solo hace falta incluir los apartados que cambian. Al aplicarlo, los días que quedan se rehacen con lo nuevo y lo ya comido no se toca.
+También se puede pegar el JSON en Ajustes, Tu equipo, Planes, Pegar un plan. Solo hace falta incluir los apartados que cambian. Al aplicarlo, los días que quedan se rehacen con lo nuevo y lo ya comido no se toca.
 
 | Apartado | Qué lleva |
 |---|---|
