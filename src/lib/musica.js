@@ -2,11 +2,29 @@
 import { useSyncExternalStore } from "react";
 import { DEMO, estado, estadoLocal } from "./store.js";
 import { val } from "./registros.js";
+import { EN_APP } from "./nativa.js";
 
 let s = { x: null, e: null, t: 0 }, prox = 0, enCurso = false, abierta = false, orden = 0;
 const oy = new Set(), pon = (y) => { s = { ...s, ...y }; oy.forEach((f) => f()); };
 export const useMusica = () => useSyncExternalStore((f) => (oy.add(f), () => oy.delete(f)), () => s);
 export const hayMusica = (R) => DEMO || !!val(R, "cfg/spotify")?.si;
+
+// Conectar es un toque: Spotify se abre, aceptas la primera vez y vuelves solo. Aquí se apunta que has salido, para decírtelo a la vuelta.
+const VOY = "hoy:spotify-voy";
+export async function conecta(cliente) {
+  const r = await pide("entra", { app: EN_APP, ...(cliente ? { cliente } : {}) });
+  localStorage.setItem(VOY, JSON.stringify({ t: Date.now(), antes: r.antes }));
+  location.assign(r.ir);
+}
+export async function vuelto() {
+  let v = null; try { v = JSON.parse(localStorage.getItem(VOY)); } catch { /* nada apuntado */ }
+  if (!v) return false;
+  if (Date.now() - v.t > 15 * 60e3) { localStorage.removeItem(VOY); return false; }
+  const x = await pide("conexion");
+  if (!x.si || x.desde === v.antes || !localStorage.getItem(VOY)) return false;
+  localStorage.removeItem(VOY); s = { ...s, e: null }; prox = 0;
+  return true;
+}
 
 let demo;
 export async function pide(que, mas) {
