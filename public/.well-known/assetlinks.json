@@ -1,0 +1,1 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "android_app", "package_name": "app.hoy.movil", "sha256_cert_fingerprints": ["7A:5C:B1:C0:6F:9D:8F:BA:EA:53:B3:E8:8A:D0:82:C7:B1:33:E6:BE:C7:BE:E3:78:E4:54:ED:70:0B:6C:C8:A2"] } }]
