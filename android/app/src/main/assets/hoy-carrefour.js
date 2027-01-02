@@ -12,23 +12,35 @@
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
   }
   let caja, para = false;
+  // Pegado a lo que se ve, no a la página: las webs de las tiendas pueden ser más anchas que la pantalla.
+  const coloca = () => {
+    const v = window.visualViewport, a = Math.min(screen.width, innerWidth) || innerWidth;
+    if (!caja || !v) return;
+    const k = window.hoyEnApp ? v.width / a : 1, w = Math.min((window.hoyEnApp ? a : v.width) - 24, 460);
+    Object.assign(caja.style, { width: w + "px", transform: `translate(${v.offsetLeft + (v.width - w * k) / 2}px, ${v.offsetTop + v.height - 12 * k}px) scale(${k}) translateY(-100%)` });
+  };
+  for (const e of ["resize", "scroll"]) window.visualViewport?.addEventListener(e, coloca);
   const di = (titulo, texto, botones = []) => {
     if (!caja || !caja.isConnected) {
       caja = document.createElement("div");
       caja.setAttribute("role", "status");
-      caja.style.cssText = "position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:460px;margin:auto;background:#fff;color:#0b0b0b;border:1.5px solid #0b0b0b;border-radius:22px;padding:18px 20px;font:16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0003";
+      caja.style.cssText = "position:fixed;z-index:2147483647;left:0;top:0;box-sizing:border-box;transform-origin:0 0;background:#fff;color:#0b0b0b;border:1.5px solid #0b0b0b;border-radius:22px;padding:18px 20px;font:16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0003";
       document.body.append(caja);
     }
     caja.textContent = "";
     const b = document.createElement("b"), p = document.createElement("p");
     b.textContent = titulo; b.style.fontSize = "18px"; p.textContent = texto; p.style.margin = "6px 0 0";
-    caja.append(b, p);
+    const f = document.createElement("small");
+    f.textContent = "Hoy · tu lista de la compra"; f.style.cssText = "display:block;font-size:13px;color:#5c5c5c;margin:0 0 4px";
+    caja.append(f, b, p);
     for (const [n, f] of botones) {
       const x = document.createElement("button");
       x.type = "button"; x.textContent = n; x.onclick = f;
       x.style.cssText = "margin:14px 10px 0 0;min-height:46px;padding:8px 20px;border-radius:99px;border:1px solid #0b0b0b;background:#fff;color:#0b0b0b;font:inherit;cursor:pointer";
+      if (n === "Entrar en mi cuenta") x.style.background = "#0b0b0b", x.style.color = "#fff";
       caja.append(x);
     }
+    coloca();
   };
   const cierra = ["Cerrar", () => { localStorage.removeItem(K); caja.remove(); }];
   const api = async (r) => {
@@ -73,6 +85,15 @@
     }
     if (!para) return sigue(hay >= n);
   }
+  const escribiendo = () => [...document.querySelectorAll("input[type=password],input[type=email]")].some(visible);
+  // Su botón de entrar: el icono de la persona, arriba. Si no se encuentra, se dice dónde está.
+  const persona = () => [...document.querySelectorAll("a,button")].filter((x) => { const r = x.getBoundingClientRect(); return visible(x) && r.top < 160 && r.width < 200 && /login|access|account|mi-cuenta|mi cuenta|sesi[oó]n|acceder|profile|perfil|usuario/i.test([x.getAttribute("href"), x.getAttribute("aria-label"), x.title, x.className, x.id].join(" ")); })[0];
+  let pulsado = false;
+  const pideCuenta = () => {
+    if (escribiendo()) { caja?.remove(); return; } // estás entrando: el recuadro no estorba
+    const b = !pulsado && persona(), abre = () => { pulsado = true; caja.remove(); b.click(); };
+    di("Falta entrar en tu cuenta", `${b ? "Entra en Carrefour" : "Toca el icono de la persona, arriba, y entra"}. Después meto tu lista en el carrito.`, [...(b ? [["Entrar en mi cuenta", abre]] : []), cierra]);
+  };
   async function va() {
     const e = lee();
     if (!e || para) return;
@@ -80,7 +101,7 @@
     try {
       const s = await sesion();
       if (s === "nada") throw new Error("sesion");
-      if (s === "fuera") { di("Entra en tu cuenta de Carrefour", "Está arriba, en el icono de la persona. En cuanto entres, meto tu lista en el carrito.", [cierra]); return setTimeout(va, 4000); }
+      if (s === "fuera") { pideCuenta(); return setTimeout(va, 4000); }
       if (e.i < e.l.length) return await producto(e);
       localStorage.removeItem(K);
       const no = e.no.length;

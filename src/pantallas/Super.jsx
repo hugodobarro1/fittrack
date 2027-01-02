@@ -97,6 +97,7 @@ export default function Super({ R, l, hoy, cerrar }) {
       {c.ofertas.length > 0 && <Ofertas l={c.ofertas} t={t} acepta={acepta} />}
       <ul className="cesta2">{c.lineas.map((y) => <li key={y.x.clave} className={y.n ? "" : "no"}><button type="button" className="que" onClick={() => ponVe(y)}>{y.p.img && <img src={y.p.img} alt="" loading="lazy" width="52" height="52" />}<span><b>{y.p.n}</b><small>{[talla(y.p), eur(y.e), antes(y.p)].filter(Boolean).join(", ")}</small></span></button>
         {y.p.paso && y.p.paso < 1 ? <span className="kilos">{String(y.n).replace(".", ",")} kg</span> : <Contador v={y.n} max={20} label={y.x.n} pon={(v) => ponN((m) => ({ ...m, [t]: { ...m[t], [y.x.clave]: v } }))} />}</li>)}</ul>
+      {puede && EN_APP && <p className="flojo chico">La web de {T.n} se abre aquí mismo, dentro de Hoy. La primera vez entras en tu cuenta y después el carrito se llena solo.</p>}
       <p className="flojo chico">{res[t].sitio ? `Precios de hoy en ${T.n} ${res[t].sitio}, la tienda más cercana a tu código postal. Comprueba al pedir que te lo llevan a casa.` : `Precios de hoy en ${T.n} para el ${C.cp}.`} La cifra final te la da la tienda al pagar.{puede && !EN_APP && C.listo && <button type="button" className="enlace" onClick={() => ponPrep(true)}>Ver cómo se prepara</button>}</p>
     </>}</Hoja>;
 }

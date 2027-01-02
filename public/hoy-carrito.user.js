@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hoy, llena el carrito
 // @namespace    https://fittrack-puce-two.vercel.app/
-// @version      1.1.0
+// @version      1.2.0
 // @description  Mete en tu carrito de Mercadona la lista que le manda la app Hoy. Nunca paga ni hace el pedido.
 // @match        https://tienda.mercadona.es/*
 // @run-at       document-start
@@ -23,25 +23,43 @@
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
   }
 
-  let caja;
+  let caja, cerrada = false, entrando = 0; // entrando: 1, falta abrir su ventana; 2 o más, abierta (y vueltas sin verla)
+  const quita = () => { caja?.remove(); caja = null; };
+  const pideCuenta = () => {
+    const b = [...document.querySelectorAll("button")].filter((x) => x.textContent.trim() === "Identifícate" && !x.matches("[data-testid=dropdown-button]")).pop();
+    if (b) return b.click();
+    document.querySelector("[data-testid=dropdown-button]")?.click();
+    setTimeout(() => document.querySelector('a[href*="authenticate-user"]')?.click(), 400);
+  };
+  // Pegado a lo que se ve, no a la página: las webs de las tiendas pueden ser más anchas que la pantalla.
+  const coloca = () => {
+    const v = window.visualViewport, a = Math.min(screen.width, innerWidth) || innerWidth;
+    if (!caja || !v) return;
+    const k = window.hoyEnApp ? v.width / a : 1, w = Math.min((window.hoyEnApp ? a : v.width) - 24, 460);
+    Object.assign(caja.style, { width: w + "px", transform: `translate(${v.offsetLeft + (v.width - w * k) / 2}px, ${v.offsetTop + v.height - 12 * k}px) scale(${k}) translateY(-100%)` });
+  };
+  for (const e of ["resize", "scroll"]) window.visualViewport?.addEventListener(e, coloca);
   const di = (titulo, texto, botones = []) => {
     if (!caja) {
       caja = document.createElement("div");
       caja.setAttribute("role", "status");
-      caja.style.cssText = "position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:460px;margin:auto;background:#fff;color:#0b0b0b;border:1.5px solid #0b0b0b;border-radius:22px;padding:18px 20px;font:16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0003";
-      if (window.hoyEnApp) caja.style.zoom = Math.max(1, innerWidth / screen.width); // la web de ordenador se ve encogida en el móvil
+      caja.style.cssText = "position:fixed;z-index:2147483647;left:0;top:0;box-sizing:border-box;transform-origin:0 0;background:#fff;color:#0b0b0b;border:1.5px solid #0b0b0b;border-radius:22px;padding:18px 20px;font:16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0003";
       document.body.append(caja);
     }
     caja.textContent = "";
     const b = document.createElement("b"), p = document.createElement("p");
     b.textContent = titulo; b.style.fontSize = "18px"; p.textContent = texto; p.style.margin = "6px 0 0";
-    caja.append(b, p);
-    for (const [n, f] of [...botones, ["Cerrar", () => { caja.remove(); caja = null; }]]) {
+    const f = document.createElement("small");
+    f.textContent = "Hoy · tu lista de la compra"; f.style.cssText = "display:block;font-size:13px;color:#5c5c5c;margin:0 0 4px";
+    caja.append(f, b, p);
+    for (const [n, f] of [...botones, ["Cerrar", () => { cerrada = true; quita(); }]]) {
       const x = document.createElement("button");
       x.type = "button"; x.textContent = n; x.onclick = f;
       x.style.cssText = "margin:14px 10px 0 0;min-height:46px;padding:8px 20px;border-radius:99px;border:1px solid #0b0b0b;background:#fff;color:#0b0b0b;font:inherit;cursor:pointer";
+      if (n === "Entrar en mi cuenta") x.style.background = "#0b0b0b", x.style.color = "#fff";
       caja.append(x);
     }
+    coloca();
   };
   const usuario = () => {
     try {
@@ -98,7 +116,11 @@
     if (Date.now() - p.t > 36e5) return localStorage.removeItem(K);
     const us = usuario();
     if (us) { if (!yendo) { yendo = true; llena(us); } return; }
-    if (!caja) di("Entra en tu cuenta", "En cuanto inicies sesión, meto tu lista en el carrito.");
+    // Mientras entras, el recuadro se quita de en medio. Si cierras su ventana sin entrar, vuelve.
+    const ventana = document.querySelector("[role=dialog]"), cp = document.querySelector("input[name=postalCode]");
+    if (!entrando && ventana && !cp) { entrando = 2; quita(); } // al abrirla, la web puede recargarse y olvidar que estabas entrando
+    if (entrando === 1 && !cp) { entrando = 2; pideCuenta(); } else if (entrando > 1) entrando = ventana ? 2 : entrando < 7 ? entrando + 1 : 0;
+    if (!entrando && !cerrada && !caja) di("Falta entrar en tu cuenta", `Entra en Mercadona y meto tu lista en el carrito.${window.hoyEnApp ? " Hazlo con tu correo: Google no deja entrar desde dentro de otra app." : ""}`, [["Entrar en mi cuenta", () => { quita(); entrando = 1; }]]);
     setTimeout(mira, 1200);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(mira, 400)); else mira();
