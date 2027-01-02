@@ -11,6 +11,7 @@ import { lista, nuevoId, val } from "./registros.js";
 import { recetas } from "./motor.js";
 import { revisa } from "./plan.js";
 import { iso } from "./fecha.js";
+import { estadoCopias, foto } from "./servidor-copias.js";
 
 const FORMATO = () => readFileSync(new URL("../../docs/plan.md", import.meta.url), "utf8").split("\n").slice(12).join("\n");
 const GUARDA = 10, TODO = ["memoria", "cuerpo", "hoy", "ayer", "proximos", "casa", "compra", "entreno", "diario"];
@@ -28,13 +29,14 @@ const SOLO_LEE = ["mira"], BORRA = ["agenda", "compra", "recuerda", "tapers"];
 const NOMBRES = { mira: "Mirar datos", apunta_comida: "Apuntar una comida", marca: "Marcar como hecho", cambia_plato: "Cambiar un plato", agenda: "Agenda y tareas", compra: "Lista de la compra", tapers: "Congelador y nevera", peso: "Guardar el peso", diario: "Cómo ha ido el día", entreno_hecho: "Apuntar un entreno", cinta_hecha: "Apuntar la cinta", mueve_entreno: "Mover el entreno", pausa: "Pausar o seguir", etiqueta: "Guardar una etiqueta", plan: "Proponer un plan", recuerda: "Recordar algo", peticion: "Pedir una mejora de la app" };
 
 const esperan = (R) => { const l = lista(R, "propuesta/"); return l.length ? `Planes propuestos que aún no ha aplicado: ${l.map((x) => `«${x.plan.titulo}» (${x.fecha})`).join(", ")}. Le salen arriba del todo en Hoy.\n\n` : "No hay planes por aplicar.\n\n"; };
+const copias = async (redis, casa) => { await foto(redis, casa); const { dias, ultima } = await estadoCopias(redis, casa); return `Copias de seguridad. Dentro: ${dias.length}, la última del ${dias[0] || "(ninguna)"}. Fuera, en GitHub: ${ultima ? new Date(ultima).toISOString() : "ninguna todavía"}.\n\n`; };
 // Hace lo que pide una herramienta y lo guarda. → { texto, error? }
 export async function haz(redis, id, nombre, x, ahora = Date.now()) {
   const casa = casaDe(id);
   let R = await leeCasa(redis, casa);
   if (!R) return { texto: "La casa ya no existe.", error: true };
   const d = new Date(ahora), hoy = iso(d), google = await eventosDe(redis, casa, R);
-  if (nombre === "situacion") return { texto: esperan(R) + contexto(R, d, google, { ve: VE[x.papel] || TODO, de: ["nutricion", "entreno"].includes(x.papel) ? x.papel : undefined }) };
+  if (nombre === "situacion") return { texto: (x.papel === "app" ? await copias(redis, casa) : "") + esperan(R) + contexto(R, d, google, { ve: VE[x.papel] || TODO, de: ["nutricion", "entreno"].includes(x.papel) ? x.papel : undefined }) };
   if (nombre === "formato_plan") return { texto: FORMATO() };
   if (nombre === "ultimos_cambios") return { texto: hechos(R).map((h) => `[id ${h.id}] ${h.fecha}: ${h.dicho}${h.antes ? "" : " (no se puede deshacer)"}`).join("\n") || "Ninguno." };
   if (nombre === "plan") {

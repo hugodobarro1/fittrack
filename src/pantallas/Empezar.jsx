@@ -5,7 +5,8 @@ import { ponLocal, useLocal } from "../lib/store.js";
 import { api, creaCasa } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
 import { EN_APP } from "../lib/nativa.js";
-import { Avisos, Copias, FALLOS, Google } from "./Ajustes.jsx";
+import { Copias } from "./Copias.jsx";
+import { Avisos, FALLOS, Google } from "./Ajustes.jsx";
 import { Entrar, Pantallas } from "./Unir.jsx";
 
 const VERCEL = "https://vercel.com/hugodobarro1-2860s-projects/fittrack";
@@ -17,7 +18,7 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instala = e
 export default function Empezar({ R }) {
   const L = useLocal(), [s, pon] = useState(null), [abierto, ponA] = useState(null), [copia, ponCo] = useState(null), [tele, ponT] = useState(!!L.teleVista), [entra, ponEn] = useState(false);
   const mira = () => api("casa", { accion: "hola" }).then((x) => pon({ almacen: true, ...x }), (e) => pon({ almacen: false, codigo: e.codigo }));
-  useEffect(() => { const f = () => { if (document.visibilityState !== "visible") return; mira(); if (L.casa) api("copia", { casa: L.casa }).then((x) => ponCo(x.ultima), () => {}); }; f(); addEventListener("visibilitychange", f); return () => removeEventListener("visibilitychange", f); }, [L.casa]);
+  useEffect(() => { const f = () => { if (document.visibilityState !== "visible") return; mira(); if (L.casa) api("copia", { casa: L.casa }).then((x) => ponCo(x.ultima || x.dias.length), () => {}); }; f(); addEventListener("visibilitychange", f); return () => removeEventListener("visibilitychange", f); }, [L.casa]);
   const app = EN_APP || matchMedia("(display-mode: standalone)").matches;
   const pasos = [
     ["almacen", "El sitio donde se guardan tus datos", s?.almacen, <><ol className="pasos"><li>Entra en <A a="https://vercel.com/marketplace/upstash/upstash-kv">Upstash para Redis</A> y pulsa Install.</li><li>En Primary Region escribe Frankfurt. Si no sale, Dublin. Deja Read Regions vacío y elige el plan Free.</li><li>Cuando te pida conectar un proyecto (Connect Project), elige fittrack y deja lo demás como esté.</li><li>Haz también el paso 2 antes de seguir: así solo hay que reiniciar una vez.</li></ol></>],

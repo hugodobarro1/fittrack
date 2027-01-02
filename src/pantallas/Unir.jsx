@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleCheck, Copy, Smartphone, Tv } from "lucide-react";
+import { CircleCheck, Smartphone, Tv } from "lucide-react";
 import { di, Hoja, ir } from "../ui/comun.jsx";
 import { DEMO, estadoLocal, ponLocal, useLocal } from "../lib/store.js";
 import { api, creaCasa, entraEnCasa } from "../lib/sync.js";
@@ -125,7 +125,5 @@ export function Pantallas() {
       : <form className="apunta" onSubmit={(e) => { e.preventDefault(); con(async () => { await api("casa", { accion: "unir", casa: L.casa, codigo: cod }); di("Tele unida"); ponC(null); }); }}><input id="codigo" inputMode="numeric" maxLength={7} value={cod} onChange={(e) => ponC(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" aria-label="Número de la pantalla" /><button type="submit" className="pri" disabled={cod.length !== 6 || esp}>Unir</button></form>}
     <Ver />
     <h3>Otro móvil</h3><button type="button" className="sec" onClick={() => ponN(true)}><Smartphone size={20} />Añadir un móvil</button>
-    <h3>Por si pierdes este</h3><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(`${location.origin}/#acceso-${L.casa}`).then(() => di("Copiado. Guárdalo donde tengas tus contraseñas"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mi enlace de acceso</button>
-    <p className="flojo chico">Abre tu casa en un móvil nuevo sin tener otro a mano. Quien lo tenga puede verlo todo.</p>
     {nuevo && <MovilNuevo cerrar={() => ponN(false)} />}</>;
 }

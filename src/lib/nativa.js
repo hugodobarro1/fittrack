@@ -9,6 +9,7 @@ export const cuando1 = (ev) => new Promise((f) => { oyen[ev] = f; });
 export const pideVersion = async () => { if (!P) return null; if (!version) { const v = cuando1("hola"); manda("hola"); version = (await v).version; } return version; };
 // Desde la versión 4 la app se actualiza sola. f recibe cómo va: listo, permiso, sinPermiso o error.
 export const TRAE = 6; // desde la 6 se puede traer, paso a paso, la cuenta de Mercadona
+export const EXTENSION = 7; // desde la 7, la extensión del navegador puede devolver la cuenta
 export const ACTUALIZA = 4, actualiza = (f) => { oyen.actualiza = f; manda("actualiza"); };
 
 if (P) {
