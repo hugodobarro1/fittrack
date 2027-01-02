@@ -26,9 +26,10 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 3, MICRO = 21, AVISOS = 22;
+    static final int VERSION = 4, MICRO = 21, AVISOS = 22;
     private final Inicio a;
     private final FrameLayout caja;
+    private final Actualiza nueva;
     private JavaScriptReplyProxy web;
     private SpeechRecognizer oido;
     private TextToSpeech voz;
@@ -38,6 +39,7 @@ final class Puente {
     Puente(Inicio a, FrameLayout caja, WebView w) {
         this.a = a;
         this.caja = caja;
+        nueva = new Actualiza(a, (que, x) -> di("actualiza", que, x));
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
             WebViewCompat.addWebMessageListener(w, "hoyApp", Collections.singleton(Inicio.CASA), (v, m, origen, principal, r) -> {
                 if (!principal || m.getData() == null) return;
@@ -65,6 +67,7 @@ final class Puente {
             case "dice": habla(o.optString("t")); break;
             case "calladice": if (voz != null) voz.stop(); break;
             case "avisos": if (Build.VERSION.SDK_INT < 33 || pide(Manifest.permission.POST_NOTIFICATIONS, AVISOS)) permiso(AVISOS, true); break;
+            case "actualiza": nueva.ya(); break;
             case "recoge": Avisos.recoge(a, null); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
             default:
@@ -126,6 +129,7 @@ final class Puente {
     }
     private void suena(String t) { if (voz.speak(t.length() > 3900 ? t.substring(0, 3900) : t, TextToSpeech.QUEUE_FLUSH, null, "hoy") != TextToSpeech.SUCCESS) di("dicho"); }
 
+    void vuelve() { nueva.vuelve(); }
     void pausa() { if (voz != null) voz.stop(); if (oido != null) { suelta(); di("oido", "error", "aborted"); di("oido", "fin", true); } }
     void cierra() { suelta(); if (voz != null) { voz.shutdown(); voz = null; } }
 }
