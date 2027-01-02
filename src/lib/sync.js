@@ -27,6 +27,8 @@ function siguiente() {
 }
 // Con mala cobertura una petición puede quedarse colgada: a los 8 s se deja y se vuelve a probar, con más margen cada vez.
 let enCurso = false, otra = false, rev = 0, novedad = 0, espera = 8e3;
+// Si en esta apertura ya se ha visto lo que hay en la casa: antes de eso no se cierra nada por su cuenta.
+export const alDia = () => DEMO || !estadoLocal().casa || rev > 0;
 export async function sincroniza() {
   const { casa } = estadoLocal();
   if (!casa || DEMO) return;

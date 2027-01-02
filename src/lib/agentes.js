@@ -75,7 +75,7 @@ export const DUENOS = { todos: "Todo el equipo", nutricion: "Nutricionista", ent
 export const instrucciones = (id, formato) => `${COMUN}\n\n# Tu papel\n${AGENTES[id].papel}${AGENTES[id].formato ? `\n\n# Formato del plan\nPara la herramienta plan.\n${formato}` : ""}`;
 
 export const MODOS = {
-  noche: "Está contestando a la pregunta de la noche. Guarda en el diario de hoy lo que cuente, marca o apunta las comidas y el entreno que mencione y contesta corto. Si falta algo importante (comidas sin aclarar, cómo se encuentra), pregúntalo una sola vez y en una frase. Cierra con lo primero que le toca mañana.",
+  noche: "Está contestando a la pregunta de la noche. Guarda en el diario de hoy, o en el de ayer si la pregunta era por ayer, lo que cuente, marca o apunta las comidas y el entreno que mencione y contesta corto. Si falta algo importante (comidas sin aclarar, cómo se encuentra), pregúntalo una sola vez y en una frase. Cierra con lo primero que le toca mañana.",
   semana: "Es el repaso de la semana. Dile en pocas frases qué ha ido bien, qué ha fallado de verdad y una o dos cosas concretas que cambiarías, con sus números. Luego hazle una pregunta para decidir, y cambia el plan cuando conteste. Tienes el informe en los datos.",
 };
 

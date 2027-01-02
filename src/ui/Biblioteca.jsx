@@ -23,9 +23,9 @@ function Inventa({ R, n: n0, listo, vuelve }) {
     <p style={{ display: "flex", gap: 10, marginTop: 24 }}><button type="button" className="sec" onClick={vuelve}>Volver</button><button type="submit" className="pri" style={{ flex: 1 }} disabled={!n.trim() || !m}>Guardar</button></p></form>;
 }
 
-// La biblioteca con su buscador, para poner dentro de una Hoja. Con `onElige(ejercicio)`, tocar uno lo elige; sin él, abre su ficha. `quita`: nombres que no deben salir.
-export default function Biblioteca({ R, onElige, quita = [] }) {
-  const ok = useCatalogo(), [q, ponQ] = useState(""), [m, ponM] = useState(null), [todo, ponT] = useState(false), [tope, ponTope] = useState(24), [ve, ponV] = useState(null), [mat, ponMat] = useState(false), [crea, ponC] = useState(false);
+// La biblioteca con su buscador, para poner dentro de una Hoja. Con `onElige(ejercicio)`, tocar uno lo elige; sin él, abre su ficha. `quita`: nombres que no deben salir. `de`: el músculo por el que empieza.
+export default function Biblioteca({ R, onElige, quita = [], de = null }) {
+  const ok = useCatalogo(), [q, ponQ] = useState(""), [m, ponM] = useState(MUSCULOS.includes(de) ? de : null), [todo, ponT] = useState(false), [tope, ponTope] = useState(24), [ve, ponV] = useState(null), [mat, ponMat] = useState(false), [crea, ponC] = useState(false);
   const caja = useRef(null), alto = useRef(0), tiene = val(R, "cfg/equipo", DE_CASA);
   const L = useMemo(() => { const c = ok ? catalogo() : []; return [...c, ...biblioteca(R).filter((e) => !ok || !delCatalogo(e.name))]; }, [ok, R]), U = useMemo(() => usados(R), [R]);
   const op = { musculo: m, usados: U, quita }, aqui = busca(L, q, { ...op, tiene }), total = busca(L, q, op), l = todo ? total : aqui, fuera = total.length - aqui.length, exacto = l.some((e) => llano(e.name) === llano(q));

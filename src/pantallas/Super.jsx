@@ -73,7 +73,7 @@ export default function Super({ R, l, hoy, cerrar }) {
   useEffect(() => { pideVersion().then((v) => ponAbreApp(v >= TRAE)); }, []);
   useEffect(() => { puestas = n; }, [n]);
   const cuenta = useCuenta();
-  const pregunta = (id, calla) => { const aqui = C.cp, si = (f) => (x) => donde.current === aqui && f(x); if (!calla) ponRes((r) => ({ ...r, [id]: {} })); api("super", { casa, tienda: id, cp: C.cp, busca: busquedas(l, R, id) }).then(si((d) => ponRes((r) => ({ ...r, [id]: d }))), si((e) => !calla && ponRes((r) => ({ ...r, [id]: { error: e.codigo || "sin-red" } })))); };
+  const pregunta = (id, calla, fresco) => { const aqui = C.cp, si = (f) => (x) => donde.current === aqui && f(x); if (!calla) ponRes((r) => ({ ...r, [id]: {} })); api("super", { casa, tienda: id, cp: C.cp, busca: busquedas(l, R, id), fresco }, AbortSignal.timeout?.(25e3)).then(si((d) => ponRes((r) => ({ ...r, [id]: d }))), si((e) => !calla && ponRes((r) => ({ ...r, [id]: { error: e.codigo || "sin-red" } })))); };
   useEffect(() => { donde.current = C.cp; if (C.cp) for (const id in TIENDAS) pregunta(id); }, [C.cp]);
   // Si con esto abierto llega algo nuevo a la lista (otro aparato, Claude), también se busca.
   const claves = l.map((x) => x.clave).join();

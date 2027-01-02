@@ -6,7 +6,8 @@ import { AGENTES, elige, SIGUE } from "./agentes.js";
 import { atajo, preguntaNoche, usa } from "./claude-casa.js";
 import { lista, nuevoId, val } from "./registros.js";
 import { suelto } from "./hacer.js";
-import { iso, lunes } from "./fecha.js";
+import { quedaAyer } from "./motor.js";
+import { deIso, iso, lunes } from "./fecha.js";
 import { conCuenta, enlaceCuenta, mensajeCuenta } from "./cuenta.js";
 
 export const FALLOS_CLAUDE = {
@@ -33,12 +34,14 @@ export function deshazRespuesta(id) {
 }
 
 let ultimoM = 0;
-const guarda = (x) => { const id = nuevoId(); ultimoM = Math.max(Date.now(), ultimoM + 1); escribe({ ["charla/" + id]: { fecha: iso(new Date()), m: ultimoM, ...x } }); return id; };
+// Lo que se habla de la noche lleva el día por el que se preguntó, aunque ya sea el siguiente.
+const guarda = (x) => { const id = nuevoId(), dia = x.modo === "noche" && !x.dia && mensajes(estado()).findLast((m) => m.modo === "noche" && m.dia)?.dia; if (dia) x = { ...x, dia }; ultimoM = Math.max(Date.now(), ultimoM + 1); escribe({ ["charla/" + id]: { fecha: iso(new Date()), m: ultimoM, ...x } }); return id; };
 
 // La pregunta de la noche sale sola, sin gastar nada; Claude entra cuando contestas.
 export function abreNoche() {
-  const hoy = iso(new Date());
-  if (!mensajes(estado()).some((m) => m.modo === "noche" && m.fecha === hoy)) guarda({ de: "claude", con: "dia", modo: "noche", t: preguntaNoche(estado(), new Date()) });
+  // Hasta mediodía, la noche que queda por contar es la de ayer.
+  const R = estado(), d = new Date(), hoy = iso(d), pronto = d.getHours() < 12, f = pronto ? quedaAyer(R, hoy) : hoy;
+  if (f && !mensajes(R).some((m) => m.modo === "noche" && (m.dia || m.fecha) === f)) guarda({ de: "claude", con: "dia", modo: "noche", dia: f, t: preguntaNoche(R, pronto ? deIso(f) : d, pronto) });
 }
 // El repaso lo hace la app (semana.js). Hablarlo es aparte y solo con un toque: es lo que gasta.
 export const hablada = (R) => mensajes(R).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())));
@@ -61,7 +64,7 @@ export async function habla(t, { fotos = [], mini, modo, con } = {}) {
   modo ||= modoDe(l);
   t = t.slice(0, 8000); // algo enorme pegado no cabría en el servidor y dejaría sin guardar todo lo demás
   // Lo que la app sabe hacer sola no gasta nada. Si le habían preguntado algo, puede ser la respuesta: eso va al equipo.
-  const a = !DEMO && !fotos.length && !modo && !con && !reciente?.t.trim().endsWith("?") ? atajo(t, estado(), new Date(), estadoLocal().google?.eventos || []) : null;
+  const a = !DEMO && !fotos.length && !modo && !con && !reciente?.t.trim().endsWith("?") ? atajo(t, estado(), new Date(), estadoLocal().google || (val(estado(), "cfg/google") ? null : [])) : null;
   const cuenta = !a && !DEMO && conCuenta(estado());
   const mio = guarda({ de: "yo", t, ...(modo ? { modo } : {}), ...(mini ? { mini } : {}), ...(a || cuenta ? { solo: true } : {}) });
   if (a) {
