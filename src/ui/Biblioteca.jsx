@@ -4,7 +4,7 @@ import { Chips, di } from "./comun.jsx";
 import Figura, { useCatalogo } from "./Figura.jsx";
 import FichaEjercicio from "./FichaEjercicio.jsx";
 import { catalogo, DE_CASA, delCatalogo, EQUIPO, MUSCULOS } from "../lib/catalogo.js";
-import { busca } from "../lib/busca.js";
+import { busca, llano } from "../lib/busca.js";
 import { enUso, inventa, usados } from "../lib/rutinas.js";
 import { biblioteca } from "../lib/motor.js";
 import { val } from "../lib/registros.js";
@@ -16,7 +16,7 @@ const Uno = ({ e, toca, info }) => <li><button type="button" onClick={toca}><Fig
 
 function Inventa({ R, n: n0, listo, vuelve }) {
   const [n, ponN] = useState(may(n0)), [m, ponM] = useState(null), [bw, ponB] = useState(false);
-  const va = (ev) => { ev.preventDefault(); const x = inventa(R, { n, muscle: m, bw }); if (!x) return; const ya = biblioteca(R).some((e) => e.name === x.n) || delCatalogo(x.n); if (!ya) escribe(x.c); listo({ name: x.n, muscle: m, bw }); };
+  const va = (ev) => { ev.preventDefault(); const x = inventa(R, { n, muscle: m, bw }); if (!x) return; const ya = [...biblioteca(R), ...catalogo()].find((e) => llano(e.name) === llano(x.n)); if (!ya) escribe(x.c); listo(ya || { name: x.n, muscle: m, bw }); };
   return <form onSubmit={va}><label>Cómo se llama<input value={n} maxLength={50} autoComplete="off" onChange={(ev) => ponN(ev.target.value)} /></label>
     <p className="flojo" style={{ marginTop: 16 }}>Qué trabaja</p><Chips label="Qué trabaja" v={m} pon={ponM} ops={MUSCULOS.map((x) => [x, x])} />
     <p className="flojo" style={{ marginTop: 16 }}>Qué apuntas</p><Chips label="Qué apuntas" v={bw ? "b" : "k"} pon={(x) => ponB(x === "b")} ops={[["k", "Kilos y repeticiones"], ["b", "Solo repeticiones"]]} />
@@ -28,7 +28,7 @@ export default function Biblioteca({ R, onElige, quita = [] }) {
   const ok = useCatalogo(), [q, ponQ] = useState(""), [m, ponM] = useState(null), [todo, ponT] = useState(false), [tope, ponTope] = useState(24), [ve, ponV] = useState(null), [mat, ponMat] = useState(false), [crea, ponC] = useState(false);
   const caja = useRef(null), alto = useRef(0), tiene = val(R, "cfg/equipo", DE_CASA);
   const L = useMemo(() => { const c = ok ? catalogo() : []; return [...c, ...biblioteca(R).filter((e) => !ok || !delCatalogo(e.name))]; }, [ok, R]), U = useMemo(() => usados(R), [R]);
-  const op = { musculo: m, usados: U, quita }, aqui = busca(L, q, { ...op, tiene }), total = busca(L, q, op), l = todo ? total : aqui, fuera = total.length - aqui.length, exacto = l.some((e) => e.name.toLowerCase() === q.trim().toLowerCase());
+  const op = { musculo: m, usados: U, quita }, aqui = busca(L, q, { ...op, tiene }), total = busca(L, q, op), l = todo ? total : aqui, fuera = total.length - aqui.length, exacto = l.some((e) => llano(e.name) === llano(q));
   const dentro = () => caja.current?.closest(".dentro"), cambia = (f) => (x) => { f(x); ponTope(24); dentro()?.scrollTo(0, 0); };
   useEffect(() => { const d = dentro(); if (!d) return; d.scrollTo(0, ve || crea ? 0 : alto.current); }, [ve, crea]);
   const abre = (f) => { alto.current = dentro()?.scrollTop || 0; f(); };

@@ -12,9 +12,10 @@ import android.webkit.WebViewClient;
 final class Renueva {
     private static final long CADA = 2 * 24 * 3600_000L;
     // Todo pasa dentro de la página: aquí solo llega si ha ido bien (1), si ha caducado (0), si no hay ninguna (3) o si no se ha podido saber (2).
-    static final String PIDE = "(async()=>{window.hoyR='';let s=null;try{s=JSON.parse(localStorage.getItem('MO-user'))}catch(e){}if(!s||!s.token){window.hoyR='3';return}if(!s.refreshToken){window.hoyR='2';return}"
+    static final String PIDE = "(async()=>{window.hoyR='';let s=null,de=null;try{s=JSON.parse(de=localStorage.getItem('MO-user'))}catch(e){}if(!s||!s.token){window.hoyR='3';return}if(!s.refreshToken){window.hoyR='2';return}"
         + "try{const r=await fetch('/api/auth/tokens/',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify({refresh_token:s.refreshToken})});"
         + "if(r.status===401||r.status===400){window.hoyR='0';return}if(!r.ok){window.hoyR='2';return}const j=await r.json();if(!j.access_token){window.hoyR='2';return}"
+        + "if(localStorage.getItem('MO-user')!==de){window.hoyR='2';return}" // mientras tanto la has borrado o has puesto otra: no se pisa
         + "localStorage.setItem('MO-user',JSON.stringify({...s,uuid:j.customer_id||s.uuid,userUuid:j.customer_id||s.uuid,token:j.access_token,refreshToken:j.refresh_token||s.refreshToken}));window.hoyR='1'}catch(e){window.hoyR='2'}})();1";
     private static WebView web;
     private static Runnable alAcabar;
@@ -22,7 +23,7 @@ final class Renueva {
 
     @SuppressLint("SetJavaScriptEnabled") static void siToca(Context x, Runnable fin) {
         Context c = x.getApplicationContext();
-        if (web != null || Tienda.abierta || Cuenta.sabe(c) && !Cuenta.puesta(c) || Math.abs(System.currentTimeMillis() - Cuenta.renovada(c)) < CADA) return;
+        if (web != null || Tienda.abierta() || Cuenta.sabe(c) && !Cuenta.puesta(c) || Math.abs(System.currentTimeMillis() - Cuenta.renovada(c)) < CADA) return;
         alAcabar = fin;
         web = new WebView(c);
         web.getSettings().setJavaScriptEnabled(true);

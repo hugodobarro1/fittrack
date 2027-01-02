@@ -18,7 +18,7 @@ export function laAnterior(R, e, si) {
   const t = e.series[si].t, igual = (s) => (cuenta({ t }) ? cuenta(s) : s.t === t), l = (ultimaVez(R, e.n) || []).filter(igual), i = e.series.slice(0, si).filter(igual).length;
   return cuenta({ t }) ? l[Math.min(i, l.length - 1)] : l[i];
 }
-export const queBusca = (t, P) => (t === "aprox" ? "Para entrar en calor" : t === "baja" ? "Hasta donde llegues" : `Busca entre ${P.reps[0]} y ${P.reps[1]} repeticiones`);
+export const queBusca = (t, P, n) => (t === "aprox" ? "Para entrar en calor" : t === "baja" ? "Hasta donde llegues" : `Busca entre ${P.reps[0]} y ${P.reps[1]} ${enSegundos(n) ? "segundos" : "repeticiones"}`);
 export const notaAnterior = (R, ej) => lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))[0]?.ejercicios.find((e) => e.n === ej).nota || "";
 // Lo que te suelta el guerrero en la cuenta atrás, por nivel: con marca (la primera frase la hace `reta` con tu dato) y la primera vez.
 // El nivel que no está aquí no tiene planos: sigue con la cuenta de siempre.
