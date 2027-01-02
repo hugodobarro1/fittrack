@@ -1,0 +1,13 @@
+/* Entreno en marcha: lo de detrás de un toque */
+.vivo .discos{margin:2px 0 0;text-align:center;color:var(--flojo);font-size:16px}
+.lista1 li{flex-wrap:wrap;gap:0 10px;padding-bottom:4px}.lista1 li>button:first-child{flex:1;width:auto;min-width:0}.lista1 .hecho{opacity:1}.lista1 .hecho>button:first-child{opacity:.5}
+.lista1 .une{width:46px;height:46px;flex:none;display:grid;place-items:center;color:var(--flojo)}.lista1 .une[aria-pressed=true]{background:var(--marca);color:#0b0b0b}.lista1 .junto1{border-bottom-color:transparent}
+.lista1 .chips{flex:0 0 100%;margin:0 0 10px;gap:8px}.lista1 .chips button{min-height:44px}.lista1 .chips small{display:inline;margin-left:6px;opacity:.7}
+.corrige{padding:6px 0 10px}.corrige .discos{margin-top:6px}
+.pausa .record{margin:0;text-align:center;color:var(--marca);font-weight:600;font-size:18px}
+.vivo .links{display:flex;justify-content:center;gap:6px 26px;flex-wrap:wrap}.pelea .vivo .par .bot.sec{padding:0 12px;white-space:nowrap}
+.vivo .ejs .gano{color:var(--marca)}
+.opciones{padding-bottom:78px}
+.pelea .vivo .numero{height:auto;min-height:104px;align-items:center}.pelea .vivo .numero button{height:104px}.pelea .vivo .par .bot.pri{white-space:nowrap}
+@media(max-width:390px){.pelea .vivo .par .bot.pri{font-size:29px}.pelea .vivo .par .bot.sec{font-size:20px;padding:0 8px}}
+@media(max-height:760px){.pelea .vivo .pausa{gap:8px}.pelea .vivo .pausa .aro{width:23dvh}}

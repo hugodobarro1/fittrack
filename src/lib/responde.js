@@ -25,7 +25,9 @@ export function responde(R, k, que, f, google = []) {
   const todas = (l, haz) => { let S = R; const cambios = {}; for (const x of l) { const c = haz(S, x); Object.assign(cambios, c); S = fusiona(S, Object.fromEntries(Object.entries(c).map(([q, v]) => [q, { v, t: (S[q]?.t || 0) + 1 }]))); } return l.length ? cambios : null; };
   if (k === "noche") {
     const c = todas(it.filter((x) => ["comida", "suplemento"].includes(x.tipo) && !x.hecho), (S, x) => (x.tipo === "comida" ? H.comer(S, f, x.slot) : H.supl(S, f, x.sid)));
-    return c ? { cambios: c, dicho: "Comidas de hoy apuntadas" } : nada;
+    // Con eso ya está contestado: queda en el diario y no se vuelve a preguntar.
+    const D = val(R, "diario/" + f, {});
+    return c || !D.comida ? { cambios: { ...c, ...(D.comida ? {} : { ["diario/" + f]: { ...D, comida: "Según el plan" } }) }, dicho: c ? "Comidas de hoy apuntadas" : "Día apuntado" } : nada;
   }
   if (k === "compra") {
     const l = compra(R, f).filter((x) => !x.mano && x.para === masDias(f, 1)), c = todas(l, H.comprado);

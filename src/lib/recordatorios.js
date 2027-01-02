@@ -1,8 +1,8 @@
 // Qué avisos tocan hoy y a qué hora. Función pura: el servidor la mira cada cuarto de hora y manda lo que falte.
-import { agenda, bajo, compra, horario } from "./motor.js";
+import { agenda, bajo, compra, horario, repasada } from "./motor.js";
 import { enPausa, faltaVolver, vuelta } from "./pausa.js";
 import { lista, val } from "./registros.js";
-import { aHora, aMin, cuando, dow, iso, lunes, masDias, minDe } from "./fecha.js";
+import { aHora, aMin, cuando, dow, iso, masDias, minDe } from "./fecha.js";
 
 export const TIPOS = { manana: "Buenos días", comidas: "A la hora de comer y cenar", agenda: "Agenda y tareas", entreno: "Entreno", cocina: "Cocina y congelador", compra: "Si falta algo para mañana", noche: "Cómo ha ido el día", semana: "Repaso del domingo" };
 export const quiere = (R) => ({ ...Object.fromEntries(Object.keys(TIPOS).map((k) => [k, true])), ...val(R, "cfg/avisos", {}) });
@@ -30,7 +30,7 @@ export function delDia(R, d, google = []) {
   if (man.length && !(faltan > 1)) pon("compra", "compra", 18 * 60, man.length === 1 ? `Te falta ${bajo(man[0].n)} para mañana` : `Te faltan ${man.length} cosas para mañana`, varios(man.map((x) => x.n), 5), "compra");
   const ch = lista(R, "charla/"), ya = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);
   if (P) return out.sort((a, b) => a.min - b.min);
-  if (dow(hoy) === 6 && !ya("semana", lunes(hoy))) pon("semana", "semana", 18 * 60 + 30, "Repasamos tu semana", "Qué ha ido bien, qué cambiaría y cómo te encuentras", "charla-semana");
+  if (dow(hoy) === 6 && !repasada(R, hoy)) pon("semana", "semana", 18 * 60 + 30, "Tu semana, repasada", "Cómo ha ido y qué cambiaría. Se lee en un momento", "repaso");
   if (!ya("noche", hoy) && !val(R, "diario/" + hoy)) pon("noche", "noche", aMin(h.dormir) - 75, "¿Cómo ha ido el día?", "Si has comido lo del plan, un toque y listo. Si no, tócame y me lo cuentas.", "charla-noche");
   return out.sort((a, b) => a.min - b.min);
 }

@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Heart, Mic, Minus, Ruler, RefreshCw, Trash2, Tv } from "lucide-react";
 import { Chips, Contador, di, Hoja, Icono, ir } from "./comun.jsx";
 import Dibujo, { cual } from "./Dibujo.jsx";
+import { Extra } from "./Extra.jsx";
 import { useR, escribe, useLocal } from "../lib/store.js";
 import { interpreta } from "../lib/captura.js";
 import { nuevoId, val } from "../lib/registros.js";
-import { cantidad, pesoActual } from "../lib/nutricion.js";
+import { cantidad, pesoActual, pesos } from "../lib/nutricion.js";
 import { bajo, despensa, gustos, opciones, prever, quedan, raciones, recetas } from "../lib/motor.js";
 import * as A from "../lib/acciones.js";
 import { FUERA } from "../lib/hacer.js";
@@ -105,16 +106,18 @@ export const Ings = ({ ing, R, por = 1 }) => (
     return <li key={i}><span>{ALIMENTOS[i].n}</span>{falta && <em>falta</em>}<b>{cantidad(i, g * por)}</b></li>;
   })}</ul>
 );
-export const Macros = ({ m }) => <p className="macros"><b>{Math.round(m.kcal)}</b> kcal <b>{Math.round(m.p)}</b> g proteína <b>{Math.round(m.c)}</b> g hidratos <b>{Math.round(m.g)}</b> g grasa</p>;
+// Lo que no se sabe no sale: un cero sería mentira.
+export const Macros = ({ m }) => <p className="macros">{[["kcal", "kcal"], ["p", "g proteína"], ["c", "g hidratos"], ["g", "g grasa"]].filter(([k]) => Number.isFinite(m[k])).map(([k, t]) => <Fragment key={k}><b>{Math.round(m[k])}</b> {t} </Fragment>)}</p>;
 
 // ── Un plato concreto de un día ─────────────────────────────────────────────
 export function Comida({ f, slot, cerrar, cocina, mide }) {
   const R = useR(), hoy = iso(new Date()), x = raciones(R, f)[slot], ya = val(R, `comido/${f}/${slot}`), rs = recetas(R), g = gustos(R);
-  const [cambia, ponC] = useState(false), [sale, ponS] = useState(false);
+  const [cambia, ponC] = useState(false), [sale, ponS] = useState(false), [cam, ponCam] = useState(false);
   const de = prever(R, hoy, Math.max(10, difDias(hoy, f) + 1)).plan[f]?.[slot]?.de;
+  if (cam) return <Extra f={f} edita={`comido/${f}/${slot}`} cerrar={cerrar} />;
+  if (ya && !ya.r) return <Hoja titulo={ya.n || slot} cerrar={cerrar} pie={<>{!ya.fuera && ya.n && <button type="button" className="sec" onClick={() => ponCam(true)}>Cambiar</button>}<button type="button" className="sec" onClick={() => { di("Vuelve lo que tocaba", A.descomer(f, slot)); cerrar(); }}>Al final, no</button></>}><Macros m={ya.m} />{ya.fuera && <p className="flojo">A ojo. Lo que tocaba sigue guardado.</p>}</Hoja>;
   if (!x) return <Hoja titulo={slot} cerrar={cerrar}><p>No queda ningún plato de {bajo(slot)} con lo que has descartado. Quita algún descarte en <a href="#ajustes-comida-no" onClick={cerrar}>Ajustes</a>.</p></Hoja>;
   if (sale) return <Fuera f={f} slots={[slot]} cerrar={cerrar} />;
-  if (ya && !ya.r) return <Hoja titulo={ya.n || slot} cerrar={cerrar} pie={<button type="button" className="sec" onClick={() => { di("Vuelve lo que tocaba", A.descomer(f, slot)); cerrar(); }}>Al final, no</button>}><Macros m={ya.m} />{ya.fuera && <p className="flojo">A ojo. Lo que tocaba sigue guardado.</p>}</Hoja>;
   const r = x.r, enStock = quedan(R, x.id);
   if (cambia) return (
     <Hoja titulo={`Cambiar ${bajo(slot)}`} cerrar={() => ponC(false)}>
@@ -167,14 +170,22 @@ export function Cocinar({ rid, inicial, cerrar, mide }) {
   );
 }
 
-export function Pesar({ cerrar }) {
-  const R = useR(), [kg, pon] = useState(String(pesoActual(R)).replace(".", ",")), [ci, ponC] = useState("");
-  const n = parseFloat(kg.replace(",", ".")), c = parseFloat(ci.replace(",", "."));
+// `fecha`: un día concreto, para corregirlo o borrarlo; sin nada, hoy. Cada día tiene un solo pesaje.
+export function Pesar({ cerrar, fecha }) {
+  const R = useR(), hoy = iso(new Date()), coma = (x) => (x ? String(x).replace(".", ",") : ""), de = (f) => val(R, "peso/" + f);
+  const [f, ponF] = useState(fecha || hoy), ya = de(f), [kg, pon] = useState(coma(ya?.kg ?? pesoActual(R))), [ci, ponC] = useState(coma(ya?.cintura)), viejo = fecha && de(fecha);
+  const n = parseFloat(kg.replace(",", ".")), c = parseFloat(ci.replace(",", ".")), otros = pesos(R).filter((x) => x.fecha !== f && x.fecha !== fecha), cerca = otros.findLast((x) => x.fecha < f) || otros[0];
+  const dia = (x) => { ponF(x); if (!viejo) { const y = de(x); if (y) pon(coma(y.kg)); ponC(coma(y?.cintura)); } };
+  const raro = n > 35 && n < 250 && cerca && Math.abs(n - cerca.kg) > Math.max(3, Math.abs(difDias(cerca.fecha, f)) / 7), pisa = ya && f !== fecha;
   return (
-    <Hoja titulo="¿Cuánto pesas hoy?" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!(n > 35 && n < 250)} onClick={() => { di("Peso guardado", A.pesar(n, c > 40 && c < 200 ? c : null)); cerrar(); }}>Guardar</button>}>
+    <Hoja titulo={f === hoy ? "¿Cuánto pesas hoy?" : viejo ? "Corregir pesaje" : "¿Cuánto pesabas?"} cerrar={cerrar} pie={<>{viejo && <button type="button" className="sec peligro" onClick={() => { di("Pesaje borrado", escribe({ ["peso/" + fecha]: null })); cerrar(); }}><Trash2 size={18} />Borrar</button>}
+      <button type="button" className="pri" disabled={!(n > 35 && n < 250) || !f || f > hoy} onClick={() => { di("Peso guardado", A.pesar(n, c > 40 && c < 200 ? c : null, f, viejo ? fecha : f)); cerrar(); }}>Guardar</button></>}>
       <label className="peso"><input id="peso" inputMode="decimal" value={kg} onChange={(e) => pon(e.target.value)} aria-label="Peso en kilos" onFocus={(e) => e.target.select()} />kg</label>
-      <label>Cintura en cm, una vez al mes (opcional)<input id="cintura" inputMode="decimal" value={ci} onChange={(e) => ponC(e.target.value)} placeholder="A la altura del ombligo" /></label>
-      <p className="flojo">Mejor en ayunas y siempre el mismo día de la semana. Con cuatro pesajes ajusto las calorías a cómo responde tu cuerpo.</p>
+      {raro && <p className="ojo">{cuando(cerca.fecha, hoy).replace(/^./, (x) => x.toUpperCase())} pesabas {coma(cerca.kg)} kg. ¿Está bien escrito?</p>}
+      <div className="dos"><label>Día<input id="peso-dia" type="date" max={hoy} value={f} onChange={(e) => e.target.value && dia(e.target.value)} /></label>
+        <label>Cintura, si te mides<input id="cintura" inputMode="decimal" value={ci} onChange={(e) => ponC(e.target.value)} placeholder="En cm" /></label></div>
+      {pisa && <p className="flojo chico">Ese día ya tenías {coma(ya.kg)} kg. Al guardar, lo cambias.</p>}
+      <p className="flojo chico">Pésate en ayunas y siempre el mismo día de la semana. La cintura, una vez al mes, a la altura del ombligo.</p>
     </Hoja>
   );
 }
@@ -191,14 +202,4 @@ export function Fuera({ f, slots, cerrar }) {
   );
 }
 
-export function Extra({ f, cerrar }) {
-  const [v, pon] = useState({ n: "", kcal: "", p: "" }), c = (k) => (e) => pon({ ...v, [k]: e.target.value });
-  const num = (x) => Math.max(0, parseFloat(String(x).replace(",", ".")) || 0);
-  return (
-    <Hoja titulo="Has comido otra cosa" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!v.n.trim()} onClick={() => { di("Apuntado", escribe({ [`extra/${f}/${nuevoId()}`]: { n: v.n.trim(), kcal: num(v.kcal), p: num(v.p), c: 0, g: 0, fib: 0 } })); cerrar(); }}>Añadir</button>}>
-      <label>Qué<input id="ex-n" value={v.n} onChange={c("n")} placeholder="Menú del día" /></label>
-      <div className="dos"><label>kcal<input id="ex-k" inputMode="numeric" value={v.kcal} onChange={c("kcal")} /></label><label>Proteína (g)<input id="ex-p" inputMode="numeric" value={v.p} onChange={c("p")} /></label></div>
-      <button type="button" className="enlace" onClick={() => { cerrar(); ir("charla"); }}>No sé las calorías: que las calcule Claude</button>
-    </Hoja>
-  );
-}
+export { Extra } from "./Extra.jsx";

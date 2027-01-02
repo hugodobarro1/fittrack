@@ -5,6 +5,7 @@ import { api, sincroniza } from "./sync.js";
 import { AGENTES, elige, SIGUE } from "./agentes.js";
 import { atajo, preguntaNoche, usa } from "./claude-casa.js";
 import { lista, nuevoId, val } from "./registros.js";
+import { suelto } from "./hacer.js";
 import { iso, lunes } from "./fecha.js";
 import { conCuenta, enlaceCuenta, mensajeCuenta } from "./cuenta.js";
 
@@ -35,11 +36,9 @@ export function abreNoche() {
   const hoy = iso(new Date());
   if (!mensajes(estado()).some((m) => m.modo === "noche" && m.fecha === hoy)) guarda({ de: "claude", con: "dia", modo: "noche", t: preguntaNoche(estado(), new Date()) });
 }
-export const faltaSemana = (R) => !mensajes(R).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())));
-export function abreSemana() {
-  if (conCuenta(estado())) return; // abrir Claude necesita un toque: lo pone la pantalla
-  if (!vivo && !mensajes(estado()).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())))) habla("Vamos a repasar mi semana.", { modo: "semana" });
-}
+// El repaso lo hace la app (semana.js). Hablarlo es aparte y solo con un toque: es lo que gasta.
+export const hablada = (R) => mensajes(R).some((m) => m.modo === "semana" && m.fecha >= lunes(iso(new Date())));
+export const hablaSemana = () => { if (!hablada(estado())) habla("Vamos a repasar mi semana.", { modo: "semana" }); };
 const modoDe = (l) => { const u = l.at(-1); return u?.modo && Date.now() - u.m < 2 * 3600e3 ? u.modo : undefined; };
 
 // Con tu cuenta: queda apuntado lo que has dicho y se abre Claude. Tiene que ir dentro del toque, o el navegador no lo deja abrir.
@@ -89,8 +88,10 @@ export async function ordenaMemoria() {
   ordenando = false;
 }
 
+let corta = null;
+export const para = () => corta?.abort();
 async function responde(otra) {
-  const { fotos, modo } = otra, antes = {}, hecho = []; let t = "", error = null, con = otra.con, usd = 0;
+  const { fotos, modo } = otra, antes = {}, hecho = [], comida = []; let t = "", error = null, con = otra.con, usd = 0;
   const va = () => pinta({ t, hecho: [...hecho], modo, con });
   va();
   const llega = (x) => {
@@ -98,19 +99,20 @@ async function responde(otra) {
     if (x.borra) t = "";
     if (x.nuevo && t) t += "\n\n";
     if (x.t) t += x.t;
-    if (x.c) { const a = escribe(x.c); for (const k in a) if (!(k in antes)) antes[k] = a[k]; if (x.dicho) hecho.push(x.dicho); }
+    if (x.c) { const a = escribe(x.c); for (const k in a) if (!(k in antes)) antes[k] = a[k]; comida.push(...Object.keys(x.c).filter((k) => suelto(estado(), k) && !comida.includes(k))); if (x.dicho) hecho.push(x.dicho); }
     if (x.e) error = x.e;
     if (x.fin) { fin = true; usd = x.usd || 0; }
     va();
   };
-  let fin = false;
+  let fin = false, parado = false;
+  corta = new AbortController();
   try {
     if (DEMO) await ensaya(llega);
     else {
       const { casa } = estadoLocal();
       if (!casa) throw { codigo: "sin-casa" };
       await sincroniza();
-      const r = await fetch("/api/claude", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ casa, mensajes: paraMandar(), fotos, modo, con }) });
+      const r = await fetch("/api/claude", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ casa, mensajes: paraMandar(), fotos, modo, con }), signal: corta.signal });
       if (!r.ok) throw { codigo: (await r.json().catch(() => null))?.error };
       const lee = r.body.pipeThrough(new TextDecoderStream()).getReader(); let resto = "";
       for (;;) {
@@ -121,14 +123,15 @@ async function responde(otra) {
       }
       if (!fin && !error) error = "corte";
     }
-  } catch (e) { error = e?.codigo || "corte"; }
+  } catch (e) { if (corta.signal.aborted) parado = true; else error = e?.codigo || "corte"; }
+  if (parado && !t.trim() && !hecho.length) { pinta(null); return null; }
   // Si no quedó nada dicho ni hecho se puede repetir; si ya cambió algo, repetir lo haría dos veces.
   if (error && !hecho.length) { pinta({ error: FALLOS_CLAUDE[error] || "Se ha cortado la conexión.", otra }); return null; }
   if (error) t = (t ? t + "\n\n" : "") + (FALLOS_CLAUDE[error] || "Se ha cortado la conexión, pero lo de abajo sí está guardado.");
-  const id = guarda({ de: "claude", con, t: (t.trim() || "Hecho.").slice(0, 8000), ...(usd ? { usd } : {}), ...(hecho.length ? { hecho } : {}), ...(modo ? { modo } : {}) });
+  const id = guarda({ de: "claude", con, t: (t.trim() || (parado ? "Parado. Lo de abajo sí está hecho." : "Hecho.")).slice(0, 8000), ...(usd ? { usd } : {}), ...(hecho.length ? { hecho } : {}), ...(comida.length ? { comida } : {}), ...(modo ? { modo } : {}) });
   if (Object.keys(antes).length) vuelta.set(id, antes);
   pinta(null);
-  return t.trim() || "Hecho.";
+  return parado ? null : t.trim() || "Hecho.";
 }
 
 // En la demo no hay Claude detrás: respuestas de ejemplo, pero los cambios se hacen de verdad en los datos de ejemplo.

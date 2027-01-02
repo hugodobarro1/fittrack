@@ -3,38 +3,49 @@ import { val } from "./registros.js";
 import { estado } from "./store.js";
 import { CALENDARIO, calendario, EN_APP, manda, pideVersion } from "./nativa.js";
 
-export async function api(ruta, cuerpo) {
-  const r = await fetch("/api/" + ruta, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
+export async function api(ruta, cuerpo, signal) {
+  const r = await fetch("/api/" + ruta, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo), signal });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j) throw Object.assign(new Error(j?.error || "sin servidor"), { codigo: j?.error || "sin-servidor" });
   return j;
 }
 
-let enCurso = false, otra = false, rev = 0, novedad = 0;
+// Con mala cobertura una petición puede quedarse colgada: a los 8 s se deja y se vuelve a probar, con más margen cada vez.
+let enCurso = false, otra = false, rev = 0, novedad = 0, espera = 8e3;
 export async function sincroniza() {
   const { casa } = estadoLocal();
   if (!casa || DEMO) return;
   if (enCurso) { otra = true; return; }
   enCurso = true;
+  let corte;
   try {
     let mas = true;
     while (mas) {
       const todos = Object.entries(pendientes()), lote = Object.fromEntries(todos.slice(0, 300));
-      const j = await api("casa", { accion: "sync", casa, desde: rev, cambios: lote });
+      corte = AbortSignal.timeout?.(espera);
+      const j = await api("casa", { accion: "sync", casa, desde: rev, cambios: lote }, corte);
       marcaEnviados(lote);
       recibe(j.cambios);
       if (rev && j.rev !== rev) novedad = Date.now();
       rev = j.rev;
       mas = todos.length > 300;
     }
-    if (estadoLocal().sync !== "ok") ponLocal({ sync: "ok" });
-  } catch (e) { if (estadoLocal().sync !== e.codigo) ponLocal({ sync: e.codigo || "sin-red" }); }
+    espera = 8e3;
+    if (estadoLocal().sync !== "ok" || estadoLocal().falla) ponLocal({ sync: "ok", falla: null });
+  } catch (e) {
+    if (corte?.aborted) espera = Math.min(32e3, espera * 2);
+    const sync = e.codigo || "sin-red", L = estadoLocal();
+    if (L.sync !== sync || !L.falla) ponLocal({ sync, falla: L.falla || Date.now() });
+  }
   enCurso = false;
   // Lo de la agenda que aún no está en Google sale en cuanto el servidor lo tiene.
   // Si el puente es el móvil, desde otra pantalla no se puede meter prisa.
   if (estadoLocal().sync === "ok" && (EN_APP || !val(estado(), "cfg/google", {})?.movil) && Object.entries(estado()).some(([k, r]) => r.v !== null && /^(evento|gcambio)\//.test(k))) leeGoogle(false, 8e3);
   if (otra) { otra = false; sincroniza(); }
 }
+
+// Cuántas cosas esperan, solo si lleva dos minutos sin poder enviar. Todo lo que cambia un toque lleva la misma hora: cuenta como una.
+export const sinEnviar = (L, pend, ahora = Date.now()) => (L.falla && ahora - L.falla > 2 * 60e3 ? new Set(Object.values(pend).map((r) => r.t).filter((t) => t > 1)).size : 0);
 
 export async function creaCasa() {
   const j = await api("casa", { accion: "crear" });
@@ -87,6 +98,7 @@ export function quitaGoogle() {
 
 export function arranca() {
   if (DEMO) return;
+  if (estadoLocal().falla) ponLocal({ falla: null }); // lo de la otra vez no cuenta
   let t;
   alEscribir(() => { clearTimeout(t); t = setTimeout(sincroniza, 400); });
   const vuelta = () => { if (document.visibilityState === "visible") { sincroniza(); leeGoogle(); } };

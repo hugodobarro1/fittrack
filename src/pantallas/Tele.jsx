@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import "../tele/pinta.js"; // el mismo pintor que ejecutan las teles
 import css from "../tele/tele.css?raw";
 import { escribe, useLocal, useR } from "../lib/store.js";
-import { FIG } from "../ui/Figura.jsx";
+import { conMas, FIG } from "../ui/Figura.jsx";
 import { datosTele, haceTele } from "../lib/tele.js";
 
 // Cómo se ve la tele, desde el móvil. Las teles de verdad abren /tv.
@@ -13,7 +13,7 @@ export default function Tele() {
   useEffect(() => {
     const T = window.PintaTele, h1 = casa.current, som = h1.shadowRoot || h1.attachShadow({ mode: "open" }), c = document.createElement("div"); som.innerHTML = `<style>${css}</style>`; c.className = "tv"; som.append(c); caja.current = c; T.dibujos("fig://"); { const ya = location.hash === "#tele-calma"; T.calma(ya ? 20000 : 60000, ya); };
     vista.current = T.monta(c, (h) => { const x = h && haceTele(va.current.R, h); if (x) escribe(x); else da(); });
-    const cambia = () => c.querySelectorAll('img[src^="fig://"]').forEach((i) => { i.src = FIG(i.getAttribute("src").slice(6, -4)); }), o = new MutationObserver(cambia); o.observe(c, { childList: true, subtree: true });
+    const cambia = () => c.querySelectorAll('img[src^="fig://"]').forEach((i) => { const u = FIG(i.getAttribute("src").slice(6, -4)); if (u) i.src = u; else conMas().then((ok) => ok && cambia()); }), o = new MutationObserver(cambia); o.observe(c, { childList: true, subtree: true });
     da(); const t = setInterval(da, 5000), k = (e) => vista.current.tecla(e.keyCode) && e.preventDefault(); addEventListener("keydown", k);
     return () => { clearInterval(t); o.disconnect(); removeEventListener("keydown", k); vista.current.para(); vista.current = null; };
   }, []);

@@ -14,6 +14,8 @@ import { dibuja, vida } from "./ui/vida.js";
 import MiPlato from "./ui/MiPlato.jsx";
 import Hoy from "./pantallas/Hoy.jsx";
 import Agenda from "./pantallas/Agenda.jsx";
+import Semana from "./pantallas/Semana.jsx";
+import SinEnviar from "./ui/SinEnviar.jsx";
 import Comida from "./pantallas/Comida.jsx";
 import Charla from "./pantallas/Charla.jsx";
 import Compra from "./pantallas/Compra.jsx";
@@ -28,7 +30,7 @@ import Tele from "./pantallas/Tele.jsx";
 
 const TABS = [["hoy", "Hoy", Sun], ["comida", "Comida", Utensils], ["compra", "Compra", ShoppingBasket], ["entreno", "Entreno", Dumbbell]];
 const pagina = (r) => r.split("-").slice(0, r.startsWith("ajustes") ? 2 : 1).join("-");
-const lee = () => location.hash.slice(1) || "hoy";
+const lee = () => { const r = location.hash.slice(1) || "hoy"; return r === "charla-semana" ? "repaso" : r; }; // los avisos viejos del domingo
 
 export default function App() {
   const R = useR(), d = useAhora(), hoy = iso(d);
@@ -63,7 +65,8 @@ export default function App() {
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main ref={hoja}>
-        <Red ruta={ruta}>{ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : pagina(ruta) === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta.startsWith("ajustes") ? <Ajustes {...p} /> : <Hoy {...p} />}</Red>
+        {!enVivo && <SinEnviar d={d} />}
+        <Red ruta={ruta}>{ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : pagina(ruta) === "comida" ? <Comida {...p} /> : ruta === "repaso" ? <Semana {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta.startsWith("ajustes") ? <Ajustes {...p} /> : <Hoy {...p} />}</Red>
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
       {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {

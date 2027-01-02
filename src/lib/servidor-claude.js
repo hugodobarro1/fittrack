@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "node:fs";
 import { AGENTES, ARCHIVO, elige, instrucciones, MODOS } from "./agentes.js";
 import { aplicaOrden, contexto, HERRAMIENTAS, memoria, ORDENA, usa } from "./claude-casa.js";
+import "../data/catalogo.js"; // la biblioteca grande de ejercicios
 import { fusiona, val } from "./registros.js";
 import { iso } from "./fecha.js";
 

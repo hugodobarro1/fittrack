@@ -5,6 +5,7 @@ import { casaDe, escribeCasa, leeCasa } from "./servidor-casa.js";
 import { manda } from "./servidor-avisos.js";
 import { recetas } from "./motor.js";
 import { revisa } from "./plan.js";
+import "../data/catalogo.js"; // la biblioteca grande de ejercicios
 import { iso } from "./fecha.js";
 import { lista } from "./registros.js";
 

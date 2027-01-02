@@ -14,15 +14,28 @@ export function fusiona(R, cambios) {
     out[k] = { v: r.v, t: r.t };
     if (k.startsWith("alimento/")) ponAlimento(k.slice(9), r.v);
   }
+  if (out !== R) hechos.add(out);
   return out;
+}
+// Lo que sale de fusiona ya no cambia: sus claves se agrupan una vez por tipo. Con años de historial, recorrerlo todo en cada lista tardaba segundos.
+const hechos = new WeakSet(), indice = new WeakMap();
+export const quieto = (R) => (hechos.add(R), R); // para un mapa hecho a mano que ya no se va a tocar
+function claves(R, pre) {
+  const i = pre.indexOf("/") + 1;
+  if (!i || !hechos.has(R)) return Object.keys(R);
+  let m = indice.get(R);
+  if (!m) { m = new Map(); for (const k in R) { const q = k.slice(0, k.indexOf("/") + 1), l = m.get(q); l ? l.push(k) : m.set(q, [k]); } indice.set(R, m); }
+  return m.get(pre.slice(0, i)) || [];
 }
 
 export const val = (R, k, def) => { const r = R[k]; return r && r.v !== null && r.v !== undefined ? r.v : def; };
 export function lista(R, pre) {
   const out = [];
-  for (const k in R) if (k.startsWith(pre) && R[k].v !== null) out.push({ id: k.slice(pre.length), ...R[k].v });
+  for (const k of claves(R, pre)) if (k.startsWith(pre) && R[k].v !== null) out.push({ id: k.slice(pre.length), ...R[k].v });
   return out;
 }
+// Lo traído de otra app (importa.js) es historial: se ve, pero no mueve el plan, los avisos ni los niveles.
+export const suya = (x) => !x.id.startsWith("imp-");
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // Lo que hay que escribir para volver a una copia. Manda la copia aunque el dato se cambiara o borrara después; lo creado más tarde no se toca.

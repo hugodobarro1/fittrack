@@ -7,7 +7,10 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate" && u.pathname !== "/") return; // solo la app: la copia sin conexión es la suya
   if (e.request.mode === "navigate") {
-    e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put("/", k)); } return r; }).catch(() => caches.match("/")));
+    // Si la red no contesta en 2,5 s, la copia. La de la red, cuando llegue, queda guardada para la próxima vez.
+    const red = fetch(e.request).then(async (r) => { if (r.ok) { const k = r.clone(); await caches.open(C).then((c) => c.put("/", k)).catch(() => {}); } return r; }), copia = () => caches.match("/");
+    e.waitUntil(red.catch(() => {}));
+    e.respondWith(Promise.race([red, new Promise((s) => setTimeout(s, 2500)).then(copia).then((m) => m || red)]).catch(async () => (await copia()) || Response.error()));
   } else if (u.pathname.startsWith("/assets/")) {
     e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return r; })));
   }
