@@ -11,6 +11,8 @@ const pide = async (u, o = {}) => {
   if (!r.ok) { console.error("super", new URL(u).host, r.status); throw fallo([401, 403, 429].includes(r.status) ? "tienda-no-deja" : "tienda-no-responde"); }
   return r;
 };
+// Una respuesta que no trae la lista no es «no hay nada»: si se guardara, tres horas sin productos.
+const lista = (l) => { if (!Array.isArray(l)) throw fallo("tienda-no-responde"); return l; };
 const DIA = 86400;
 
 // Buscador público de la propia web de Mercadona: clave de solo lectura, la misma para todo el mundo.
@@ -25,8 +27,8 @@ const MERCADONA = {
   async busca(z, qs) {
     if (qs.length > 40) return [...await this.busca(z, qs.slice(0, 40)), ...await this.busca(z, qs.slice(40))]; // su buscador admite 50 de una vez
     const r = await pide(`https://${ALGOLIA.app.toLowerCase()}-dsn.algolia.net/1/indexes/*/queries`, { method: "POST", headers: { "content-type": "application/json", "X-Algolia-Application-Id": ALGOLIA.app, "X-Algolia-API-Key": ALGOLIA.clave }, body: JSON.stringify({ requests: qs.map((q) => ({ indexName: `products_prod_${z}_es`, params: new URLSearchParams({ query: q, hitsPerPage: "24" }).toString() })) }) });
-    const d = await r.json();
-    return qs.map((_, i) => (d.results?.[i]?.hits || []).map(deMercadona).filter(Boolean));
+    const d = await r.json().catch(() => null);
+    return qs.map((_, i) => lista(d?.results?.[i]?.hits).map(deMercadona).filter(Boolean));
   },
 };
 const CARREFOUR = {
@@ -40,8 +42,8 @@ const CARREFOUR = {
   async busca(z, qs) {
     const out = [];
     for (let i = 0; i < qs.length; i += 6) out.push(...await Promise.all(qs.slice(i, i + 6).map(async (q) => {
-      const d = await (await pide(`https://api.empathy.co/search/v1/query/carrefour/search?${new URLSearchParams({ query: q, lang: "es", catalog: "food", rows: "24", start: "0", store: z })}`)).json();
-      return (d.catalog?.content || []).map(deCarrefour).filter(Boolean);
+      const r = await pide(`https://api.empathy.co/search/v1/query/carrefour/search?${new URLSearchParams({ query: q, lang: "es", catalog: "food", rows: "24", start: "0", store: z })}`), d = await r.json().catch(() => null);
+      return lista(d?.catalog?.content).map(deCarrefour).filter(Boolean);
     })));
     return out;
   },
@@ -59,7 +61,7 @@ export async function precios(r, b) {
   if (!z) { z = await T.zona(b.cp); await r.set(kz, z, { ex: 30 * DIA }); }
   const qs = [...new Set(bus.map((x) => x.q.trim()))].sort(), kp = `super:precios2:${b.tienda}:${z}:${createHash("sha256").update(JSON.stringify(qs)).digest("hex").slice(0, 24)}`;
   let g = b.fresco ? null : JSON.parse(await r.get(kp) || "null");
-  if (!g) { const ps = await T.busca(z, qs); g = { cuando: Date.now(), de: Object.fromEntries(qs.map((q, i) => [q, ps[i]])) }; await r.set(kp, JSON.stringify(g), { ex: 3 * 3600 }); }
+  if (!g) { const ps = await T.busca(z, qs); g = { cuando: Date.now(), de: Object.fromEntries(qs.map((q, i) => [q, ps[i]])) }; if (ps.some((l) => l.length)) await r.set(kp, JSON.stringify(g), { ex: 3 * 3600 }); }
   // Una cosa puede buscarse con varios nombres: se intercalan para respetar lo que la tienda pone primero en cada uno.
   const de = {};
   for (const x of bus) (de[x.k] ||= []).push(g.de[x.q.trim()] || []);
