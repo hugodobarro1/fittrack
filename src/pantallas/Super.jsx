@@ -11,7 +11,7 @@ import * as A from "../lib/acciones.js";
 
 const eur = (n) => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "\u00a0€";
 const talla = (p) => (p.paso ? "" : p.g ? (p.g >= 1000 ? `${(p.g / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${p.ml ? "l" : "kg"}` : `${Math.round(p.g)} ${p.ml ? "ml" : "g"}`) : p.ud > 1 ? `${p.ud} uds` : "");
-const FALLO = { "tienda-no-deja": "ahora no deja ver sus precios", "tienda-no-responde": "no contesta", "sin-reparto": "no reparte en tu código postal", "falta-almacen": "necesita el almacén de la app", "sin-servidor": "no tiene precios en la versión de ejemplo" };
+const FALLO = { "tienda-no-deja": "ahora no deja ver sus precios", "tienda-no-responde": "no contesta", "sin-reparto": "no reparte en tu código postal", "falta-almacen": "necesita el almacén de la app", "sin-red": "no contesta. Mira si tienes cobertura", "sin-servidor": "no tiene precios en la versión de ejemplo" };
 const ANDROID = /android/i.test(navigator.userAgent), AYUDANTE = location.origin + "/hoy-carrito.user.js", GESTOR = "https://addons.mozilla.org/firefox/addon/violentmonkey/";
 const APK = "/hoy.apk";
 
@@ -40,7 +40,7 @@ function Fila({ p, t, y, elige }) {
 function Producto({ y, t, busca, elegido, cerrar }) {
   const [q, ponQ] = useState(""), [b, ponB] = useState(null), T = TIENDAS[t].n;
   const elige = (p, de) => { elegido(p); di("Guardado para siempre", escribe({ [claveEleccion(t, y.x)]: { id: p.id, n: p.n, ...(de ? { q: de } : {}) }, [claveOferta(t, y.x)]: null })); cerrar(); };
-  const mira = (e) => { e.preventDefault(); const de = q.trim(); if (!de) return; ponB({ de }); busca(de).then((l) => ponB({ de, l }), (x) => ponB({ de, error: x.codigo })); };
+  const mira = (e) => { e.preventDefault(); const de = q.trim(); if (!de) return; ponB({ de }); busca(de).then((l) => ponB({ de, l }), (x) => ponB({ de, error: x.codigo || "sin-red" })); };
   const lista = (l, de) => <ul className="cesta2">{l.map((p) => <Fila key={p.id} p={p} t={t} y={y} elige={(x) => elige(x, de)} />)}</ul>;
   const buenos = y.p ? [y.p, ...y.ops.filter((p) => p.id !== y.p.id)] : [], otros = (y.otros || []).filter((p) => p.id !== y.p?.id);
   return <Hoja titulo={y.x.n} cerrar={cerrar}><p className="flojo">Elige el que prefieras. Se queda guardado para las próximas veces.</p>
@@ -68,7 +68,7 @@ export default function Super({ R, l, hoy, cerrar }) {
   const { casa } = useLocal(), C = val(R, "cfg/super", {}), [cp, ponCp] = useState(C.cp || ""), [res, ponRes] = useState({}), [t, ponT] = useState(C.t || "mercadona"), [n, ponN] = useState({}), [ve, ponVe] = useState(null), [prep, ponPrep] = useState(false), [ido, ponIdo] = useState(false), [otroCp, ponOtroCp] = useState(false), [abreApp, ponAbreApp] = useState(false), donde = useRef(C.cp);
   useEffect(() => { pideVersion().then((v) => ponAbreApp(v >= TRAE)); }, []);
   const cuenta = useCuenta();
-  const pregunta = (id, fresco) => { const aqui = C.cp, si = (f) => (x) => donde.current === aqui && f(x); ponRes((r) => ({ ...r, [id]: {} })); api("super", { casa, tienda: id, cp: C.cp, busca: busquedas(l, R, id), fresco }).then(si((d) => ponRes((r) => ({ ...r, [id]: d }))), si((e) => ponRes((r) => ({ ...r, [id]: { error: e.codigo } })))); };
+  const pregunta = (id, fresco) => { const aqui = C.cp, si = (f) => (x) => donde.current === aqui && f(x); ponRes((r) => ({ ...r, [id]: {} })); api("super", { casa, tienda: id, cp: C.cp, busca: busquedas(l, R, id), fresco }, AbortSignal.timeout?.(25e3)).then(si((d) => ponRes((r) => ({ ...r, [id]: d }))), si((e) => ponRes((r) => ({ ...r, [id]: { error: e.codigo || "sin-red" } })))); };
   useEffect(() => { donde.current = C.cp; if (C.cp) for (const id in TIENDAS) pregunta(id); }, [C.cp]);
   const cfg = (x) => escribe({ "cfg/super": { ...C, ...x } });
   const ve2 = (x) => { ponCp(x); ponOtroCp(false); ponIdo(false); if (x !== C.cp) { ponN({}); cfg({ cp: x, cps: [x, ...(C.cps || [C.cp]).filter((y) => y && y !== x)].slice(0, 4) }); } };
