@@ -10,7 +10,7 @@
     Smartphone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>', TV: '<rect x="2.5" y="5" width="19" height="12.5" rx="1.5"/><path d="M8 21h8"/>', Computer: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19.5h20"/>', Speaker: '<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="14" r="3.5"/><path d="M12 6.5h.01"/>'
   };
   var FALLO = {
-    "spotify-dormido": "Spotify está cerrado. Ábrelo un momento en el móvil y prueba otra vez.", "spotify-entra": "Spotify pide que vuelvas a entrar. Hazlo en el móvil: Ajustes, Teles, música y calendario, Spotify.", "spotify-id": "Falta conectar Spotify. Hazlo en el móvil: Ajustes, Teles, música y calendario, Spotify.",
+    "spotify-dormido": "Spotify está cerrado. Ábrelo un momento en el móvil y prueba otra vez.", "spotify-entra": "Spotify pide que vuelvas a entrar. Hazlo en el móvil: Ajustes, Conexiones, Spotify.", "spotify-id": "Falta conectar Spotify. Hazlo en el móvil: Ajustes, Conexiones, Spotify.",
     "spotify-premium": "Spotify dice que esta cuenta no es Premium.", "spotify-no-deja": "Spotify no deja hacer eso ahora mismo.", "spotify-espera": "Spotify pide que esperemos un poco.", "spotify-no-responde": "Spotify no responde. Prueba en un rato.", "sin-red": "No hay conexión."
   };
   var TECLAS = ["1234567890", "qwertyuiop", "asdfghjklñ", "zxcvbnm"], POR = 8;
@@ -19,12 +19,12 @@
   function b(o, h, clase, dice) { return '<button type="button" class="' + (clase || "") + '" data-hacer="' + e(JSON.stringify(o)) + '"' + (dice ? ' aria-label="' + e(dice) + '"' : "") + ">" + h + "</button>"; }
   function tapa(u, c) { return '<span class="tapa ' + (c || "") + '">' + (u ? '<img src="' + e(u) + '" alt="">' : "") + "</span>"; }
   function reloj(ms) { var s = Math.floor(ms / 1000), r = s % 60; return Math.floor(s / 60) + ":" + (r < 10 ? "0" : "") + r; }
-  function ahora() { return new Date().getTime(); }
+  function ahora() { return g.PintaTele.ahora(); }
   function junta(a, c) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in c) o[k] = c[k]; return o; }
   function mapa(l, f) { var o = ""; for (var i = 0; i < l.length; i++) o += f(l[i], i); return o; }
 
   // caja: la tele entera. arriba y panel: donde van la pestaña y lo que se abre. cambia: avisa al abrir o cerrar.
-  g.MusicaTele = function (caja, arriba, panel, pide, cambia) {
+  g.MusicaTele = function (caja, arriba, panel, pide, cambia, dice) {
     var x = {}, t0 = 0, fresco = 0, hay = false, tapada = false, orden = 0, ab = false, v = "ahora", q = "", res = null, d = null, pag = 0, ti = null, lado = "", elige = false, nota = "", notaT = 0, uso = 0, prox = 0, reloj1 = null, nb = 0, ultima = "";
     panel.innerHTML = '<div class="mh"></div><div class="mc"></div><div class="mn"></div>';
     var cab = panel.childNodes[0], cu = panel.childNodes[1], pieN = panel.childNodes[2], c1, c2, c3;
@@ -35,7 +35,7 @@
       l = el.getElementsByTagName("button"); for (i = 0; i < l.length; i++) if (l[i].getAttribute("data-hacer") === k) { l[i].focus(); break; }
     }
     function di(s) { nota = s; notaT = ahora(); }
-    function falla(m) { di(FALLO[m] || "No se ha podido. Prueba otra vez."); pinta(); }
+    function falla(m) { di(FALLO[m] || "No se ha podido. Prueba otra vez."); if (!ab) dice(nota); pinta(); } // con el panel cerrado, el recado va abajo
     function toma(r) { if (r.uri && r.uri === x.uri && r.gusta === undefined) r.gusta = x.gusta; x = r; t0 = fresco = ahora(); }
     function pregunta() { var n = orden; prox = ahora() + 5000; pide({ que: "suena", gusta: ab }, function (r) { if (n === orden) { toma(r); pinta(); } }, function (m) { prox = ahora() + (m === "spotify-espera" ? 60000 : ab ? 5000 : 20000); if (n === orden && ab) { if (nota !== FALLO[m]) falla(m); } }); }
     function trae() { pide({ que: "parati" }, function (r) { ti = r; pinta(); }, function () { ti = ti || { mal: true }; pinta(); }); pide({ que: "todo" }, function (r) { d = r; pinta(); }, falla); }
@@ -57,7 +57,7 @@
     // Lo que más escucha y lo último: lo más parecido a sus recomendaciones que Spotify deja ver
     function paraTi() {
       if (ti.mal) return '<p class="mg">Spotify no contesta ahora mismo.</p>';
-      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Teles, música y calendario, Spotify, y pulsa Dar permiso.</p>';
+      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Conexiones, Spotify, y pulsa Dar permiso.</p>';
       if (!ti.mas.length && !ti.ultimo.length) return '<p class="mg">Spotify aún no tiene bastante historial tuyo.</p>';
       return (ti.mas.length ? '<div class="mf">' + b({ m: "pon", de: "mas", i: 0 }, tapa(ti.mas[0].img) + "<b>Lo que más escuchas</b><small>" + ti.mas.length + " canciones del último mes</small>", "f") + "</div>" : "") +
         mapa(ti.grupos.slice(0, 3), function (y, i) { return '<div class="mf">' + b({ m: "grupo", i: i }, tapa(y.img) + "<b" + (y.uri === x.ctx ? ' class="es"' : "") + ">" + e(y.n) + "</b><small>De lo que más escuchas</small>", "f") + "</div>"; }) +
@@ -130,7 +130,7 @@
       // Lo que cuenta /api/tele cada poco. Si acabamos de hablar con Spotify, lo nuestro es más nuevo.
       recibe: function (m, ocupado) {
         tapada = ocupado; if (ab) return;
-        if (!m) hay = false; else { hay = true; if (ahora() - fresco > 16000) { if (m.uri === x.uri) m = junta({ gusta: x.gusta, ctx: x.ctx, ap: x.ap }, m); x = m; t0 = ahora(); } }
+        if (m === null) hay = false; else if (m) { hay = true; if (ahora() - fresco > 16000) { if (m.uri === x.uri) m = junta({ gusta: x.gusta, ctx: x.ctx, ap: x.ap }, m); x = m; t0 = ahora(); } }
         pinta();
       },
       pulsa: pulsa, tic: tic, abierta: function () { return ab; }, sale: function () { return hay && !tapada; }, usa: function () { uso = ahora(); }, cierra: function () { abre(false); },

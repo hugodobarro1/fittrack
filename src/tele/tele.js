@@ -1,7 +1,7 @@
 /* La página de la tele: se une con un código, pide los datos al servidor y se los da a pinta.js, que es quien las mueve. JavaScript de 2010 a propósito. */
 (function () {
-  var raiz = document.getElementById("tv"), casa = null, datos = null, vista = null, fallos = 0, pidiendo = false, ultima = 0, turno = 0, visto = 0, sola = 0;
-  function ahora() { return new Date().getTime(); }
+  var raiz = document.getElementById("tv"), casa = null, datos = null, vista = null, fallos = 0, pidiendo = null, ultima = 0, cola = [], sola = 0;
+  var ahora = PintaTele.ahora;
   function guarda(k, v) { try { localStorage.setItem(k, v); } catch (e) {} var a = "; path=/tv; max-age=" + (v ? 31536000 * 3 : 0) + (location.protocol === "https:" ? "; secure" : ""); document.cookie = k + "=" + v + a; }
   function lee(k) { var v = null; try { v = localStorage.getItem(k); } catch (e) {} if (v) return v; var m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]+)")); return m ? m[1] : null; }
   function pide(ruta, cuerpo, bien, mal) {
@@ -10,6 +10,7 @@
     var t = setTimeout(function () { if (!hecho) { hecho = true; x.abort(); mal("sin-red"); } }, 20000);
     x.onreadystatechange = function () { if (x.readyState !== 4 || hecho) return; hecho = true; clearTimeout(t); var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} if (x.status === 200 && j) bien(j); else mal(j && j.error || "sin-red"); };
     x.send(JSON.stringify(cuerpo));
+    return function () { if (hecho) return; hecho = true; clearTimeout(t); x.abort(); }; // para dejarlo a medias
   }
   function mensaje(t, s) { raiz.innerHTML = '<div class="unir"><p class="sub">' + t + "</p>" + (s || "") + "</div>"; }
 
@@ -30,16 +31,34 @@
     })();
   }
   function recibe(j) {
-    pidiendo = false; fallos = 0;
-    if (datos && datos.ver !== j.ver) return location.reload();
-    datos = j; if (!vista) vista = PintaTele.monta(raiz, trae, function (que, bien, mal) { que.casa = casa; pide("spotify", que, bien, mal); });
+    pidiendo = null; fallos = 0;
+    if (datos && datos.ver !== j.ver && !cola.length) { try { if (datos.modo === "pases" && vista.viva()) sessionStorage.setItem("viva", "1"); } catch (e) {} return location.reload(); }
+    var nueva = !vista; if (datos) j.ver = datos.ver; datos = j; // con algo en cola, la versión nueva espera a la siguiente
+    if (nueva) vista = PintaTele.monta(raiz, trae, function (que, bien, mal) { que.casa = casa; pide("spotify", que, bien, mal); });
     vista.roto(""); vista.recibe(j);
+    if (nueva) try { if (sessionStorage.getItem("viva")) { sessionStorage.removeItem("viva"); vista.abre(); } } catch (e) {} // el entreno que tapaba la pantalla antes de recargar
+    if (cola.length) trae();
   }
-  // `hacer`: lo que se ha pulsado con el mando, o nada para solo preguntar
-  function trae(hacer) {
-    if (pidiendo && !hacer) return;
-    var yo = ++turno; pidiendo = true; ultima = ahora(); // una respuesta vieja que llega tarde no pisa a la nueva
-    pide("tele", { casa: casa, hacer: hacer || null }, function (j) { if (yo < visto) return; visto = yo; recibe(j); }, function (m) { if (yo < visto) return; pidiendo = false; if (m === "casa-no-existe") { guarda("casa", ""); casa = null; datos = null; if (vista) vista.para(); vista = null; return une(); } fallos++; if (!datos) mensaje("No hay conexión. Lo intento otra vez"); else { if (hacer) vista.repite(); if (fallos > 2) vista.roto("Sin conexión. Enseño lo último que sé"); } }); // lo que no se ha guardado no se queda tachado
+  function falla(m) {
+    var h = pidiendo && pidiendo.hacer, solo = pidiendo && pidiendo.solo; pidiendo = null;
+    if (m === "casa-no-existe") { cola = []; guarda("casa", ""); casa = null; datos = null; if (vista) vista.para(); vista = null; raiz.className = "tv osc"; raiz.style.fontSize = ""; document.body.style.background = "#000"; return une(); }
+    fallos++; cola = [];
+    if (!datos) return mensaje("No hay conexión. Lo intento otra vez");
+    if (h && !solo) { vista.falla(m === "sin-red" ? "No hay conexión. Prueba otra vez" : "No se ha podido. Prueba otra vez"); ultima = 0; } // se pregunta ya cómo ha quedado
+    else if (fallos > 2) vista.roto("Sin conexión. Enseño lo último que sé");
+  }
+  // `hacer`: lo que se ha pulsado con el mando, o nada para solo preguntar. `solo`: lo manda la tele por su cuenta.
+  // De uno en uno y en orden: dos a la vez se pisarían en el servidor. Repetir lo mismo antes de que conteste no cuenta, salvo lo que se sube y se baja.
+  function trae(hacer, solo) {
+    if (!casa) return;
+    if (hacer) {
+      var k = JSON.stringify(hacer), i; if (!/^(kg|reps|mas|paso)$/.test(hacer.que)) { if (pidiendo && pidiendo.k === k) return; for (i = 0; i < cola.length; i++) if (cola[i].k === k) return; }
+      cola.push({ hacer: hacer, k: k, solo: solo });
+      if (pidiendo && !pidiendo.hacer) { pidiendo.corta(); pidiendo = null; } // solo preguntaba: no se le espera
+    }
+    if (pidiendo) return;
+    pidiendo = cola.shift() || {}; ultima = ahora();
+    pidiendo.corta = pide("tele", { casa: casa, hacer: pidiendo.hacer || null }, recibe, falla);
   }
   // Pantalla completa: los navegadores solo la dan si se pulsa algo, así que vale cualquier botón. Si esta tele no la tiene, no se dice nada.
   var D = document, H = D.documentElement, llena = H.requestFullscreen || H.webkitRequestFullscreen || H.webkitRequestFullScreen || H.mozRequestFullScreen || H.msRequestFullscreen, pista = D.getElementById("entera"), nones = 0;
@@ -61,4 +80,5 @@
   setInterval(function () { var t = ahora() - ultima; if (casa && (t < 0 || t > (!datos ? 15000 : vista && vista.viva() ? 4000 : 20000))) trae(); }, 1000);
   casa = lee("casa");
   if (casa) trae(); else une();
+  window.telelista = true; // ha llegado entera (index.html)
 })();

@@ -140,7 +140,7 @@ const cuerpo = (c, secreto, pase) => `<h1>Conectar con Claude</h1><div id="n"><p
 <p id="e"><b>Después vuelve a esta página</b>: termina sola en cuanto la mires.</p><p class="f">Podrá ver y cambiar tus comidas, entrenos, agenda y compra. Lo que cambie se puede deshacer, y puedes cortarlo cuando quieras. Si no lo has pedido tú, cierra esta página.</p>
 <script nonce="@@">(${guion})("${c}","${secreto}"${pase ? ",1" : ""})</script>`;
 const guion = `function(c,secreto,pase){
-var fin=false,casa=null,$=function(i){return document.getElementById(i)},e=$("e");
+var fin=false,va=0,casa=null,$=function(i){return document.getElementById(i)},e=$("e");
 try{casa=JSON.parse(localStorage.getItem("hoy:casa:este-aparato")||"{}").casa}catch(x){}
 function pide(r,b){return fetch("/api/permiso/"+r,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json()})}
 function caduca(){fin=true;$("d").hidden=true;e.textContent="El código ha caducado. Vuelve a Claude y pulsa Conectar otra vez."}
@@ -148,7 +148,7 @@ function en(u,p){return "intent://"+u.replace(/^https:[/][/]/,"")+"#Intent;schem
 function acaba(u){fin=true;
 if(/Android/.test(navigator.userAgent)&&matchMedia("(display-mode: standalone)").matches){$("n").hidden=$("d").hidden=e.hidden=true;$("vb").href=en(u,"com.brave.browser");$("vc").href=en(u,"com.android.chrome");$("v").hidden=false}
 else{e.textContent="Hecho. Volviendo a Claude…";location.replace(u)}}
-function m(){if(fin||document.hidden)return;pide("mira",{codigo:c,secreto:secreto}).then(function(x){if(fin)return;if(x.ir)acaba(x.ir);else if(x.error==="codigo-caducado")caduca()}).catch(function(){})}
+function m(){if(fin||Date.now()-va<8000||document.hidden)return;va=Date.now();pide("mira",{codigo:c,secreto:secreto}).then(function(x){va=0;if(x.ir)acaba(x.ir);else if(!fin&&x.error==="codigo-caducado")caduca()}).catch(function(){va=0})}
 if(!casa&&/Android/.test(navigator.userAgent))$("h").hidden=false;
 if(casa||pase){$("n").hidden=true;$("d").hidden=false;e.textContent="";$("s").onclick=function(){var b=this;b.disabled=true;e.textContent="Un momento…";
 pide("acepta",pase?{codigo:c}:{codigo:c,casa:casa}).then(function(x){if(x.ok)m();else if(x.error==="codigo-caducado")caduca();else{$("d").hidden=true;$("n").hidden=false;e.textContent="Escribe el código en la app."}}).catch(function(){b.disabled=false;e.textContent="No hay conexión. Prueba otra vez."})}}

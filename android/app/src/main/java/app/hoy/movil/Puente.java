@@ -26,15 +26,16 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 7, MICRO = 21, AVISOS = 22, CALENDARIO = 23;
+    static final int VERSION = 8, MICRO = 21, AVISOS = 22, CALENDARIO = 23;
     private final Inicio a;
     private final FrameLayout caja;
     private final Actualiza nueva;
     private JavaScriptReplyProxy web;
     private SpeechRecognizer oido;
     private TextToSpeech voz;
-    private boolean vozLista;
-    private String pendiente;
+    private boolean vozLista, fuera;
+    private String pendiente, frase; // frase: el número de la que se está diciendo
+    private int frases;
 
     Puente(Inicio a, FrameLayout caja, WebView w) {
         this.a = a;
@@ -64,10 +65,10 @@ final class Puente {
             case "hola": di("hola", "version", VERSION); break;
             case "color": try { Pantalla.color(a, caja, Color.parseColor(o.optString("c"))); } catch (IllegalArgumentException e) { /* otro formato */ } break;
             case "despierta": if (o.optBoolean("si")) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); break;
-            case "oye": if (pide(Manifest.permission.RECORD_AUDIO, MICRO)) escucha(); break;
+            case "oye": if (fuera) { di("oido", "error", "aborted"); di("oido", "fin", true); } else if (pide(Manifest.permission.RECORD_AUDIO, MICRO)) escucha(); break;
             case "calla": if (oido != null) { if (o.optBoolean("ya")) { suelta(); di("oido", "fin", true); } else oido.stopListening(); } break;
             case "dice": habla(o.optString("t")); break;
-            case "calladice": if (voz != null) voz.stop(); break;
+            case "calladice": callate(); break;
             case "avisos": if (Build.VERSION.SDK_INT < 33 || pide(Manifest.permission.POST_NOTIFICATIONS, AVISOS)) permiso(AVISOS, true); break;
             case "actualiza": nueva.ya(); break;
             case "recoge": Avisos.recoge(a, null); break;
@@ -112,7 +113,7 @@ final class Puente {
     void permiso(int q, boolean si) {
         if (q == CALENDARIO) { if (si) calendario(false, false); else di("calendario", "error", a.shouldShowRequestPermissionRationale(Calendario.PERMISOS[0]) ? "sin-permiso" : "nunca"); }
         if (q == MICRO) { if (si) escucha(); else { di("oido", "error", "not-allowed"); di("oido", "fin", true); } }
-        if (q == AVISOS) { if (si) Avisos.programa(a); di("avisos", "si", si, "app", si ? Avisos.id(a) : ""); }
+        if (q == AVISOS) { si = si && a.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled(); if (si) Avisos.programa(a); di("avisos", "si", si, "app", si ? Avisos.id(a) : ""); }
     }
 
     private void escucha() {
@@ -140,26 +141,36 @@ final class Puente {
     private void suelta() { if (oido != null) { oido.destroy(); oido = null; } }
 
     private void habla(String t) {
+        frase = String.valueOf(++frases);
         if (vozLista) { suena(t); return; }
         pendiente = t;
         if (voz != null) return;
         voz = new TextToSpeech(a, e -> a.runOnUiThread(() -> {
             if (voz == null) return;
-            if (e != TextToSpeech.SUCCESS) { voz = null; di("dicho"); return; }
+            if (e != TextToSpeech.SUCCESS) { sinVoz(); return; }
             voz.setLanguage(new Locale("es", "ES"));
             voz.setSpeechRate(1.05f);
             voz.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { }
-                @Override public void onDone(String id) { a.runOnUiThread(() -> di("dicho")); }
+                @Override public void onDone(String id) { a.runOnUiThread(() -> dicha(id)); }
                 @Override public void onError(String id) { onDone(id); }
             });
             vozLista = true;
-            suena(pendiente);
+            if (pendiente != null) suena(pendiente);
         }));
     }
-    private void suena(String t) { if (voz.speak(t.length() > 3900 ? t.substring(0, 3900) : t, TextToSpeech.QUEUE_FLUSH, null, "hoy") != TextToSpeech.SUCCESS) di("dicho"); }
+    private void suena(String t) { pendiente = null; if (voz.speak(t.length() > 3900 ? t.substring(0, 3900) : t, TextToSpeech.QUEUE_FLUSH, null, frase) != TextToSpeech.SUCCESS) sinVoz(); }
+    private void dicha(String id) { if (id != null && id.equals(frase)) { frase = null; di("dicho"); } }
+    private void sinVoz() { voz.shutdown(); voz = null; vozLista = false; pendiente = null; dicha(frase); } // la próxima vez se prueba desde el principio
+    private void callate() { frase = null; pendiente = null; if (voz != null) voz.stop(); }
 
-    void vuelve() { nueva.vuelve(); }
-    void pausa() { if (voz != null) voz.stop(); if (oido != null) { suelta(); di("oido", "error", "aborted"); di("oido", "fin", true); } }
+    void vuelve() { fuera = false; nueva.vuelve(); }
+    void pausa() {
+        fuera = true;
+        String f = frase;
+        callate();
+        if (f != null) di("dicho"); // Android no avisa al cortarla, y la conversación se quedaría en «Contestando»
+        if (oido != null) { suelta(); di("oido", "error", "aborted"); di("oido", "fin", true); }
+    }
     void cierra() { suelta(); if (voz != null) { voz.shutdown(); voz = null; } }
 }

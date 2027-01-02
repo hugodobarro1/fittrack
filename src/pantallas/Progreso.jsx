@@ -26,7 +26,7 @@ function Resumen({ R, hoy, ve }) {
   return <>
     <section><h2>Esta semana</h2><ol className="semana7">{["L", "M", "X", "J", "V", "S", "D"].map((d, i) => { const f = masDias(l, i), ok = [...h, ...ci].some((s) => s.fecha === f), t = !enPausa(R, f) && (tocaEntreno(R, f) || HR.diasCinta.includes(i)); return <li key={i} className={(ok ? "ok" : t ? "toca" : "") + (f === hoy ? " hoy" : "")}><i /><span>{d}</span></li>; })}</ol><button type="button" className="enlace" onClick={() => va("repaso")}>Ver el repaso de la semana</button></section>
     {ir.length > 0 && <section className="junta1"><ul className="lista">{ir.map(([id, a, b]) => <li key={id}><button type="button" onClick={() => ve(id)}><span><b>{a}</b><small>{b}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" /></button></li>)}</ul></section>}
-    {M.length > 0 && <section><h2>Tus metas</h2><ul className="hitos">{M.map((m) => <li key={m.n}><div className="fila"><b>{m.n}</b><small>{m.va ? `${num(m.va, 2)} de ${num(m.fin, 2)} ${m.u}` : "Sin datos todavía"}</small></div><span><i style={{ width: `${m.parte * 100}%` }} /></span></li>)}</ul></section>}
+    {M.length > 0 && <section><h2>Tus metas</h2><ul className="hitos">{M.map((m) => <li key={m.n}><div className="fila"><b>{m.n}</b><small>{m.parte >= 1 ? `Conseguida${m.u === "esta semana" ? " esta semana" : ""}` : m.va ? `${num(m.va, 2)} de ${num(m.fin, 2)} ${m.u}` : "Sin datos todavía"}</small></div><span><i style={{ width: `${m.parte * 100}%` }} /></span></li>)}</ul></section>}
     {h.length > 0 && <section><h2>Últimos entrenos</h2><ul className="lista">{h.slice(-3).reverse().map(Fila)}</ul>{h.length > 3 && <button type="button" className="enlace" onClick={() => ponT(true)}>Ver todos</button>}</section>}
     {!h.length && !ir.length && <p className="flojo">Después de tu primer entreno o tu primer pesaje verás aquí cómo avanzas.</p>}
     {todos && !ses && <Hoja titulo="Tus entrenos" cerrar={() => ponT(false)}><ul className="lista">{h.slice(-100).reverse().map(Fila)}</ul></Hoja>}
@@ -43,9 +43,9 @@ function Fuerza({ R, hoy, plazo, sem }) {
       {bw ? null : <p className="claves"><span><i />Lo que podrías levantar una vez</span><span><i className="f" />Lo que has levantado</span></p>}
       <p className="vas">{c.a > c.de ? `Has subido ${num(c.a - c.de)} ${x.u} desde ${cuando(x.puntos[0].f, hoy)}.` : c.a < c.de ? `Estás ${num(c.de - c.a)} ${x.u} por debajo de ${cuando(x.puntos[0].f, hoy)}.` : `Igual que ${cuando(x.puntos[0].f, hoy)}.`}{pe.length > 1 && pe[0].kg !== pe.at(-1).kg ? ` Tu peso ha pasado de ${num(pe[0].kg, 2)} a ${num(pe.at(-1).kg, 2)} kg.` : ""}</p></>
       : <p className="flojo vas">{x ? "Con dos entrenos dibujo la línea." : "En este tiempo no lo has hecho."}</p>}
-    {rec[cual] && <p className="flojo">Tu mejor marca: {kgs(rec[cual], bw)}{bw ? ` ${x?.u === "segundos" ? "segundos" : "repeticiones"}` : ""}, {cuando(rec[cual].fecha, hoy)}.</p>}
+    {rec[cual] && <p className="flojo">Tu mejor marca: {kgs(rec[cual], bw)}{bw || !rec[cual].kg ? ` ${x?.u === "segundos" ? "segundos" : "repeticiones"}` : ""}, {cuando(rec[cual].fecha, hoy)}.</p>}
     {lleno && <><h2>Semana a semana</h2><Grafica key={"s" + plazo} barras alto={104} pts={sem.map((w) => ({ f: w.l, y: w.series, va: w.va }))} u="series" dice={semanaDel} d={0} />
-      {sem.some((w) => w.kg) && <><Grafica key={"k" + plazo} barras alto={104} pts={sem.map((w) => ({ f: w.l, y: w.kg, va: w.va }))} u="kg movidos" dice={semanaDel} d={0} /><p className="flojo chico">Peso por repeticiones, sin contar el calentamiento ni tu propio cuerpo.</p></>}</>}
+      {sem.some((w) => w.kg) && <><h2>Kilos movidos</h2><Grafica key={"k" + plazo} barras alto={104} pts={sem.map((w) => ({ f: w.l, y: w.kg, va: w.va }))} u="kg" dice={semanaDel} d={0} /><p className="flojo chico">Peso por repeticiones, sin contar el calentamiento ni tu propio cuerpo.</p></>}</>}
   </section>;
 }
 
@@ -75,7 +75,7 @@ function Comida({ R, hoy, plazo, sem }) {
 }
 
 export default function Progreso({ R, hoy }) {
-  const [t, pon] = useState("Resumen"), [plazo, ponP] = useState(91), sem = useMemo(() => (t === "Fuerza" || t === "Comida" ? porSemanas(R, hoy, plazo) : []), [R, hoy, plazo, t]), ve = (x) => fluido(() => pon(x)), p = { R, hoy, plazo, sem };
+  const [t, pon] = useState("Resumen"), [plazo, ponP] = useState(91), sem = useMemo(() => (t === "Fuerza" || t === "Comida" ? porSemanas(R, hoy, plazo) : []), [R, hoy, plazo, t]), ve = (x) => fluido(() => pon(x), "pestana"), p = { R, hoy, plazo, sem };
   return <><div className="chips trozos" role="group" aria-label="Qué ver">{["Resumen", "Fuerza", "Peso", "Comida"].map((x) => <button type="button" key={x} aria-pressed={t === x} onClick={() => ve(x)}>{x}</button>)}</div>
     {t !== "Resumen" && <section className="junta1"><Plazo v={plazo} pon={ponP} /></section>}
     {t === "Resumen" ? <Resumen R={R} hoy={hoy} ve={ve} /> : t === "Fuerza" ? <Fuerza {...p} /> : t === "Peso" ? <Peso {...p} /> : <Comida {...p} />}</>;

@@ -17,6 +17,6 @@ export const cuando = (s, hoy) => {
   if (n === 1) return "mañana";
   if (n === -1) return "ayer";
   if (n > 1 && n < 7) return `el ${DIAS[dow(s)].toLowerCase()}`;
-  return `el ${deIso(s).getDate()} de ${MESES[deIso(s).getMonth()]}`;
+  return `el ${deIso(s).getDate()} de ${MESES[deIso(s).getMonth()]}${Math.abs(n) > 330 ? ` de ${s.slice(0, 4)}` : ""}`; // con casi un año de por medio, sin el año engaña
 };
 export const largo = (s) => `${DIAS[dow(s)]}, ${deIso(s).getDate()} de ${MESES[deIso(s).getMonth()]}`;

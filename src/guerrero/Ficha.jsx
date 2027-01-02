@@ -13,7 +13,9 @@ function Retrato({ R }) {
   useEffect(() => {
     let on = true, id, z; const q = matchMedia("(prefers-reduced-motion:reduce)").matches;
     Promise.all([import("./cuerpo.js"), import("./figuras.js")]).then(async ([m, f0]) => {
-      const { H: D, hojas } = await f0.trae(f0.figura(n0)), c = ref.current, x = c?.getContext("2d"); if (!on || !x) return; const d = devicePixelRatio || 1, n = m.escala(d, 200); let a = -1; c.width = Math.round(c.clientWidth * d); c.height = Math.round(c.clientHeight * d); x.imageSmoothingEnabled = n < 1;
+      const { H: D, hojas } = await f0.trae(f0.figura(n0)), c = ref.current, x = c?.getContext("2d"); if (!on || !x) return; const d = devicePixelRatio || 1, n = m.escala(d, 200); let a = -1;
+      // El lienzo crece lo que pida el pelo: el de Leyenda no cabía y salía cortado.
+      const sube = Math.max(...D.reposo.map((i) => -D.B[i][5])); c.style.height = Math.ceil((sube * n) / d) + 4 + "px"; c.width = Math.round(c.clientWidth * d); c.height = Math.round(c.clientHeight * d); x.imageSmoothingEnabled = n < 1;
       const f = (t) => { if (!on) return; const i = q ? 0 : Math.floor(t / 83) % 48; if (i !== a) { a = i; x.clearRect(0, 0, c.width, c.height); m.dibuja(D, x, hojas[document.documentElement.matches(".oscuro,.pelea") ? 1 : 0], D.reposo[i], c.width / 2, c.height - 2, n); } if (!q) z = setTimeout(() => { id = requestAnimationFrame(f); }, Math.max(0, 71 - (t % 83))); }; f(0); // cambia cada 83 ms: entre medias no pide imagen
     }).catch(() => {});
     return () => { on = false; cancelAnimationFrame(id); clearTimeout(z); };

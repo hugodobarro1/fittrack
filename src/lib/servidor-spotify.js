@@ -64,12 +64,15 @@ async function ficha(redis, id, vieja) {
     if (vale(a)) { m.ficha = { a: a.a, hasta: a.hasta }; return a.a; }
     if (!(await redis.set("spot-o:" + id, "1", { ex: 15, nx: true }))) { await espera(500); continue; }
     try {
-      const f = await pideFicha({ grant_type: "refresh_token", refresh_token: a.r, client_id: a.c }), n = { ...a, ...guardable(f), r: f.refresh_token || a.r };
+      const f = await pideFicha({ grant_type: "refresh_token", refresh_token: a.r, client_id: a.c }), b = await lee(redis, "spot:" + id);
+      if (b?.r !== a.r) continue; // mientras tanto lo has desconectado, o has vuelto a entrar: esta ficha ya no cuenta
+      const n = { ...b, ...guardable(f), r: f.refresh_token || a.r };
       await redis.set("spot:" + id, JSON.stringify(n));
       m.ficha = { a: n.a, hasta: n.hasta };
       return n.a;
     } catch (e) {
-      if (e.codigo === "spotify-entra") await redis.set("spot:" + id, JSON.stringify({ auto: a.auto || null, c: a.c })); // caducado o retirado: hay que volver a entrar
+      // Caducado o retirado: hay que volver a entrar. Si Spotify ya no conoce el Client ID, hay que poner otro.
+      if (["spotify-entra", "spotify-id"].includes(e.codigo)) { const b = await lee(redis, "spot:" + id); if (b?.r !== a.r) continue; await redis.set("spot:" + id, JSON.stringify({ auto: b.auto || null, ...(e.codigo === "spotify-entra" ? { c: a.c } : {}) })); }
       throw e;
     } finally { await redis.del("spot-o:" + id); }
   }
@@ -166,7 +169,7 @@ export async function musica(redis, b, o) {
   if (b.que === "entra") return entra(redis, id, b.cliente, o, b.app);
   if (b.que === "conexion") { const a = await lee(redis, k); return { cliente: !!a?.c, si: !!a?.r, desde: a?.desde || 0, hasta: a?.r ? a.desde + MEDIO : null, auto: a?.auto || null, ti: !!a?.ti }; }
   if (b.que === "quita") { const a = await lee(redis, k); if (a?.c) await redis.set(k, JSON.stringify({ c: a.c })); else await redis.del(k); olvida(id); /* el Client ID se queda: volver a conectar es un toque */ const R = await leeCasa(redis, b.casa); await escribeCasa(redis, b.casa, { "cfg/spotify": null }, R); return { ok: true }; }
-  if (b.que === "suena") { const x = await suena(redis, id); return b.gusta ? { ...x, gusta: await gusta(redis, id, x.uri) } : x; }
+  if (b.que === "suena") { const x = await suena(redis, id); return b.gusta ? { ...x, gusta: await gusta(redis, id, x.uri).catch(() => null) } : x; }
   if (b.que === "todo") {
     const cola = pide(redis, id, "GET", "/me/player/queue").then((x) => (x?.queue || []).slice(0, 10).map(cancion), (e) => { if (e.codigo === "spotify-dormido") return []; throw e; });
     const [l, ap, c, a] = await Promise.all([listas(redis, id), aparatos(redis, id), cola, lee(redis, k)]);
@@ -178,9 +181,15 @@ export async function musica(redis, b, o) {
     return { canciones: q ? ((await pide(redis, id, "GET", "/search", { q: { q, type: "track", limit: 10 } }))?.tracks?.items || []).filter(Boolean).map(cancion) : [] };
   }
   if (b.que === "auto") { // qué lista arranca al empezar el entreno
-    const a = await lee(redis, k), auto = b.uri ? { uri: String(b.uri), n: String(b.n || "").slice(0, 200) } : null;
-    if (!a || (auto && !CTX.test(auto.uri))) throw fallo("json", { estado: 400 });
-    await redis.set(k, JSON.stringify({ ...a, auto }));
+    const auto = b.uri ? { uri: String(b.uri), n: String(b.n || "").slice(0, 200) } : null;
+    if (auto && !CTX.test(auto.uri)) throw fallo("json", { estado: 400 });
+    // Con el mismo turno que la renovación: si no, podría volver a guardar la ficha vieja, que ya no vale.
+    for (let i = 0; !(await redis.set("spot-o:" + id, "1", { ex: 15, nx: true })); i++) { if (i > 24) throw fallo("spotify-no-responde"); await espera(500); }
+    try {
+      const a = await lee(redis, k);
+      if (!a) throw fallo("json", { estado: 400 });
+      await redis.set(k, JSON.stringify({ ...a, auto }));
+    } finally { await redis.del("spot-o:" + id); }
     return { auto };
   }
   if (b.que === "entreno") {

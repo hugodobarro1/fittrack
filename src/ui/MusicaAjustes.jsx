@@ -9,16 +9,16 @@ import { di, Hoja } from "./comun.jsx";
 const falla = (e) => di(FALLOS_MUSICA[e.codigo] || "No hay conexión. Prueba otra vez.");
 // Conectar Spotify es un toque. Solo la primera vez en la vida hay que dar de alta la app en su página: Spotify no deja saltárselo.
 export default function MusicaAjustes() {
-  const L = useLocal(), [d, ponD] = useState(null), [id, ponId] = useState(""), [esp, ponE] = useState(false), [quita, ponQ] = useState(false), dir = location.origin + "/api/spotify";
+  const L = useLocal(), [d, ponD] = useState(null), [id, ponId] = useState(""), [esp, ponE] = useState(false), [quita, ponQ] = useState(false), [mal, ponM] = useState(false), dir = location.origin + "/api/spotify";
   useEffect(() => {
     if (DEMO || !L.casa) return;
-    const f = () => document.visibilityState === "visible" && pide("conexion").then((x) => { ponD(x); if (x.si) sincroniza(); }, () => {});
-    f(); document.addEventListener("visibilitychange", f);
-    return () => document.removeEventListener("visibilitychange", f);
+    const f = () => document.visibilityState === "visible" && pide("conexion").then((x) => { ponD(x); ponM(false); if (x.si) sincroniza(); }, () => ponM(true));
+    f(); document.addEventListener("visibilitychange", f); addEventListener("online", f);
+    return () => { document.removeEventListener("visibilitychange", f); removeEventListener("online", f); };
   }, [L.casa]);
   if (DEMO) return <p className="flojo">Toca la pestaña negra de arriba. Las canciones son inventadas y no suenan. En tu app manda sobre tu Spotify.</p>;
   if (!L.casa) return <p className="flojo">Primero crea <a href="#ajustes-conexiones-teles">tu casa</a>.</p>;
-  if (!d) return <p className="flojo">Mirando si está conectado…</p>;
+  if (!d) return <p className="flojo">{mal ? "No hay conexión. En cuanto vuelva, lo miro otra vez." : "Mirando si está conectado…"}</p>;
   const entra = async (cliente) => { ponE(true); try { await conecta(cliente); } catch (e) { falla(e); } ponE(false); }, dias = d.hasta ? Math.max(0, Math.ceil((d.hasta - Date.now()) / 86400e3)) : 0;
   return <>
     {d.si ? <><p className="bien"><CircleCheck size={18} /> Conectado. Está en la pestaña de arriba</p>{!d.ti ? <p className="ojo">Falta un permiso para ver lo que más escuchas.</p> : dias < 15 && <p className="ojo">Spotify pide renovarlo cada seis meses. Quedan {dias} días.</p>}</>

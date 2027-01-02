@@ -3,7 +3,8 @@ const C = "hoy-2";
 // Al compilar, vite.config.js pone aquí los ficheros de esta versión: los que hacen falta para abrirla entera y todos los que existen.
 const PIEZAS = [], TODOS = [];
 // Un «no está» puede haberse quedado guardado en el móvil: se pregunta otra vez de verdad.
-const baja = (q) => fetch(q).then((r) => (r.ok ? r : fetch(q, { cache: "reload" })));
+// Si se pide dos veces a la vez, se baja una.
+const bajan = {}, baja = (q) => { const k = new URL(q.url || q, location.origin).href; return (bajan[k] ||= fetch(q).then((r) => (r.ok ? r : fetch(q, { cache: "reload" }))).finally(() => { delete bajan[k]; })).then((r) => r.clone()); };
 // Primero los trozos y al final la página: la copia sin conexión nunca se queda a medias. Lo que ya estaba no se vuelve a bajar.
 async function guarda() {
   const c = await caches.open(C), pon = async (u) => { if (u.startsWith("/assets/") && await c.match(u)) return; const r = await baja(u); if (!r.ok) throw new Error(u); await c.put(u, r); };
@@ -29,12 +30,12 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate" && u.pathname !== "/") return; // solo la app: la copia sin conexión es la suya
   if (e.request.mode === "navigate") {
-    // Si la red no contesta en 2,5 s, la copia. La copia la cambia solo `guarda`, junto con sus trozos.
-    const red = fetch(e.request), copia = () => caches.match("/");
-    e.waitUntil(red.catch(() => {}));
+    // Si la red no contesta en 2,5 s, la copia. La copia la cambia solo `guarda`, junto con sus trozos. Si el servidor falla, también la copia.
+    const pide = fetch(e.request), copia = () => caches.match("/"), red = pide.then(async (r) => (r.status >= 400 && (await copia())) || r);
+    e.waitUntil(pide.catch(() => {}));
     e.respondWith(Promise.race([red, new Promise((s) => setTimeout(s, 2500)).then(copia).then((m) => m || red)]).catch(async () => (await copia()) || Response.error()));
   } else if (u.pathname.startsWith("/assets/")) {
-    e.respondWith(caches.match(e.request).then((m) => m || baja(e.request).then((r) => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(C).then((c) => c.put(e.request, k)).catch(() => {})); } return r; })));
+    e.respondWith(caches.match(e.request, { ignoreVary: true }).then((m) => m || baja(e.request).then((r) => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(C).then((c) => c.put(e.request, k)).catch(() => {})); } return r; })));
   }
 });
 // Un aviso: se enseña con sus botones. Al tocarlo se abre la app en su sitio; con un botón se contesta sin abrirla.

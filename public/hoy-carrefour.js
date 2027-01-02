@@ -72,22 +72,26 @@
     }
     let c = await carrito(), hay = c[id] || 0;
     const otros = (x) => Object.entries(x).reduce((a, [k, v]) => a + (k === id ? 0 : v), 0), antes = otros(c);
+    const avisa = () => { const x = lee(); if (x) guarda({ ...x, ojo: 1 }); };
     for (let f = 0; hay < n && !para;) {
       let b = null;
       for (let i = 0; i < 24 && !(b = (hay && mas()) || boton() || mas()); i++) await espera(500);
       if (!b) break;
       b.click();
       let ahora = hay;
-      for (let i = 0; i < 6 && ahora <= hay; i++) { await espera(900); c = await carrito(); ahora = c[id] || 0; }
-      if (otros(c) > antes) { guarda({ ...lee(), ojo: 1 }); break; } // se ha metido otra cosa: no se insiste, y se avisa
+      for (let i = 0; i < 12 && ahora <= hay; i++) { await espera(900); c = await carrito(); ahora = c[id] || 0; }
+      if (otros(c) > antes) { avisa(); break; } // se ha metido otra cosa: no se insiste, y se avisa
       if (ahora <= hay && ++f >= 2) break;
       hay = Math.max(hay, ahora);
+      if (hay > n) avisa(); // la tienda ha sumado de más
     }
     if (!para) return sigue(hay >= n);
   }
   const escribiendo = () => [...document.querySelectorAll("input[type=password],input[type=email]")].some(visible);
   // Su botón de entrar: el icono de la persona, arriba. Si no se encuentra, se dice dónde está.
   const persona = () => [...document.querySelectorAll("a,button")].filter((x) => { const r = x.getBoundingClientRect(); return visible(x) && r.top < 160 && r.width < 200 && /login|access|account|mi-cuenta|mi cuenta|sesi[oó]n|acceder|profile|perfil|usuario/i.test([x.getAttribute("href"), x.getAttribute("aria-label"), x.title, x.className, x.id].join(" ")); })[0];
+  // La tienda te ha llevado a otra página (entrar, comprobar que eres una persona): el producto se vuelve a abrir, no se da por perdido.
+  const olvida = () => { const x = lee(); if (x) { delete x.voy; guarda(x); } };
   let pulsado = false;
   const pideCuenta = () => {
     if (escribiendo()) { caja?.remove(); return; } // estás entrando: el recuadro no estorba
@@ -101,13 +105,13 @@
     try {
       const s = await sesion();
       if (s === "nada") throw new Error("sesion");
-      if (s === "fuera") { pideCuenta(); return setTimeout(va, 4000); }
+      if (s === "fuera") { olvida(); pideCuenta(); return setTimeout(va, 4000); }
       if (e.i < e.l.length) return await producto(e);
       localStorage.removeItem(K);
       const no = e.no.length;
-      di(no ? `${e.l.length - no} de ${e.l.length} productos en tu carrito` : "Tu carrito está listo", `${no ? (no > 1 ? `${no} no han entrado del todo: puede que no queden o que tu tienda no los tenga. ` : "Uno no ha entrado del todo: puede que no quede o que tu tienda no lo tenga. ") : ""}${e.ojo ? "Ojo: puede haberse colado algo que no era. " : ""}Ábrelo arriba, revísalo, elige la hora y paga tú, aquí o en su app con la misma cuenta.`, [["Abrir la app de Carrefour", () => { location.href = "hoy://app"; }], ["Cerrar", () => caja.remove()]]);
+      di(no ? `${e.l.length - no} de ${e.l.length} productos en tu carrito` : "Tu carrito está listo", `${no ? (no > 1 ? `${no} no han entrado del todo: puede que no queden o que tu tienda no los tenga. ` : "Uno no ha entrado del todo: puede que no quede o que tu tienda no lo tenga. ") : ""}${e.ojo ? "Ojo: puede haberse colado algo que no era o de más. " : ""}Ábrelo arriba, revísalo, elige la hora y paga tú, aquí o en su app con la misma cuenta.`, [["Abrir la app de Carrefour", () => { location.href = "hoy://app"; }], ["Cerrar", () => caja.remove()]]);
     } catch {
-      di("Carrefour me ha parado", "Si te pide comprobar que eres una persona, hazlo y pulsa Seguir. No se ha pagado nada.", [["Seguir", () => location.reload()], cierra]);
+      di("Carrefour me ha parado", "Si te pide comprobar que eres una persona, hazlo y pulsa Seguir. No se ha pagado nada.", [["Seguir", () => { olvida(); location.reload(); }], cierra]);
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(va, 800)); else va();

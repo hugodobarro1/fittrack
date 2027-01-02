@@ -5,13 +5,14 @@ import { Casilla, Donde } from "./Extra.jsx";
 import { DEMO, escribe, estado, estadoLocal } from "../lib/store.js";
 import { api } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
-import { EN_APP } from "../lib/nativa.js";
+import { CAMARA } from "../lib/nativa.js";
+import { useDesde } from "./app.js";
 import { codigo, cuadra, deCantidad, faltan, MACROS, nombreProducto, numero, posible } from "../lib/producto.js";
 import { leeFoto, leeVideo } from "../lib/lector.js";
 import { otraCosa } from "../lib/hacer.js";
 
-// La app de Android aún no deja a la página usar la cámara en directo (Inicio.java): ahí, foto o números.
-const DIRECTO = !EN_APP && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
+// En la app de Android, la cámara en directo es desde la versión 8 (Inicio.java); antes, foto o números.
+const DIRECTO = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
 const SIN_CAMARA = { NotAllowedError: "Sin permiso para la cámara.", NotFoundError: "Este aparato no tiene cámara.", NotReadableError: "La cámara la está usando otra aplicación." };
 const FALLO = { "sin-casa": "Para buscar productos hace falta tu casa, en Ajustes.", "casa-no-existe": "Para buscar productos hace falta tu casa, en Ajustes." };
 const EJEMPLO = { n: "Galletas de avena (ejemplo)", kcal: 450, p: 8, c: 62, g: 18, fib: 7, racion: 30 };
@@ -58,7 +59,7 @@ function Camara({ alLeer, alFallar }) {
 }
 
 export default function Codigo({ f, slot, cerrar, vuelve }) {
-  const [p, ponP] = useState(null), [camara, ponC] = useState(DIRECTO), [aviso, ponA] = useState(""), [d, ponD] = useState(""), [busca, ponB] = useState(null), [lee, ponLee] = useState(false), vivo = useRef(true);
+  const [p, ponP] = useState(null), [quiere, ponC] = useState(DIRECTO), puede = useDesde(CAMARA) && DIRECTO, camara = quiere && puede, [aviso, ponA] = useState(""), [d, ponD] = useState(""), [busca, ponB] = useState(null), [lee, ponLee] = useState(false), vivo = useRef(true);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
   async function abre(ean) {
     ponC(false); ponA(""); ponD(ean);
@@ -97,7 +98,7 @@ export default function Codigo({ f, slot, cerrar, vuelve }) {
       {aviso && <div className="avisop" role="status"><p>{aviso.t}</p>{aviso.ean && <p><button type="button" className="enlace" onClick={() => abre(aviso.ean)}>Probar otra vez</button><button type="button" className="enlace" onClick={() => ponP({ ean: aviso.ean, n: "", nuevo: true, aMano: true })}>Poner yo los valores</button></p>}</div>}
       {!busca && <><label className={(camara ? "sec" : "pri") + " ancho saca"}><Camera size={18} strokeWidth={1.6} />{lee ? "Leyendo la foto…" : "Hacer una foto al código"}<input type="file" accept="image/*" capture="environment" className="oculto" disabled={lee} onChange={foto} /></label>
         <form className="numeros2" onSubmit={(e) => { e.preventDefault(); if (ean) abre(ean); }}><label>O escribe los números<input id="ean" inputMode="numeric" autoComplete="off" value={d} onChange={(e) => ponD(e.target.value.replace(/[^\d\s-]/g, "").slice(0, 20))} placeholder="Los de debajo de las barras" /></label><button type="submit" className="sec" disabled={!ean}>Buscar</button></form>
-        {DIRECTO && !camara && <button type="button" className="enlace" onClick={() => { ponA(""); ponC(true); }}>Abrir la cámara</button>}
+        {puede && !camara && <button type="button" className="enlace" onClick={() => { ponA(""); ponC(true); }}>Abrir la cámara</button>}
         {!ean && largo >= 12 && <p className="ojo chico">Hay algún número mal: repásalos.</p>}</>}
       <Credito />
     </Hoja>
@@ -125,7 +126,7 @@ function Producto({ de, f, slot: s0, cerrar, vuelve }) {
         <Chips label="Cómo se mide" v={ml} pon={ponMl} ops={[[false, "Por 100 g"], [true, "Por 100 ml"]]} />
         <div className="dos">{MACROS.map((k) => <Casilla key={k} id={"pr-" + k} n={ETI[k]} v={v[k]} pon={(y) => pon({ ...v, [k]: y })} />)}</div>
         {mal ? <p className="ojo chico">Hay un valor imposible para 100 {u}.</p> : sabe.kcal === undefined ? <p className="flojo chico">Hacen falta al menos las calorías.</p> : !cuadra(m) ? <p className="ojo chico">Por lo demás saldrían unas {Math.round((m.p * 4) + (m.c * 4) + (m.g * 9) + (m.fib || 0) * 2)} kcal. Si la etiqueta pone {sabe.kcal}, déjalo.</p> : faltan(sabe).length > 0 && <p className="flojo chico">Lo que dejes en blanco no cuenta como cero: queda sin saber.</p>}</>}
-      <label className="peso cuanto"><input id="pr-g" inputMode="decimal" value={gr} aria-label={`Cantidad en ${ml ? "mililitros" : "gramos"}`} onFocus={(e) => e.target.select()} onChange={(e) => ponG(e.target.value)} />{u}</label>
+      <label className="peso cuanto"><input id="pr-gr" inputMode="decimal" value={gr} aria-label={`Cantidad en ${ml ? "mililitros" : "gramos"}`} onFocus={(e) => e.target.select()} onChange={(e) => ponG(e.target.value)} />{u}</label>
       {(de.racion && de.racion !== 100) && <Chips label="Cantidad" v={g} pon={(y) => ponG(String(y).replace(".", ","))} ops={[[de.racion, `1 ración, ${String(de.racion).replace(".", ",")} ${u}`], [de.racion * 2, "2 raciones"], [100, `100 ${u}`]]} />}
       {sabe.kcal !== undefined && !mal && g > 0 && <p className="sale" aria-live="polite"><b>{x.kcal.toLocaleString("es-ES")}</b> kcal<small>{[["p", "de proteína"], ["c", "de hidratos"], ["g", "de grasa"]].filter(([k]) => x[k] !== undefined).map(([k, t]) => `${Math.round(x[k])} g ${t}`).join(", ")}</small></p>}
       {!toca && <button type="button" className="enlace" onClick={() => ponT(true)}>Cambiar los valores</button>}

@@ -10,8 +10,8 @@ import "./guerrero.css";
 
 const series = (v) => (v?.ejercicios || []).reduce((a, e) => a + e.series.filter((s) => s.ok).length, 0);
 
-export default function Guerrero({ R, hoy, donde = "" }) {
-  const vivo = donde === "vivo", local = useLocal(), g = val(R, "cfg/guerrero", {}), N = nivel(R), como = animo(R, hoy), lienzo = useRef(null), ef = useRef(null), el = useRef(null), puesta = useRef(null), sitio = useRef(null), [grito, ponG] = useState(null);
+export default function Guerrero({ R, hoy, donde = "", solo }) {
+  const vivo = donde === "vivo", local = useLocal(), g = val(R, "cfg/guerrero", {}), N = nivel(R), como = animo(R, hoy), lienzo = useRef(null), ef = useRef(null), el = useRef(null), puesta = useRef(null), sitio = useRef(null), [grito, ponG] = useState(null), [saluda, ponS] = useState(false);
   // Lo ganado se guarda solo. `t` sube con el nivel, así que un aparato atrasado no puede bajarlo.
   const nuevas = JSON.stringify(semanasNuevas(R, hoy));
   useEffect(() => { const o = Object.entries(JSON.parse(nuevas)).map(([k, v]) => [k, { v, t: 1 }]); if (o.length) siembra(Object.fromEntries(o)); }, [nuevas]);
@@ -39,8 +39,11 @@ export default function Guerrero({ R, hoy, donde = "" }) {
   }, [!g.fuera, N.n]);
   useEffect(() => () => { el.current?.fin(true); el.current = null; }, [!g.fuera]);
   useEffect(() => { if (grito === null) return; const t = setTimeout(() => ponG(null), 4200); return () => clearTimeout(t); }, [grito]);
+  // «Este eres tú» sale solo en Hoy y sin otra hoja abierta, nunca encima de la puesta en marcha
+  const falta = !g.fuera && !g.nombre && (DEMO || (local.casa && local.sync === "ok")) && !local.sinNombre && !donde && !!solo;
+  useEffect(() => { if (!falta) return ponS(false); const t = setInterval(() => { if (!document.querySelector(".velo")) { ponS(true); clearInterval(t); } }, 1200); return () => clearInterval(t); }, [falta]);
   if (g.fuera) return null;
   return <><canvas ref={lienzo} className={"guerrero" + (donde && " en-" + donde)} aria-hidden="true" /><canvas ref={ef} className="guerrero-ki" aria-hidden="true" />
     {grito !== null && <p className="sube-nivel" role="status"><small>{g.nombre || "Tu guerrero"} ya es</small>{["Novato", "Aprendiz", "Guerrero", "Maestro", "Leyenda"][grito]}</p>}
-    {!g.nombre && (DEMO || local.casa && local.sync === "ok") && !local.sinNombre && !donde && <Nombre R={R} cerrar={() => ponLocal({ sinNombre: true })} />}</>;
+    {falta && saluda && <Nombre R={R} cerrar={() => ponLocal({ sinNombre: true })} />}</>;
 }

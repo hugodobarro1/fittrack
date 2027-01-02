@@ -1,7 +1,7 @@
 // El entreno en marcha, sin pantalla ni guardado: reciben los registros y devuelven lo que cambia.
 // Lo usan la app y el servidor, que es quien hace los cambios que se piden desde la tele.
 import { lista, nuevoId, val } from "./registros.js";
-import { cinta, ejercicio, LIBRE, pauta, planEntreno, tramoDe } from "./motor.js";
+import { cinta, ejercicio, LIBRE, pauta, planEntreno, SIN_FALLO, tramoDe } from "./motor.js";
 import { guardable } from "./catalogo.js";
 import { enSegundos } from "../data/ejercicios.js";
 import { iso } from "./fecha.js";
@@ -10,7 +10,7 @@ import { cuenta, puntua } from "./tipos.js";
 import { rampa } from "./discos.js";
 
 export const ultimaVez = (R, ej) => {
-  const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))[0];
   return s?.ejercicios.find((e) => e.n === ej).series || null;
 };
 // La serie del último día con la que se compara esta: la primera de trabajo con la primera de trabajo, aunque uno de los dos días llevara más calentamiento.
@@ -18,7 +18,7 @@ export function laAnterior(R, e, si) {
   const t = e.series[si].t, igual = (s) => (cuenta({ t }) ? cuenta(s) : s.t === t), l = (ultimaVez(R, e.n) || []).filter(igual), i = e.series.slice(0, si).filter(igual).length;
   return cuenta({ t }) ? l[Math.min(i, l.length - 1)] : l[i];
 }
-export const queBusca = (t, P) => (t === "aprox" ? "Para entrar en calor" : t === "baja" ? "Hasta donde llegues" : `Busca entre ${P.reps[0]} y ${P.reps[1]} repeticiones`);
+export const queBusca = (t, P, n) => (t === "aprox" ? "Para entrar en calor" : t === "baja" ? "Hasta donde llegues" : `Busca entre ${P.reps[0]} y ${P.reps[1]} ${enSegundos(n) ? "segundos" : "repeticiones"}`);
 export const notaAnterior = (R, ej) => lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))[0]?.ejercicios.find((e) => e.n === ej).nota || "";
 // Lo que te suelta el guerrero en la cuenta atrás, por nivel: con marca (la primera frase la hace `reta` con tu dato) y la primera vez.
 // El nivel que no está aquí no tiene planos: sigue con la cuenta de siempre.
@@ -71,12 +71,15 @@ export function luegoDe(v, ei, si) {
   const luego = v.ejercicios.findIndex((x, i) => i > ei && falta(x)), sig = luego >= 0 ? luego : v.ejercicios.findIndex(falta);
   return sig >= 0 ? { ej: sig, para: true } : { ej: v.ej, para: false };
 }
+// Lo que dura de verdad: más de media hora sin hacer nada es que se quedó abierto (se fue, o se olvidó de guardar) y no cuenta.
+const rato = (v, ahora) => { const x = ahora - (v.ult || v.ini); return x > 18e5 ? 0 : Math.max(0, x); };
+export const minutosDe = (v, ahora = Date.now()) => Math.max(1, Math.round((v.ult ? (v.lleva || 0) + rato(v, ahora) : ahora - v.ini) / 6e4));
 export function serie(R, ei, si, dato) {
   const v = structuredClone(val(R, "vivo")), e = v.ejercicios[ei], s = e.series[si];
   const sug = sugiere(R, e.n, si);
   Object.assign(s, dato);
   if (dato.ok) {
-    v.hecha = [ei, si]; v.cal = true;
+    v.hecha = [ei, si]; v.cal = true; const ya = Date.now(); v.lleva = (v.lleva || 0) + rato(v, ya); v.ult = ya;
     s.kg ??= sug.kg ?? 0; s.reps ??= sug.reps;
     const { ej, para } = luegoDe(v, ei, si), [a, b] = grupo(v, ei);
     v.total = (s.t === "aprox" ? 60 : Math.max(...v.ejercicios.slice(a, b + 1).map((x) => x.pausa || 90))) * 1000;
@@ -116,6 +119,22 @@ export const ponCalentar = cambia((v, ei, R) => {
   const l = calentar(R, v, ei), e = v.ejercicios[ei]; if (!l.length) return false;
   e.series = [...l.map((x) => ({ ...vacia("aprox"), ...x })), ...e.series.filter((s) => s.t !== "aprox")];
 });
+// Lo que falta de un ejercicio se quita, o se hace con otro. Lo hecho se queda; lo que no se hizo no se guarda, así que no baja ningún peso.
+function aparta(v, ei, otro) {
+  const e = v.ejercicios[ei], ok = e.series.filter((s) => s.ok), pon = [...(ok.length ? [{ ...e, series: ok }] : []), ...(otro ? [otro] : [])];
+  if (ok.length === e.series.length || pon.length + v.ejercicios.length < 2) return false;
+  const m = (p) => (!p || p[0] < ei ? p : p[0] > ei ? [p[0] + pon.length - 1, p[1]] : ok.length ? [ei, e.series.slice(0, p[1]).filter((s) => s.ok).length] : null);
+  v.hecha = m(v.hecha) || null; v.ronda = (v.ronda || []).map(m).filter(Boolean);
+  if (otro && e.junto) { otro.junto = true; delete pon[0].junto; pon.at(-1).junto = true; } else if (!pon.length && !e.junto && ei) delete v.ejercicios[ei - 1].junto;
+  v.ejercicios.splice(ei, 1, ...pon);
+  const i = v.ejercicios.findIndex((x, k) => k >= ei && falta(x)); v.ej = i >= 0 ? i : Math.max(0, v.ejercicios.findIndex(falta));
+}
+export const quitaEjercicio = cambia((v, ei) => aparta(v, ei));
+export function cambiaEjercicio(R, ei, n) {
+  const v = structuredClone(val(R, "vivo")), e = v?.ejercicios[ei]; if (!e || v.ejercicios.some((x) => x.n === n)) return null;
+  const otro = { n, m: ejercicio(R, n).muscle, pausa: e.pausa, series: e.series.filter((s) => !s.ok).map((s) => vacia(s.t === "tope" && SIN_FALLO.includes(n) ? "dura" : s.t)) };
+  return aparta(v, ei, otro) === false ? null : { ...guardable(n), vivo: v };
+}
 export const junta = cambia((v, i) => { const e = v.ejercicios[i]; if (e.junto) delete e.junto; else e.junto = true; });
 export const anota = cambia((v, ei, t) => { const e = v.ejercicios[ei], n = t.trim().slice(0, 200); if (n === (e.nota || "")) return false; if (n) e.nota = n; else delete e.nota; });
 export const ponPausa = cambia((v, ei, s) => { v.ejercicios[ei].pausa = Math.max(15, Math.min(600, s)); });
@@ -136,15 +155,21 @@ export function bate(R, v, ei, si) {
   return q && !e.series.some((s, i) => i !== si && de(s)) ? q : null;
 }
 export const marcas = (R, ejercicios, rec = records(R)) => ejercicios.filter((e) => rec[e.n] && e.series.some((s) => s.ok !== false && puntua(s) && mejor(s, rec[e.n]))).map((e) => e.n);
+// Hasta la última serie, sin los ratos en que estuvo abierto sin hacer nada.
+export const diaDe = (v) => v.fecha || iso(new Date(v.ini));
 export function termina(R) {
   const v = val(R, "vivo");
-  const ejercicios = v.ejercicios.map((e) => ({ n: e.n, m: e.m, series: e.series.filter((s) => s.ok).map(({ kg, reps, t, rir }) => ({ kg: kg || 0, reps, t, ...(rir === undefined ? {} : { rir }) })), ...(e.nota ? { nota: e.nota } : {}) })).filter((e) => e.series.length);
-  return { vivo: null, ...(ejercicios.length ? { ["sesion/" + nuevoId()]: { nombre: v.nombre, ...(v.rutina ? { rutina: v.rutina } : {}), fecha: iso(new Date(v.ini)), min: Math.max(1, Math.round((Date.now() - v.ini) / 6e4)), ejercicios, marcas: marcas(R, ejercicios) } } : {}) };
+  const ejercicios = v.ejercicios.map((e) => ({ n: e.n, m: e.m, series: e.series.filter((s) => s.ok).map(({ kg, reps, t, rir, i }) => ({ kg: kg || 0, reps, t, ...(rir === undefined ? {} : { rir }), ...(i === undefined ? {} : { i }) })), ...(e.nota ? { nota: e.nota } : {}) })).filter((e) => e.series.length);
+  // La clave sale de cuándo empezó: si el móvil y la tele lo guardan los dos, es el mismo entreno y no dos. Y uno atrasado no pisa al que ya tiene más series.
+  const id = v.ini.toString(36) + "v", series = (l) => l.reduce((a, e) => a + e.series.length, 0), ya = val(R, "sesion/" + id);
+  return { vivo: null, ...(ejercicios.length && !(ya && series(ya.ejercicios) > series(ejercicios)) ? { ["sesion/" + id]: { nombre: v.nombre, ...(v.rutina ? { rutina: v.rutina } : {}), fecha: diaDe(v), min: minutosDe(v), ejercicios, marcas: marcas(R, ejercicios, records(R, id)) } } : {}) };
 }
-export const empiezaCinta = (R) => { const { tramos, rondas, extra } = cinta(R); return { corriendo: { ini: Date.now(), tramos, rondas, extra } }; };
+export const empiezaCinta = (R) => { const { tramos, rondas, extra } = cinta(R); return { corriendo: { id: nuevoId(), ini: Date.now(), tramos, rondas, extra } }; };
 export const pausaCinta = (R) => { const v = val(R, "corriendo"); return { corriendo: v.parado ? { ...v, ini: v.ini + Date.now() - v.parado, parado: null } : { ...v, parado: Date.now() } }; };
-export const saltaTramo = (R) => { const v = val(R, "corriendo"); return { corriendo: { ...v, ini: v.ini - tramoDe(v, Date.now()).quedan * 1000 } }; };
+// Lo saltado se resta: ni suma minutos ni deja la cinta por entera si era de trote.
+export const saltaTramo = (R) => { const v = val(R, "corriendo"), { i, quedan } = tramoDe(v, Date.now()); return { corriendo: { ...v, ini: v.ini - quedan * 1000, saltado: (v.saltado || 0) + quedan, ...(v.tramos[i].t === "corre" && quedan > 5 ? { corta: true } : {}) } }; };
+export const corrido = (v, ahora = Date.now()) => tramoDe(v, ahora).van - (v.saltado || 0);
 export function acabaCinta(R) {
   const v = val(R, "corriendo"), x = tramoDe(v, Date.now());
-  return { corriendo: null, ["cinta/" + nuevoId()]: { fecha: iso(new Date(v.ini)), min: Math.round(x.van / 60), entera: x.fin, plan: `${v.rondas}×${v.tramos.find((t) => t.t === "corre").s / 60}` } };
+  return { corriendo: null, ["cinta/" + (v.id || nuevoId())]: { fecha: iso(new Date(v.ini)), min: Math.round(corrido(v) / 60), entera: x.fin && !v.corta, plan: `${v.rondas}×${v.tramos.find((t) => t.t === "corre").s / 60}` } };
 }

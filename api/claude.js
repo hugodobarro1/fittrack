@@ -22,14 +22,16 @@ export const POST = punto(async (r, b, req) => {
   if (!revisaCharla(b)) return j({ error: "json" }, 400);
   const google = await eventosDe(r, b.casa, R), cliente = new Anthropic(), en = new TextEncoder();
   let vivo = true;
+  const corta = new AbortController(), fuera = () => { vivo = false; corta.abort(); }; // si se va quien pregunta, se deja de gastar
+  req.signal?.addEventListener("abort", () => corta.abort());
   return new Response(new ReadableStream({
     async start(c) {
       const manda = (x) => { if (vivo) c.enqueue(en.encode(JSON.stringify(x) + "\n")); };
       const late = setInterval(() => manda({}), 5000); // mientras piensa, la conexión no se queda muda
-      try { await conversa({ redis: r, R, google, b, manda, cliente, senal: req.signal }); } catch (e) { console.error(e); manda({ e: cual(e, Anthropic) }); }
+      try { await conversa({ redis: r, R, google, b, manda, cliente, senal: corta.signal }); } catch (e) { console.error(e); manda({ e: cual(e, Anthropic) }); }
       clearInterval(late);
       if (vivo) c.close();
     },
-    cancel() { vivo = false; },
+    cancel: fuera,
   }), { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store, no-transform" } });
 }, 4.4e6);

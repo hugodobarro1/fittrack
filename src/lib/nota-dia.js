@@ -1,16 +1,15 @@
 // Una frase con lo que hoy tiene de especial, si no lo dicen ya la cabecera ni los avisos. La calcula la app; si no hay nada, nada.
-import { arranque, bajo, cintas, llevas, metaDia, planEntreno, raciones, sesiones, siguienteSesion, tocaCinta, tocaEntreno } from "./motor.js";
+import { arranque, bajo, choca, cintas, llevas, metaDia, raciones, sesiones, siguienteSesion, tocaCinta, tocaEntreno } from "./motor.js";
 import { enPausa, finPausa } from "./pausa.js";
 import { aMin, iso, lunes, masDias, minDe } from "./fecha.js";
 
 export function notaDia(R, d, items, avisos = []) {
   const hoy = iso(d), man = masDias(hoy, 1), ayer = masDias(hoy, -1), toca = (f) => tocaEntreno(R, f) || tocaCinta(R, f), en = items.find((i) => i.tipo === "entreno" && !i.hecho);
-  if (enPausa(R, hoy) || arranque(R, hoy)) return null;
+  if (enPausa(R, hoy)) return null;
+  const pisa = en?.hora && aMin(en.hora) > minDe(d) && items.find((i) => ["evento", "google"].includes(i.tipo) && choca(R, en, i));
+  if (pisa) return `${pisa.n} coincide con tu entreno.`;
+  if (arranque(R, hoy)) return null;
   if (finPausa(R, hoy) === hoy) return "Hoy vuelves. Empieza suave.";
-  if (en?.hora && aMin(en.hora) > minDe(d)) {
-    const a = aMin(en.hora), b = a + (en.k === "entreno" ? planEntreno(R).F.min || 45 : 30), choca = items.find((i) => ["evento", "google"].includes(i.tipo) && i.hora && aMin(i.hora) < b && (i.fin ? aMin(i.fin) : aMin(i.hora) + 60) > a);
-    if (choca) return `${choca.n} coincide con tu entreno.`;
-  }
   // Por la tarde, con lo anterior marcado: lo que faltará de proteína aunque cene lo previsto.
   const com = items.filter((i) => i.tipo === "comida"), quedan = com.filter((i) => !i.hecho), m = minDe(d);
   if (com.length && m >= 17 * 60 && quedan.length && quedan.every((i) => i.hora && aMin(i.hora) > m)) {

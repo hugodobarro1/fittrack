@@ -1,5 +1,5 @@
 import { DEMO, alEscribir, escribe, estadoLocal, marcaEnviados, pendientes, ponLocal, recibe, todoPendiente } from "./store.js";
-import { lista, val } from "./registros.js";
+import { cabe, lista, val } from "./registros.js";
 import { estado } from "./store.js";
 import { CALENDARIO, calendario, EN_APP, manda, pideVersion } from "./nativa.js";
 
@@ -10,21 +10,25 @@ export async function api(ruta, cuerpo, signal) {
   return j;
 }
 
-// Por dónde iba este aparato, para no bajarse la casa entera cada vez que se abre la app. Va con la huella de lo que tenía en ese momento:
-// si al abrir lo guardado no es exactamente eso (otra pestaña, no dio tiempo a guardar, otra casa), no vale y se lee todo. Una vez al día se lee todo igual.
-const POR = "hoy:por-donde-iba";
-const huella = () => { const s = JSON.stringify(estado()); let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return s.length + "." + (a >>> 0) + "." + (b >>> 0); };
-let apuntado = null;
-function apunta() {
-  const { casa } = estadoLocal(), R = estado();
-  if (!casa || !rev || (apuntado?.R === R && apuntado.rev === rev)) return;
-  try { localStorage.setItem(POR, JSON.stringify({ casa, rev, leido, h: huella() })); apuntado = { R, rev }; } catch { /* sin sitio: se leerá todo */ }
-}
-function retoma() {
-  try { const x = JSON.parse(localStorage.getItem(POR)); if (x && x.casa === estadoLocal().casa && x.rev > 0 && Math.abs(Date.now() - x.leido) < 864e5 && x.h === huella()) { rev = x.rev; leido = x.leido; } } catch { /* se lee todo */ }
+// Lo que no cabe se queda aquí y no para a los demás. Se prueba otra vez al cambiarlo o al abrir la app.
+const noCaben = new Map();
+export const sinSitio = () => (noCaben.size ? Object.entries(pendientes()).filter(([k, r]) => noCaben.get(k) === r.t).length : 0);
+// Lo que va en un viaje: hasta 300 cosas y un millón de letras, que el servidor no traga más.
+function siguiente() {
+  const lote = {}; let n = 0, tam = 0;
+  for (const [k, r] of Object.entries(pendientes())) {
+    if (noCaben.get(k) === r.t) continue;
+    if (!cabe(k, r)) { noCaben.set(k, r.t); continue; }
+    tam += JSON.stringify(r).length;
+    if (n === 300 || (n && tam > 1e6)) return { lote, mas: true };
+    lote[k] = r; n++;
+  }
+  return { lote, mas: false };
 }
 // Con mala cobertura una petición puede quedarse colgada: a los 8 s se deja y se vuelve a probar, con más margen cada vez.
-let enCurso = false, otra = false, rev = 0, leido = 0, novedad = 0, espera = 8e3;
+let enCurso = false, otra = false, rev = 0, novedad = 0, espera = 8e3;
+// Si en esta apertura ya se ha visto lo que hay en la casa: antes de eso no se cierra nada por su cuenta.
+export const alDia = () => DEMO || !estadoLocal().casa || rev > 0;
 export async function sincroniza() {
   const { casa } = estadoLocal();
   if (!casa || DEMO) return;
@@ -34,16 +38,21 @@ export async function sincroniza() {
   try {
     let mas = true;
     while (mas) {
-      const todos = Object.entries(pendientes()), lote = Object.fromEntries(todos.slice(0, 300));
+      // Un aparato que acaba de entrar primero mira lo que hay en la casa y luego manda lo suyo.
+      const { entra } = estadoLocal(), x = entra ? { lote: {}, mas: true } : siguiente(), lote = x.lote;
+      if (entra) rev = 0;
+      const desde = rev;
       corte = AbortSignal.timeout?.(espera);
-      const j = await api("casa", { accion: "sync", casa, desde: rev, cambios: lote }, corte);
+      const j = await api("casa", { accion: "sync", casa, desde, cambios: lote }, corte);
       if (estadoLocal().casa !== casa) { otra = true; break; } // ha cambiado de casa a mitad: esta respuesta ya no es de aquí
+      for (const k of j.llena || []) { noCaben.set(k, lote[k].t); delete lote[k]; }
       marcaEnviados(lote);
-      if (!rev) leido = Date.now();
-      recibe(j.cambios);
+      const faltan = recibe(j.cambios, { enviado: lote, todo: !desde, entra, hora: j.hora });
+      if (Object.entries(j.cambios).some(([k, r]) => r.v === null && /^(evento|gcambio)\//.test(k))) google = 0; // ya está en Google: se vuelve a leer, o desaparecería de aquí un rato
+      if (entra) ponLocal({ entra: null });
       if (rev && j.rev !== rev) novedad = Date.now();
       rev = j.rev;
-      mas = todos.length > 300;
+      mas = x.mas || faltan;
     }
     espera = 8e3;
     if (estadoLocal().sync !== "ok" || estadoLocal().falla) ponLocal({ sync: "ok", falla: null });
@@ -70,7 +79,7 @@ export async function creaCasa() {
   ponLocal({ casa: j.casa });
   await sincroniza();
 }
-export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa }); await sincroniza(); }
+export async function entraEnCasa(casa) { rev = 0; ponLocal({ casa, ...(estadoLocal().casa ? {} : { entra: Date.now() }) }); await sincroniza(); }
 
 // Con la app de Android, quien habla con Google es el móvil: se le pide una vuelta y luego se lee lo que ha dejado en el servidor.
 let google = 0;
@@ -84,6 +93,7 @@ async function vueltaMovil(que, x) {
 }
 export async function leeGoogle(forzar, cada = 10 * 60e3, [que, x] = ["calendariolee"]) {
   const { casa } = estadoLocal(), cfg = val(estado(), "cfg/google");
+  if (!cfg && casa && !DEMO && estadoLocal().google) ponLocal({ google: null, googleError: null }); // se ha quitado desde otro aparato
   if (!cfg || !casa || DEMO) return;
   const mio = cfg.movil && (await puente()); // leer el propio móvil no cuesta nada: se mira más a menudo
   if (!forzar && Date.now() - google < (mio ? Math.min(cada, 60e3) : cada)) return;
@@ -117,14 +127,12 @@ export function arranca() {
   if (estadoLocal().falla) ponLocal({ falla: null }); // lo de la otra vez no cuenta
   let t;
   alEscribir(() => { clearTimeout(t); t = setTimeout(sincroniza, 400); });
-  retoma();
-  const vuelta = () => { if (document.visibilityState === "visible") { ultima = Date.now(); sincroniza(); leeGoogle(); } else apunta(); };
+  const vuelta = () => { if (document.visibilityState === "visible") { ultima = Date.now(); sincroniza(); leeGoogle(); } };
   // Rápido mientras alguien usa la casa y tranquilo si no: una tele encendida todo el día no gasta el plan gratis.
   let toque = Date.now(), ultima = 0;
   ["pointerdown", "keydown"].forEach((e) => addEventListener(e, () => { toque = Date.now(); }, { passive: true }));
   setInterval(() => { const cada = Date.now() - Math.max(toque, novedad) < 3 * 60e3 ? 3500 : 20e3; if (Date.now() - ultima >= cada && document.visibilityState === "visible") vuelta(); }, 1000);
   addEventListener("visibilitychange", vuelta);
   addEventListener("online", vuelta);
-  addEventListener("pagehide", apunta);
   vuelta();
 }

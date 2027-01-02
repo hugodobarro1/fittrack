@@ -14,7 +14,7 @@ function almacen() {
     hset: (k, o) => { for (const f in o) h(k).set(f, o[f]); return 1; }, hsetnx: (k, f, v) => (h(k).has(f) ? 0 : (h(k).set(f, v), 1)), hlen: (k) => m.get(k)?.size || 0, hexists: (k, f) => +h(k).has(f), hkeys: (k) => [...h(k).keys()], hdel: (k, ...f) => f.filter((x) => h(k).delete(x)).length, hgetall: (k) => [...(m.get(k) || [])].flat(), hget: (k, f) => h(k).get(f) ?? null,
     eval(_g, [kh, kr], [d, c, ...a]) {
       const c0 = h(kh), antes = +m.get(kr) || 0, uso = []; let rev = antes; n.ordenes++; d = +d;
-      if (+c) { n.ordenes++; let nuevas = false; for (let i = 0; i < a.length; i += 3) { const [k, t, v] = a.slice(i, i + 3), x = c0.get(k)?.match(/^(\d+)\|\d+\|([\s\S]*)$/); nuevas ||= !x; if (!x || +t > +x[1] || (+t === +x[1] && v > x[2])) uso.push(k, `${t}|${antes + 1}|${v}`); } if (nuevas) n.ordenes++; }
+      if (+c) { n.ordenes++; let nuevas = false; for (let i = 0; i < a.length; i += 3) { const [k, t, v] = a.slice(i, i + 3), x = c0.get(k)?.match(/^(\d+)\|\d+\|([\s\S]*)$/); nuevas ||= !x; if (!x || +t > +x[1] || (+t === +x[1] && +t > 1 && v > x[2])) uso.push(k, `${t}|${antes + 1}|${v}`); } if (nuevas) n.ordenes++; }
       if (uso.length) { rev++; n.ordenes += 2; for (let i = 0; i < uso.length; i += 2) c0.set(uso[i], uso[i + 1]); m.set(kr, String(rev)); }
       if (d === antes) return [String(rev), ...uso];
       if (d === rev) return [String(rev)];
@@ -43,7 +43,7 @@ describe("lo que cuesta cada vuelta", () => {
   });
   it("abrir la app no relee la casa si la función la tiene al día", async () => {
     const x = await r.cuesta(() => a.sync(casa, 0)), y = await r.cuesta(() => a.sync(casa, 0));
-    expect(Object.keys(x.x.cambios)).toHaveLength(50); expect(y.x).toEqual(x.x); expect([y.ordenes, y.sale < 50]).toEqual([1, true]);
+    expect(Object.keys(x.x.cambios)).toHaveLength(50); expect(y.x).toEqual({ ...x.x, hora: y.x.hora }); expect([y.ordenes, y.sale < 50]).toEqual([1, true]);
   });
   it("tele: sin novedad, una orden con casa y calendario; Spotify, ninguna", async () => {
     await a.sync(casa, 1, { "cfg/google": { t: 1e12, v: { movil: 1 } }, "cfg/spotify": { t: 1e12, v: { si: true } } });
@@ -73,7 +73,7 @@ describe("ahorrar no pierde ni pisa nada", () => {
   });
   it("un aparato que va por detrás, por delante o en otra cuenta se pone al día entero", async () => {
     await a.sync(casa, 1, { "x/0": { t: 1e12 + 1, v: null } });
-    expect(await a.sync(casa, 1)).toEqual({ rev: 2, cambios: { "x/0": { t: 1e12 + 1, v: null } } });
+    expect(await a.sync(casa, 1)).toMatchObject({ rev: 2, cambios: { "x/0": { t: 1e12 + 1, v: null } } });
     expect(Object.keys((await a.sync(casa, 99)).cambios)).toHaveLength(50);
   });
   it("la base vieja no resucita lo borrado ni tapa lo nuevo, y una rota se ignora", async () => {
@@ -117,19 +117,9 @@ describe("el aparato", () => {
     const { Y, S } = await abre(); await espera(150); const R = S.estado(), L = S.estadoLocal(), n = disco.escritas; expect(Object.keys(R)).toHaveLength(50);
     await Y.sincroniza(); await espera(150); expect(pet.at(-1).desde).toBe(1); expect([S.estado() === R, S.estadoLocal() === L, disco.escritas - n]).toEqual([true, true, 0]);
   });
-  it("al abrir sigue por donde iba, y trae lo que pasó mientras", async () => {
-    await abre(); await esconde(); await a.sync(casa, 1, { "x/0": { t: 1e12 + 1, v: null }, "n/1": { t: 1e12, v: 7 } });
-    const { S } = await abre(); expect(pet[0].desde).toBe(1); expect([S.estado()["x/0"].v, S.estado()["n/1"].v]).toEqual([null, 7]);
-  });
-  it("si lo guardado no es lo que tenía, es de otra casa o ha pasado un día, lo lee todo", async () => {
-    await abre(); await esconde(); const k = "hoy:casa", bueno = disco.get(k), por = disco.get("hoy:por-donde-iba");
-    const x = JSON.parse(bueno); delete x["x/7"]; disco.set(k, JSON.stringify(x)); let p = await abre(); expect(pet[0].desde).toBe(0); expect(p.S.estado()["x/7"].v).toEqual({ a: 1 });
-    for (const mal of [{ casa: "f".repeat(32) }, { leido: Date.now() - 864e5 - 1 }]) { disco.set(k, bueno); disco.set("hoy:por-donde-iba", JSON.stringify({ ...JSON.parse(por), ...mal })); await abre(); expect(pet[0].desde).toBe(0); }
-    disco.set(k, bueno); disco.set("hoy:por-donde-iba", por); await abre(); expect(pet[0].desde).toBe(1);
-  });
-  it("lo escrito sin conexión sale al volver aunque siga por donde iba", async () => {
+  it("lo escrito sin conexión sale al volver a abrir", async () => {
     const { S } = await abre(); await espera(150); vi.stubGlobal("fetch", async () => { throw new Error("sin red"); }); S.escribe({ "x/2": "mío" }); await esconde();
-    await abre(); expect(pet[0]).toMatchObject({ desde: 1, cambios: { "x/2": { v: "mío" } } }); expect((await (await funcion()).leeCasa(r, casa))["x/2"].v).toBe("mío");
+    await abre(); expect(pet[0]).toMatchObject({ desde: 0, cambios: { "x/2": { v: "mío" } } }); expect((await (await funcion()).leeCasa(r, casa))["x/2"].v).toBe("mío");
   });
   it("si cambias de casa a mitad de una pregunta, la respuesta vieja no cuenta", async () => {
     const { Y, S } = await abre(), otra = "e".repeat(32); r.m.get("casas").add(a.huellaDe(otra)); await a.sync(otra, 0, { "o/1": { t: 1, v: 1 } });

@@ -33,7 +33,19 @@ async function anota(redis, d, usd, quien, nuevo) {
   await Promise.all([redis.incrbyfloat("gasto:" + f, usd), redis.incrbyfloat("gasto:" + m, usd), redis.hincrbyfloat(por, quien + ":usd", usd), nuevo && redis.hincrby(por, quien + ":n", 1)]);
   await Promise.all([redis.expire("gasto:" + f, 3 * 86400), redis.expire("gasto:" + m, 400 * 86400), redis.expire(por, 400 * 86400)]);
 }
-const lleno = async (redis, d) => { const g = await gasto(redis, d); return g.mes >= g.topeMes ? "tope-mes" : g.dia >= g.topeDia ? "tope-dia" : null; };
+// Antes de cada llamada se aparta lo que podría costar: dos a la vez se ven la una a la otra y no pasan juntas el tope.
+// Lo apartado se devuelve al acabar. Si el servidor muere a medias, caduca solo: no deja el tope gastado para todo el día.
+const VA = "gasto:va", CADUCA = 330; // algo más de lo que puede durar api/claude.js
+async function aparta(redis, d, modelo, tope) {
+  const usd = cuesta({ cache_creation_input_tokens: 30000, output_tokens: tope }, modelo), va = +(await redis.incrbyfloat(VA, usd)) || 0;
+  await redis.expire(VA, CADUCA);
+  const devuelve = () => redis.incrbyfloat(VA, -usd), otras = Math.max(0, va - usd), g = await gasto(redis, d);
+  const e = g.mes >= g.topeMes ? "tope-mes" : g.dia >= g.topeDia ? "tope-dia" : g.mes + otras >= g.topeMes || g.dia + otras >= g.topeDia ? "claude-ocupado" : null;
+  if (e) await devuelve();
+  return { e, devuelve };
+}
+// Lo de una respuesta cortada también se cobra. El recuento de salida llega al final: hasta entonces, a ojo por lo escrito.
+const aMedias = (m) => m?.usage && { ...m.usage, output_tokens: Math.max(m.usage.output_tokens || 0, Math.ceil(JSON.stringify(m.content || "").length / 3)) };
 
 const FOTO = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 export function revisaCharla(b) {
@@ -66,17 +78,22 @@ export async function conversa({ redis, R, google = [], b, manda, cliente, ahora
   entra();
 
   for (let v = 0, fallos = 0, nuevo = true; v < VUELTAS; v++) {
-    const e = await lleno(redis, d);
+    if (senal?.aborted) return; // ya no hay nadie al otro lado: seguir solo gastaría
+    const { e, devuelve } = await aparta(redis, d, fijo.model, fijo.max_tokens);
     if (e) return manda({ e });
-    let abierto = false, m;
-    const s = cliente.beta.messages.stream({ ...fijo, messages }, { signal: senal });
-    s.on("text", (t) => { if (!abierto) { abierto = true; manda({ nuevo: 1 }); } manda({ t }); });
-    try { m = await s.finalMessage(); } catch (e) {
-      if (e instanceof (await import("@anthropic-ai/sdk")).APIError || senal?.aborted || abierto || fallos++ > 1) throw e;
+    let abierto = false, m, s;
+    try {
+      s = cliente.beta.messages.stream({ ...fijo, messages }, { signal: senal });
+      s.on("text", (t) => { if (!abierto) { abierto = true; manda({ nuevo: 1 }); } manda({ t }); });
+      m = await s.finalMessage();
+      const usd = cuesta(m.usage, m.model || fijo.model); total += usd;
+      await anota(redis, d, usd, id, nuevo); nuevo = false;
+    } catch (e) {
+      const u = !m && aMedias(s?.currentMessage);
+      if (u) { const usd = cuesta(u, fijo.model); total += usd; await anota(redis, d, usd, id, nuevo); nuevo = false; }
+      if (e instanceof (await import("@anthropic-ai/sdk")).APIError || senal?.aborted || abierto || m || fallos++ > 1) throw e;
       continue;
-    }
-    const usd = cuesta(m.usage, m.model || fijo.model); total += usd;
-    await anota(redis, d, usd, id, nuevo); nuevo = false;
+    } finally { await devuelve(); }
     if (m.stop_reason === "refusal") return manda({ e: "negado" });
     if (m.stop_reason === "max_tokens") return manda({ e: "cortado" });
     if (m.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: m.content }); continue; }
@@ -84,12 +101,12 @@ export async function conversa({ redis, R, google = [], b, manda, cliente, ahora
     messages.push({ role: "assistant", content: m.content });
     const salidas = []; let a = null;
     for (const x of m.content.filter((x) => x.type === "tool_use")) {
-      const r = fijo.tools.some((h) => h.name === x.name) ? usa(x.name, x.input, R, { hoy, google }) : { texto: "No tienes esa herramienta.", error: true };
+      const r = !fijo.tools.some((h) => h.name === x.name) ? { texto: "No tienes esa herramienta.", error: true } : x.name === "pasa" && x.input?.a === id ? { texto: "Ese eres tú: contéstale.", error: true } : usa(x.name, x.input, R, { hoy, google });
       if (r.cambios) {
         R = fusiona(R, Object.fromEntries(Object.entries(r.cambios).map(([k, w]) => [k, { v: w, t: Math.max(d.getTime(), (R[k]?.t || 0) + 1) }])));
         hecho.push(r.dicho); manda({ c: r.cambios, dicho: r.dicho });
       }
-      if (x.name === "pasa" && !r.error && x.input.a !== id) a = x.input;
+      if (x.name === "pasa" && !r.error) a = x.input;
       salidas.push({ type: "tool_result", tool_use_id: x.id, content: r.texto, ...(r.error ? { is_error: true } : {}) });
     }
     if (a) { id = a.a; nota = a.nota || ""; pases++; nuevo = true; manda({ borra: 1 }); entra(); continue; }
@@ -100,12 +117,17 @@ export async function conversa({ redis, R, google = [], b, manda, cliente, ahora
 
 // Al acabar una conversación: la resume y pone la memoria al día. Devuelve los cambios; los guarda la app.
 export async function ordena({ redis, R, b, cliente, ahora = () => new Date() }) {
-  const d = ahora(), hoy = iso(d), e = await lleno(redis, d);
+  const d = ahora(), hoy = iso(d);
+  if ((val(R, "hilo/resumen")?.hasta || 0) >= b.hasta || !(await redis.set("ordena:" + b.hasta, "1", { nx: true, ex: 120 }))) return { c: null }; // otro aparato ya la ha ordenado, o está en ello: dos veces duplicaría recuerdos
+  const { e, devuelve } = await aparta(redis, d, ARCHIVO.modelo, 8000);
   if (e) return { e };
   const notas = memoria(R).map((m) => `- [${m.id}] (${m.de}${m.fijo || m.mio ? ", no se toca" : ""}) ${m.t}`).join("\n") || "Nada todavía.";
   const texto = `<recuerdan>\n${notas}\n</recuerdan>\n<resumen_anterior>\n${val(R, "hilo/resumen")?.t || "No hay."}\n</resumen_anterior>\n<conversacion>\n${b.mensajes.map((m) => `${m.de === "yo" ? "ÉL" : AGENTES[m.con]?.n || "EQUIPO"}: ${m.t}`).join("\n")}\n</conversacion>`;
-  const m = await cliente.messages.create({ model: ARCHIVO.modelo, max_tokens: 8000, output_config: { effort: ARCHIVO.esfuerzo }, system: ARCHIVO.papel, tools: [ORDENA], tool_choice: { type: "tool", name: "ordena" }, messages: [{ role: "user", content: texto }] });
-  await anota(redis, d, cuesta(m.usage, m.model || ARCHIVO.modelo), "memoria", true);
+  let m;
+  try {
+    m = await cliente.messages.create({ model: ARCHIVO.modelo, max_tokens: 8000, output_config: { effort: ARCHIVO.esfuerzo }, system: ARCHIVO.papel, tools: [ORDENA], tool_choice: { type: "tool", name: "ordena" }, messages: [{ role: "user", content: texto }] });
+    await anota(redis, d, cuesta(m.usage, m.model || ARCHIVO.modelo), "memoria", true);
+  } finally { await devuelve(); }
   const x = m.stop_reason === "tool_use" && m.content.find((x) => x.type === "tool_use")?.input;
   return { c: x ? aplicaOrden(R, x, { hoy, hasta: b.hasta }) : null };
 }

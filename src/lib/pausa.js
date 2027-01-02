@@ -17,7 +17,7 @@ export const nuevo = (R) => !!lee(R).cero && !!lee(R).on; // aún no había empe
 export function finPausa(R, hoy) { const c = lee(R); return [...(c.hist || []).map((x) => x[1]), c.on && c.hasta && c.hasta <= hoy ? c.hasta : ""].sort().at(-1) || ""; }
 export const mayor = (a, b) => ((a || "") > (b || "") ? a : b || "");
 
-const cierra = (c, f) => ({ on: false, inicio: c.cero ? f : c.inicio || null, hist: [...(c.hist || []), ...(f > c.desde ? [[c.desde, f]] : [])].slice(-20) });
+const cierra = (c, f) => ({ on: false, inicio: c.cero && f > c.desde ? f : c.inicio || null, hist: [...(c.hist || []), ...(f > c.desde ? [[c.desde, f]] : [])].slice(-20) });
 export function pausa(R, hoy, hasta = null) {
   let c = lee(R);
   if (hasta && hasta <= hoy) hasta = null;

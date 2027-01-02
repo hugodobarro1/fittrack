@@ -17,11 +17,11 @@ function useConexion() {
   const { casa, claudeDesde } = useLocal(), [d, pon] = useState(null), lista = d?.lista;
   useEffect(() => {
     if (!casa) return;
-    const mira = () => !document.hidden && api("permiso/conexion", { casa }).then((x) => { pon(x); if (x.lista) ponLocal({ claudeDesde: null }); }, () => {});
+    const mira = () => !document.hidden && api("permiso/conexion", { casa }).then((x) => { pon(x); if (x.lista) ponLocal({ claudeDesde: null }); }, () => pon((d) => d || { mal: true }));
     mira();
     const t = setInterval(() => { if (claudeDesde && Date.now() - claudeDesde < RATO) mira(); }, 4000);
-    document.addEventListener("visibilitychange", mira);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", mira); };
+    document.addEventListener("visibilitychange", mira); addEventListener("online", mira);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", mira); removeEventListener("online", mira); };
   }, [casa, claudeDesde]);
   return [d, pon, !!claudeDesde && !lista && Date.now() - claudeDesde < RATO];
 }
@@ -46,7 +46,8 @@ function Conectar({ d, esperando }) {
   const L = useLocal(), [esp, ponE] = useState(false), [otra, ponO] = useState(false);
   const abre = (ya) => async () => { ponE(true); await abreClaude(L.casa, ya); ponE(false); };
   return <>
-    <button type="button" className="pri" style={{ margin: "14px 0" }} disabled={esp || !d} onClick={abre(d?.ya)}>{esp ? "Abriendo…" : esperando ? "Abrir Claude otra vez" : "Conectar con Claude"}</button>
+    <button type="button" className="pri" style={{ margin: "14px 0" }} disabled={esp || !d || d.mal} onClick={abre(d?.ya)}>{esp ? "Abriendo…" : esperando ? "Abrir Claude otra vez" : "Conectar con Claude"}</button>
+    {d?.mal && <p className="flojo">No hay conexión. En cuanto vuelva, podrás conectar.</p>}
     <p className="flojo">{d?.ya ? "En Claude, toca Hoy y pulsa Conectar." : "Claude se abre con todo relleno: pulsa Añadir y, si te lo pide, Conectar y Autorizar."}{esperando && " Cuando acabes, esto se marca solo."}</p>
     <p className="flojo chico">Podrá ver y cambiar tus comidas, entrenos, agenda y compra, pero no la conexión con Google ni tu enlace de acceso. Lo que cambie se puede deshacer.</p>
     <button type="button" className="enlace" aria-expanded={otra} onClick={() => ponO(!otra)}>Tengo un código, o algo no sale</button>
@@ -82,6 +83,6 @@ export function AutorizaClaude({ codigo }) {
   if (!L.casa) return <Hoja titulo="Tu cuenta de Claude" cerrar={cerrar}><SinCasa /></Hoja>;
   if (hecho) return <Hoja titulo="Autorizado" cerrar={cerrar}><p className="bien"><CircleCheck size={18} /> Ya está</p><p>Vuelve a la página de Claude: termina sola.</p></Hoja>;
   return <Hoja titulo="¿Conectar con Claude?" cerrar={cerrar} pie={mia && <button type="button" className="pri" onClick={si}>Sí, autorizar</button>}>
-    {mia ? <><p className="codigo">{codigo.slice(0, 3)} {codigo.slice(3)}</p><p>Comprueba que es el número que has visto en la página de Claude. Podrá ver y cambiar tus comidas, entrenos, agenda y compra.</p></>
+    {mia ? <><p className="codigo cifras6">{codigo.slice(0, 3)} {codigo.slice(3)}</p><p>Comprueba que es el número que has visto en la página de Claude. Podrá ver y cambiar tus comidas, entrenos, agenda y compra.</p></>
       : <><p>Si acabas de pulsar Conectar en Claude, escribe el código que sale en su página. Si no has sido tú, cierra esto.</p><Codigo alAcabar={() => ponH(true)} /></>}</Hoja>;
 }

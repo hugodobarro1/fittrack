@@ -136,12 +136,12 @@ export function cesta(R, t, l, res, toques = {}) {
   const T = TIENDAS[t], lineas = [], faltan = [], ofertas = [];
   for (const x of l) {
     const ps = res[x.clave] || [], ops = ordena(x, ps), mia = val(R, claveEleccion(t, x));
-    const fijo = mia && ps.find((p) => p.id === mia.id), q = toques[x.clave];
+    const fijo = mia && ps.find((p) => p.id === mia.id && p.precio > 0), q = toques[x.clave];
     const suyo = fijo ? { p: fijo, n: cuantos(x, fijo), e: coste(fijo, cuantos(x, fijo)) } : ops[0], dicho = val(R, claveOferta(t, x));
     if (!suyo) { faltan.push(x); continue; }
     const o = (dicho?.si && ops.find((y) => y.p.id === dicho.id && y.p.precio === dicho.precio)) || suyo, n = q ?? o.n, of = n > 0 && oferta(x, o, ops, dicho);
     if (of) ofertas.push(of);
-    lineas.push({ x, p: o.p, n, e: coste(o.p, n), fijo: !!fijo, ops: ops.map((y) => y.p), otros: parecidos(x, ps) });
+    lineas.push({ x, p: o.p, n, e: coste(o.p, n), fijo: !!fijo, sin: mia && !fijo ? mia.n : undefined, ops: ops.map((y) => y.p), otros: parecidos(x, ps) });
   }
   const van = lineas.filter((y) => y.n > 0), productos = red(van.reduce((a, y) => a + y.e, 0));
   const envio = T.gratis && productos >= T.gratis ? 0 : T.envio;
@@ -155,13 +155,13 @@ const medida = (cant, u) => { const k = llano(u); return k === "kg" ? { g: cant 
 const rebaja = (antes, ahora) => (num(antes) > ahora && ahora > 0 ? { antes: num(antes) } : {});
 export function deMercadona(h) {
   const i = h?.price_instructions;
-  if (!h?.id || !h.display_name || !i) return null;
+  if (!h?.id || !h.display_name || !i || h.published === false || h.status === "temporarily_unavailable") return null; // agotado: el buscador lo sigue enseñando
   const u = { id: String(h.id), n: h.display_name, env: h.packaging || "", img: h.thumbnail || "", url: h.share_url || `https://tienda.mercadona.es/product/${h.id}` };
   if (i.selling_method === 1) { // a granel: el carrito cuenta en kilos y el «precio por unidad» no sirve
     const m = medida(1, i.size_format);
     return { ...u, precio: num(i.bulk_price), ...m, paso: num(i.increment_bunch_amount) || 0.1, min: num(i.min_bunch_amount) || 0.1, peso: true };
   }
-  const m = medida(num(i.unit_size), i.size_format);
+  const m = medida(num(i.unit_size) || num(i.drained_weight), i.size_format); // en algún congelado solo viene el peso escurrido
   if (!m.g && !m.ud && num(i.total_units)) m.ud = num(i.total_units);
   return { ...u, precio: num(i.unit_price), ...rebaja(i.previous_unit_price, num(i.unit_price)), ...(m.g || m.ud ? m : {}), ...(i.approx_size ? { peso: true } : {}) };
 }
@@ -177,11 +177,16 @@ export function deCarrefour(d) {
 // La lista viaja en la dirección: solo números de producto y cantidades. El ayudante (public/hoy-carrito.user.js) la lee y la borra.
 // Carrefour se abre producto a producto, así que va su dirección; Mercadona entiende los números.
 const rutaDe = (p) => p.url?.match(/\/supermercado\/([a-z0-9-]{1,160}\/R-[A-Za-z0-9-]{1,40})\/p/)?.[1];
-export const pase = (c) => c.lineas.filter((y) => y.n > 0).map((y) => [c.t === "carrefour" ? rutaDe(y.p) : y.p.id, y.n]).filter(([p]) => p).map((x) => x.join("*")).join("_");
+// Dos cosas de la lista pueden ser el mismo producto (naranjas y fruta del tiempo): van juntas, porque la tienda pone hasta la cantidad pedida.
+export function pase(c) {
+  const m = new Map();
+  for (const y of c.lineas) { const p = y.n > 0 && (c.t === "carrefour" ? rutaDe(y.p) : y.p.id); if (p) m.set(p, red((m.get(p) || 0) + y.n, 3)); }
+  return [...m].map((x) => x.join("*")).join("_");
+}
 export const WEB = { mercadona: "https://tienda.mercadona.es/", carrefour: "https://www.carrefour.es/supermercado" };
 export const enlace = (c) => `https://tienda.mercadona.es/?hoy=${encodeURIComponent(pase(c))}`;
 // En Android la abre la app instalada (android/), que lleva el ayudante dentro. Si no está puesta, el navegador va a «si no».
 export const conApp = (c, sino) => `intent://carrito?t=${c.t}&l=${encodeURIComponent(pase(c))}#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=${encodeURIComponent(sino)};end`;
 
 // ── El pedido hecho ─────────────────────────────────────────────────────────
-export const pedidoDe = (c, fecha) => ({ "super/pedido": { t: c.t, fecha, total: c.total, l: c.lineas.filter((y) => y.n > 0).map((y) => ({ k: y.x.clave, n: y.x.n, g: Math.round((gramos(y.x, y.p) || 0) * y.n) })) } });
+export const pedidoDe = (c, fecha) => ({ "super/pedido": { t: c.t, fecha, total: c.total, l: c.lineas.filter((y) => y.n > 0).map((y) => ({ k: y.x.clave, n: y.x.n, g: Math.round((gramos(y.x, y.p) || ALIMENTOS[y.x.id]?.env.g || 0) * y.n) })) } });
