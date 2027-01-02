@@ -261,7 +261,7 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
   ve.forEach((k) => partes[k]());
   return L.join("\n\n");
 }
-export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${r0(m.p)} g${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
+export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${m.p === undefined ? "proteína sin saber" : `${r0(m.p)} g`}${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
 
 // Lo que ha pasado hoy, para que la pregunta de la noche no sea la misma para todos los días.
 export function preguntaNoche(R, d) {

@@ -12,6 +12,7 @@ import { agenda, ahora, arranque, avisos, extras, llevas, metaDia, planEntreno, 
 import { aMin, deIso, DIAS, dow, MESES, minDe } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
 import { notaDia } from "../lib/nota-dia.js";
+import { dichoComer } from "../lib/hacer.js";
 import { responde } from "../lib/responde.js";
 import { DEMO, escribe, estado } from "../lib/store.js";
 import { val } from "../lib/registros.js";
@@ -22,7 +23,7 @@ const falta = (hora, d) => { const m = aMin(hora) - minDe(d); return m <= 0 ? "A
 
 // Marcar algo de la línea del día: lo mismo en el móvil que en la tele.
 export function hazlo(i, f, x = {}) {
-  if (i.tipo === "comida") return i.hecho ? A.descomer(f, i.slot) : i.de === "cocinar" ? x.cocina?.(i.rid) : di(`${i.slot} hecha`, A.comer(f, i.slot));
+  if (i.tipo === "comida") return i.hecho ? A.descomer(f, i.slot) : i.de === "cocinar" ? x.cocina?.(i.rid) : di(dichoComer(estado(), f, i.slot), A.comer(f, i.slot));
   if (i.tipo === "tarea") return A.tarea(i.id, f);
   if (i.tipo === "preparar") return A.preparado(f, i.rid);
   if (i.tipo === "suplemento") return A.supl(f, i.sid);

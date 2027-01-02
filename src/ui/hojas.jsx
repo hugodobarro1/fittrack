@@ -1,17 +1,17 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Heart, Mic, Minus, Ruler, RefreshCw, Trash2, Tv } from "lucide-react";
 import { Chips, Contador, di, Hoja, Icono, ir } from "./comun.jsx";
 import Dibujo, { cual } from "./Dibujo.jsx";
 import { Extra } from "./Extra.jsx";
-import { useR, escribe, useLocal } from "../lib/store.js";
+import { useR, escribe, ponLocal, useLocal } from "../lib/store.js";
 import { interpreta } from "../lib/captura.js";
 import { seAcaba } from "../lib/despensa.js";
 import { nuevoId, val } from "../lib/registros.js";
 import { cantidad, pesoActual, pesos } from "../lib/nutricion.js";
-import { bajo, despensa, gustos, opciones, prever, quedan, raciones, recetas } from "../lib/motor.js";
+import { bajo, despensa, gustos, comidos, menu, opciones, porCocinar, prever, quedan, raciones, recetas, sinRepetir } from "../lib/motor.js";
 import * as A from "../lib/acciones.js";
-import { FUERA } from "../lib/hacer.js";
-import { aMin, cuando, difDias, iso, largo } from "../lib/fecha.js";
+import { dichoComer, FUERA, sobraMedia } from "../lib/hacer.js";
+import { aMin, cuando, DIAS, difDias, dow, iso, largo, lunes, masDias } from "../lib/fecha.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 
 const REP = [[null, "Una vez"], ["dia", "Cada día"], ["laborable", "Lun a vie"], ["semana", "Cada semana"], ["mes", "Cada mes"], ["año", "Cada año"]];
@@ -121,12 +121,16 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
   if (ya && !ya.r) return <Hoja titulo={ya.n || slot} cerrar={cerrar} pie={<>{!ya.fuera && ya.n && <button type="button" className="sec" onClick={() => ponCam(true)}>Cambiar</button>}<button type="button" className="sec" onClick={() => { di("Vuelve lo que tocaba", A.descomer(f, slot)); cerrar(); }}>Al final, no</button></>}><Macros m={ya.m} />{ya.fuera && <p className="flojo">A ojo. Lo que tocaba sigue guardado.</p>}</Hoja>;
   if (!x) return <Hoja titulo={slot} cerrar={cerrar}><p>No queda ningún plato de {bajo(slot)} con lo que has descartado. Quita algún descarte en <a href="#ajustes-comida-no" onClick={cerrar}>Ajustes</a>.</p></Hoja>;
   if (sale) return <Fuera f={f} slots={[slot]} cerrar={cerrar} />;
-  const r = x.r, enStock = quedan(R, x.id);
+  const r = x.r, hechas = (id) => quedan(R, id, hoy), enStock = hechas(x.id);
+  // Lo que toca otro día de esta semana: se cambia un día por el otro.
+  const otros = f < hoy || !cambia ? [] : Array.from({ length: 7 }, (_, i) => masDias(lunes(f), i)).filter((d) => d >= hoy && d !== f && !comidos(R, d)[slot]).map((d) => [d, menu(R, d)[slot]]).filter(([, id], i, l) => id && id !== x.id && l.findIndex((y) => y[1] === id) === i);
   if (cambia) return (
     <Hoja titulo={`Cambiar ${bajo(slot)}`} cerrar={() => ponC(false)}>
-      <ul className="platos">{opciones(R, slot).sort((a, b) => quedan(R, b) - quedan(R, a) || g.fav.includes(b) - g.fav.includes(a)).map((id) => (
+      {otros.length > 0 && <><h3>Por el de otro día</h3><ul className="platos">{otros.map(([d, id]) => <li key={d}><button type="button" onClick={() => { di(`${DIAS[dow(f)]} y ${DIAS[dow(d)].toLowerCase()}, cambiados`, A.intercambia(f, d, slot)); ponC(false); }}>
+        <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>Toca el {DIAS[dow(d)].toLowerCase()}. Se intercambian</small></span></button></li>)}</ul><h3>Solo este día</h3></>}
+      <ul className="platos">{sinRepetir(R, opciones(R, slot)).sort((a, b) => hechas(b) - hechas(a) || g.fav.includes(b) - g.fav.includes(a)).map((id) => (
         <li key={id}><button type="button" aria-pressed={id === x.id} onClick={() => { di(`${rs[id].n}, ${cuando(f, hoy)}`, A.cambiaPlato(f, slot, id)); ponC(false); }}>
-          <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>{quedan(R, id) ? `${quedan(R, id)} raciones hechas` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
+          <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>{hechas(id) ? `${hechas(id)} ${hechas(id) > 1 ? "raciones hechas" : "ración hecha"}` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
     </Hoja>
   );
   const listo = f <= hoy;
@@ -136,16 +140,18 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
       {!ya && <button type="button" className="sec" onClick={() => ponS(true)}>Como fuera</button>}
       {ya ? <button type="button" className="sec" onClick={() => { A.descomer(f, slot); cerrar(); }}>No me lo he comido</button>
         : de === "cocinar" ? <button type="button" className="pri" onClick={() => { cerrar(); cocina(x.id); }}>Cocinar</button>
-        : listo && <button type="button" className="pri" onClick={() => { di(`${slot} hecha`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
+        : listo && <button type="button" className="pri" onClick={() => { di(dichoComer(R, f, slot), A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
       <div className="portada"><Dibujo de={cual(r)} size={132} grueso={1.4} /></div>
       <Macros m={ya?.m || x.m} />
-      {x.media && <p className="grande">Esta semana, media ración{r.tanda ? ". Congela la otra mitad aparte" : ""}.</p>}
+      {x.media && <p className="grande">Esta semana, media ración{!ya && r.tanda && (de === "cocinar" || de === "tanda" || sobraMedia(R, f, slot)) ? ". Congela la otra mitad aparte" : ""}.</p>}
+      {de === "congelador" && f === hoy && <p className="flojo">Sigue congelado. Caliéntalo en un cazo con un poco de agua, tapado y a fuego suave, o en el microondas, removiendo a ratos. Está listo cuando hierve en el centro.</p>}
+      {!ya && x.todo.cremaVerduras > 0 && <p className="flojo">Si la crema está congelada, al cazo tal cual, a fuego suave, hasta que hierva en el centro.</p>}
       {r.tanda && <p className="flojo">{enStock ? `Tienes ${enStock} ${enStock > 1 ? "raciones hechas" : "ración hecha"}.` : `Salen ${r.tanda} raciones de una vez.`} {Object.keys(x.dia).length ? "En el momento solo haces lo de abajo." : "Solo hay que calentar."}</p>}
       {r.tanda && Object.keys(x.dia).length > 0 && <><h3>Ese día</h3><Ings ing={x.dia} R={R} /></>}
       {Object.keys(x.todo).length > 0 && <><h3>{r.tanda ? (x.media ? "En tu media ración" : "En cada ración") : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} /></>}
       {!r.tanda && r.pasos?.length > 0 && <><h3>Cómo se hace</h3><ol className="pasos">{r.pasos.map((p) => <li key={p}>{p}</li>)}</ol></>}
       <div className="gusta"><button type="button" aria-pressed={g.fav.includes(x.id)} onClick={() => A.gusta(x.id, "fav")}><Heart size={18} />Me encanta</button>
-        <button type="button" onClick={() => { const id = x.id; const antes = A.gusta(id, "vetadas"); di(`${r.n} no volverá a salir`, antes); }}><Minus size={18} />No la quiero más</button>
+        <button type="button" onClick={() => { di(`${r.n} no volverá a salir${enStock ? `. ${enStock > 1 ? `Te quedan ${enStock} raciones hechas` : "Te queda una ración hecha"}` : ""}`, A.gusta(x.id, "vetadas")); cerrar(); }}><Minus size={18} />No la quiero más</button>
         <button type="button" onClick={() => { cerrar(); mide(x.id); }}><Ruler size={18} />{r.m ? "Cambiar sus calorías" : "Poner mis medidas"}</button></div>
       <p className="flojo chico">{r.m ? "Con las calorías que pusiste tú." : "Valores medios por ingrediente en crudo."} {r.m ? "" : r.propia ? "Con tus medidas." : "Las cantidades son mi estimación hasta que pongas las tuyas."}</p>
     </Hoja>
@@ -154,19 +160,23 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
 
 // ── Cocinar una tanda ───────────────────────────────────────────────────────
 export function Cocinar({ rid, inicial, cerrar, mide }) {
-  const R = useR(), r = recetas(R)[rid], loc = useLocal(), [n, ponN] = useState(inicial || r.tanda || 1), [nev, ponNev] = useState(r.base ? 0 : Math.min(1, r.tanda || 1)), [hechos, ponH] = useState([]);
+  const R = useR(), r = recetas(R)[rid], loc = useLocal(), hoy = iso(new Date());
+  // Lo que llevas de la receta se guarda en este aparato hasta que esté cocinada, o hasta mañana.
+  const a = Object.fromEntries(Object.entries(loc.cocinando || {}).filter(([, x]) => x?.f === hoy)), [antes] = useState(() => { const n = inicial || porCocinar(R, hoy).find((c) => c.r === rid)?.raciones || r.tanda || 1; return { f: hoy, n, nev: r.base ? 0 : 1, hechos: [] }; });
+  const va = a[rid] || antes, { n, nev, hechos } = va, pon = (x) => ponLocal({ cocinando: { ...a, [rid]: { ...va, ...x } } });
+  useEffect(() => { let w; navigator.wakeLock?.request("screen").then((y) => { w = y; }, () => {}); return () => w?.release?.(); }, []);
   const ing = r.ing;
   const faltan = Object.entries(ing).filter(([i, g]) => despensa(R, i) < g * n * 0.94);
   return (
-    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? `Guardado: ${r.n.toLowerCase()}` : `${n} raciones guardadas`, A.cocinar(rid, nev, n - nev)); cerrar(); }}>Ya está cocinado</button>}>
-      <div className="fila"><span><b>{r.base ? "Tandas" : "Raciones"}</b><small>{r.min} min{r.base ? `, salen ${cantidad(r.base, r.rinde * n)}` : ""}</small></span><Contador label="raciones" v={n} min={1} max={12} pon={(x) => { ponN(x); ponNev(Math.min(nev, x)); }} /></div>
+    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? `Guardado: ${r.n.toLowerCase()}` : `${n} raciones guardadas`, A.cocinar(rid, nev, n - nev)); ponLocal({ cocinando: { ...a, [rid]: undefined } }); cerrar(); }}>Ya está cocinado</button>}>
+      <div className="fila"><span><b>{r.base ? "Tandas" : "Raciones"}</b><small>{r.min} min{r.base ? `, salen ${cantidad(r.base, r.rinde * n)}` : ""}</small></span><Contador label="raciones" v={n} min={1} max={12} pon={(x) => pon({ n: x, nev: Math.min(nev, x) })} /></div>
       {loc.casa && <button type="button" className="enlace" onClick={() => { escribe({ "tele/cocina": { r: rid, paso: 0, n } }); di("Ya sale en la pantalla de la cocina"); }}><Tv size={18} />Ver la receta en la cocina</button>}
       <h3>Ingredientes</h3><Ings ing={ing} R={R} por={n} />
       {faltan.length > 0 && <button type="button" className="enlace" onClick={() => { cerrar(); ir("compra"); }}><Icono de="compra" size={18} />Ver lo que falta en la compra</button>}
       <h3>Pasos</h3>
-      <ol className="pasos tacha">{r.pasos.map((p, i) => <li key={p}><button type="button" aria-pressed={hechos.includes(i)} onClick={() => ponH(hechos.includes(i) ? hechos.filter((x) => x !== i) : [...hechos, i])}>{p}</button></li>)}</ol>
+      <ol className="pasos tacha">{r.pasos.map((p, i) => <li key={p}><button type="button" aria-pressed={hechos.includes(i)} onClick={() => pon({ hechos: hechos.includes(i) ? hechos.filter((x) => x !== i) : [...hechos, i] })}>{p}</button></li>)}</ol>
       {!r.base && <><h3>Dónde lo guardas</h3>
-      <div className="fila"><span><b>A la nevera</b><small>Para comer en 3 días</small></span><Contador label="a la nevera" v={nev} max={n} pon={ponNev} /></div>
+      <div className="fila"><span><b>A la nevera</b><small>Para comer en 3 días</small></span><Contador label="a la nevera" v={nev} max={n} pon={(x) => pon({ nev: x })} /></div>
       <div className="fila"><span><b>Al congelador</b><small>Aguanta unos 3 meses</small></span><b className="num">{n - nev}</b></div></>}
       <button type="button" className="enlace" onClick={() => mide(rid)}><Ruler size={18} />Poner mis medidas</button>
     </Hoja>

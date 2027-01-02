@@ -26,6 +26,8 @@ export function recetas(R) {
   for (const r of lista(R, "receta/")) out[r.id] = { ...out[r.id], ...r, tipo: r.tipo || [], propia: true }; // tus medidas mandan
   return out;
 }
+// Si uno tuyo se llama igual que uno de serie, en las listas basta con el tuyo, salvo que quede hecho del otro.
+export const sinRepetir = (R, ids) => { const rs = recetas(R), n = (id) => rs[id].n.trim().toLowerCase(), mios = new Set(ids.filter((id) => rs[id].propia).map(n)); return ids.filter((id) => rs[id].propia || !mios.has(n(id)) || quedan(R, id)); };
 const ingTodos = (r) => [...Object.keys(r.ing), ...Object.keys(r.dia || {})];
 export function permitida(r, g) {
   return ingTodos(r).every((i) => !g.no.includes(i) && !(ALIMENTOS[i]?.al || []).some((x) => g.alergias.includes(x)));
@@ -168,11 +170,11 @@ export function raciones(R, f) {
     const r = rs[m[s]];
     if (!r) { out[s] = null; continue; }
     const media = !!A?.media?.includes(m[s]), x = media ? 0.5 : 1, van = (o) => Object.entries(o || {}).filter(([i]) => entero || !A?.sin?.[m[s]]?.includes(i));
-    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * k * (r.tanda ? 1 : x))]));
+    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * (r.m ? 1 : k) * (r.tanda ? 1 : x))]));
     const tanda = r.tanda ? Object.fromEntries(van(r.ing).map(([i, g]) => [i, g * x])) : {}, dia = esc(r.tanda ? r.dia : r.ing);
     const todo = { ...tanda };
     for (const i in dia) todo[i] = (todo[i] || 0) + dia[i];
-    out[s] = { id: m[s], r, tanda, dia, todo, media, m: r.m ? Object.fromEntries(Object.entries({ ...macros({}), ...r.m }).map(([i, g]) => [i, g * x])) : macros(todo) };
+    out[s] = { id: m[s], r, tanda, dia, todo, media, m: r.m ? Object.fromEntries(Object.entries(r.m).map(([i, g]) => [i, g * x])) : macros(todo) };
   }
   return out;
 }
@@ -182,7 +184,13 @@ export const llevas = (R, f) => suma([...Object.values(comidos(R, f)).map((c) =>
 
 // ── Congelador y nevera ─────────────────────────────────────────────────────
 export const tandas = (R) => lista(R, "tanda/").filter((t) => t.quedan > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
-export const quedan = (R, rid) => tandas(R).filter((t) => t.r === rid).reduce((a, t) => a + t.quedan, 0);
+// Lo que lleva demasiado en la nevera: se tira, y el plan no cuenta con ello. Lo descongelado aguanta un día menos.
+export const pasado = (t, hoy) => t.sitio === "nevera" && difDias(t.fecha, hoy) >= (t.desc ? 4 : 5);
+// Media ración de un táper entero de la nevera: la otra mitad se congela. Lo que ya estuvo congelado, no.
+export const sobra = (t, media) => !!(media && t && t.sitio === "nevera" && !t.medio && !t.desc);
+export const mitad = (t) => !!t.medio && t.quedan === 1; // un táper con solo media ración
+// Con `hoy`, sin contar lo pasado.
+export const quedan = (R, rid, hoy) => tandas(R).filter((t) => t.r === rid && !(hoy && pasado(t, hoy))).reduce((a, t) => a + t.quedan, 0);
 
 // El congelador por cajones: cada tanda es una pila con su cajón (nivel) y su sitio dentro (pos).
 export const cajones = (R) => Math.max(1, Math.min(5, val(R, "cfg/congelador", {}).niveles || 3));
@@ -207,15 +215,16 @@ export function prever(R, hoy, n = 10) {
       if (!r) continue;
       if (ya[s]) { plan[f][s] = { de: "comido" }; continue; }
       if (!r.tanda) { plan[f][s] = { de: "fresco" }; continue; }
-      const mio = stock.filter((t) => t.r === id && t.quedan > 0).sort((a, b) => (a.sitio === "nevera" ? 0 : 1) - (b.sitio === "nevera" ? 0 : 1) || a.fecha.localeCompare(b.fecha))[0];
+      const media = !!A?.media?.includes(id), va = (t) => (mitad(t) === media ? 0 : 1); // cada ración, de un táper de su tamaño si lo hay
+      const mio = stock.filter((t) => t.r === id && t.quedan > 0 && !pasado(t, f)).sort((a, b) => (a.sitio === "nevera" ? 0 : 1) - (b.sitio === "nevera" ? 0 : 1) || va(a) - va(b) || a.fecha.localeCompare(b.fecha))[0];
       if (mio) {
-        Object.assign(mio, sacaRacion(mio, A?.media?.includes(id)));
+        if (sobra(mio, media)) { mio.quedan--; stock.push({ r: id, quedan: 1, medio: true, sitio: "congelador", fecha: mio.fecha, virtual: true }); } else Object.assign(mio, sacaRacion(mio, media));
         plan[f][s] = mio.virtual ? { de: "tanda", para: mio.fecha } : { de: mio.sitio, tanda: mio.id };
         continue;
       }
       const dia = diaDeCocina(R, hoy, f);
       cocinar.push({ r: id, para: f, slot: s, dia, raciones: r.tanda });
-      stock.push({ ...sacaRacion({ quedan: r.tanda }, A?.media?.includes(id)), r: id, sitio: "congelador", fecha: dia, virtual: true });
+      stock.push({ ...sacaRacion({ quedan: r.tanda }, media), r: id, sitio: "congelador", fecha: dia, virtual: true });
       plan[f][s] = { de: "cocinar", dia };
     }
   }

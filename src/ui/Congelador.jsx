@@ -3,10 +3,11 @@ import { createPortal, flushSync } from "react-dom";
 import { Settings2 } from "lucide-react";
 import Dibujo, { cual } from "./Dibujo.jsx";
 import { Chips, Contador, di, fluido, Hoja, vt } from "./comun.jsx";
-import { cajones, cajonLibre, congelador, prever, recetas } from "../lib/motor.js";
+import { cajones, cajonLibre, congelador, mitad, prever, recetas, sinRepetir } from "../lib/motor.js";
 import { cuando } from "../lib/fecha.js";
 import { escribe } from "../lib/store.js";
 import * as A from "../lib/acciones.js";
+import "../comida.css";
 
 const MAX = 4; // táperes que se dibujan en una pila; si hay más, lo dice el número
 
@@ -68,7 +69,7 @@ export default function Congelador({ R, hoy }) {
   const saca = (t, n) => { const q = l.filter((a) => a.r === t.r).reduce((a, b) => a + b.quedan, 0) - n; di(`${rs[t.r].n}: ${n > 1 ? n + " fuera" : "una fuera"}, ${q ? `quedan ${q}` : "no quedan más"}`, A.descongela(t.id, n)); };
   // Un táper nuevo: encima de uno igual si lo sueltas ahí; si no, a su sitio en el cajón.
   const entra = (r, m) => { const i = m.junta && l.find((a) => a.id === m.junta), igual = i || l.find((a) => a.r === r && a.nivel === m.nivel && a.fecha === hoy); fluido(() => di(`${rs[r].n}, al cajón ${m.nivel + 1}`, igual ? A.cuentaTaper(igual.id, igual.quedan + 1) : A.meteTaper(r, 1, m.nivel))); };
-  const platos = Object.entries(rs).filter(([, r]) => r.tanda || (r.propia && !r.base)).sort((a, b) => l.some((t) => t.r === b[0]) - l.some((t) => t.r === a[0]));
+  const platos = sinRepetir(R, Object.keys(rs).filter((id) => rs[id].tanda)).map((id) => [id, rs[id]]).sort((a, b) => l.some((t) => t.r === b[0]) - l.some((t) => t.r === a[0]));
   const toca = (t) => { if (Date.now() - (g.current || 0) > 350) ponHoja(t.id); };
 
   return <section className="hielo"><div className="fila tit"><h2>Congelador<small>{tot} {tot === 1 ? "ración" : "raciones"}</small></h2><button type="button" className="redondo" aria-label="Cómo es tu congelador" onClick={() => ponHoja("cfg")}><Settings2 size={20} strokeWidth={1.7} /></button></div>
@@ -79,7 +80,7 @@ export default function Congelador({ R, hoy }) {
             {ts.map((t) => { const q = mano?.t.id === t.id ? t.quedan - mano.n : t.quedan; return (
               <div key={t.id} data-tanda={t.id} className={"tanda " + (q === 0 ? "ida " : "") + (sobre?.junta === t.id ? "junta" : "")} style={vt("t" + t.id)}>
                 <button type="button" aria-label={`${rs[t.r].n}, ${t.quedan} en el cajón ${i + 1}`} onPointerDown={(e) => baja(e, t)} onClick={() => toca(t)} onContextMenu={(e) => e.preventDefault()}><Pila r={rs[t.r]} n={Math.max(1, q)} toca={sig.has(t.id)} /></button>
-                <button type="button" tabIndex={-1} className="rotulo" onPointerDown={(e) => baja(e, t, true)} onClick={() => toca(t)} onContextMenu={(e) => e.preventDefault()}>{t.quedan > 1 && <b>{Math.max(1, q)}</b>}{rs[t.r].n}</button></div>); })}
+                <button type="button" tabIndex={-1} className="rotulo" onPointerDown={(e) => baja(e, t, true)} onClick={() => toca(t)} onContextMenu={(e) => e.preventDefault()}>{t.quedan > 1 && <b>{Math.max(1, q)}</b>}{mitad(t) && <b>½</b>}{rs[t.r].n}</button></div>); })}
           </div>); })}
         <svg className="frio1" viewBox="0 0 300 60" aria-hidden="true"><path pathLength="1" d="M40 50C30 38 52 32 42 16M150 54C138 40 164 32 152 12M258 50C248 38 270 32 260 16" /></svg>
       </div>
@@ -90,7 +91,7 @@ export default function Congelador({ R, hoy }) {
     <p className="flojo chico">{tot ? <>Mantén pulsado un táper y llévalo a otro cajón, encima de otro igual o fuera. Por el nombre mueves la pila entera.{sig.size > 0 && <> La tapa <mark>amarilla</mark> es lo próximo que comes.</>}</> : "Vacío. Toca o arrastra un táper de los de arriba para meterlo."}</p>
     {mano && createPortal(<><div className="vuelo" ref={vuelo} style={{ width: mano.w }}><Pila r={rs[mano.t.r]} n={mano.n} toca={sig.has(mano.t.id)} /></div>{!mano.t.nueva && <div data-sacar="" className={"sacar " + (sobre?.sacar ? "aqui" : "")}>{sobre?.sacar ? "Suelta y lo saco" : "Tráelo aquí para sacarlo"}</div>}</>, document.body)}
     {hoja === "cfg" && <Hoja titulo="Tu congelador" cerrar={() => ponHoja(null)} pie={<button type="button" className="pri" onClick={() => ponHoja(null)}>Listo</button>}><h3>Cuántos cajones tiene</h3><Chips label="Cajones" v={N} pon={(niveles) => escribe({ "cfg/congelador": { niveles } })} ops={[1, 2, 3, 4, 5].map((n) => [n, String(n)])} /><p className="flojo chico">Si quitas un cajón, lo que tenía pasa al último.</p></Hoja>}
-    {hoja?.nivel !== undefined && <Mete rs={rs} nivel={hoja.nivel} cerrar={() => ponHoja(null)} />}
+    {hoja?.nivel !== undefined && <Mete R={R} rs={rs} nivel={hoja.nivel} cerrar={() => ponHoja(null)} />}
     {typeof hoja === "string" && hoja !== "cfg" && <Ficha t={l.find((t) => t.id === hoja)} l={l} rs={rs} N={N} hoy={hoy} saca={saca} cerrar={() => ponHoja(null)} />}
   </section>;
 }
@@ -105,9 +106,11 @@ function Ficha({ t, l, rs, N, hoy, saca, cerrar }) {
     <div className="menu">{t.quedan > 1 && <button type="button" onClick={() => ya(() => A.separaTaper(t.id))}><b>Separar</b><small>Cada táper por su lado</small></button>}{iguales > 1 && <button type="button" onClick={() => ya(() => A.juntaTaper(t.id))}><b>Juntar</b><small>Todos los de {rs[t.r].n.toLowerCase()} en una pila, aquí</small></button>}</div></Hoja>;
 }
 
-function Mete({ rs, nivel, cerrar }) {
+function Mete({ R, rs, nivel, cerrar }) {
   const [id, pon] = useState(null), [n, ponN] = useState(2);
-  if (!id) return <Hoja titulo="¿Qué metes?" cerrar={cerrar}><ul className="platos">{Object.entries(rs).filter(([, r]) => r.tanda || r.propia && !r.base).map(([i, r]) => <li key={i}><button type="button" onClick={() => pon(i)}><Dibujo de={cual(r)} size={40} /><b>{r.n}</b></button></li>)}</ul></Hoja>;
+  const lista = (l) => <ul className="platos">{l.map((i) => <li key={i}><button type="button" onClick={() => pon(i)}><Dibujo de={cual(rs[i])} size={40} /><b>{rs[i].n}</b></button></li>)}</ul>;
+  const otros = Object.keys(rs).filter((i) => rs[i].propia && !rs[i].tanda && !rs[i].base);
+  if (!id) return <Hoja titulo="¿Qué metes?" cerrar={cerrar}>{lista(sinRepetir(R, Object.keys(rs).filter((i) => rs[i].tanda)))}{otros.length > 0 && <details className="mas3"><summary>Otros platos tuyos</summary>{lista(otros)}</details>}</Hoja>;
   return <Hoja titulo={rs[id].n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { cerrar(); fluido(() => di(`${n} ${n > 1 ? "raciones" : "ración"} al cajón ${nivel + 1}`, A.meteTaper(id, n, nivel))); }}>Meter en el cajón {nivel + 1}</button>}>
     <div className="muestra"><Pila r={rs[id]} n={n} /></div><div className="fila"><b>Cuántas raciones</b><Contador label="raciones" v={n} min={1} max={12} pon={ponN} /></div></Hoja>;
 }
