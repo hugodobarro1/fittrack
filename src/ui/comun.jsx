@@ -30,7 +30,8 @@ export function Barra({ v, max, texto, unidad }) {
 // Cambia algo y deja que lo que se mueve en la pantalla se deslice hasta su sitio.
 let turno = 0;
 export function fluido(f, clase = "lista", lado) {
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) return f();
+  // Con una hoja abierta, lo que cambia detrás no se mueve: la foto de la transición taparía la hoja.
+  if (!document.startViewTransition || ((clase === "lista" || clase === "paso") && document.querySelector(".velo")) || matchMedia("(prefers-reduced-motion:reduce)").matches) return f();
   const de = document.documentElement;
   const yo = ++turno;
   de.dataset.va = clase;
@@ -113,15 +114,17 @@ export function Hoja({ titulo, cerrar, children, pie, entera }) {
 let msg = null, tm;
 const oy = new Set();
 const suena = () => oy.forEach((f) => f());
+// Se va en un suspiro, no de golpe
+const quitaMsg = () => { clearTimeout(tm); if (!msg) return; msg = { ...msg, ido: true }; suena(); tm = setTimeout(() => { msg = null; suena(); }, 160); };
 export function di(texto, antes) {
   clearTimeout(tm);
   msg = { texto, antes, id: Date.now() };
-  tm = setTimeout(() => { msg = null; suena(); }, antes ? 6000 : 2800);
+  tm = setTimeout(quitaMsg, antes ? 6000 : 2800);
   suena();
 }
 export function Mensaje() {
   const m = useSyncExternalStore((f) => (oy.add(f), () => oy.delete(f)), () => msg);
-  return <div className="mensaje" role="status">{m && <div key={m.id}><span>{m.texto}</span>{m.antes && <button type="button" onClick={() => { deshaz(m.antes); clearTimeout(tm); msg = null; suena(); }}>Deshacer</button>}</div>}</div>;
+  return <div className="mensaje" role="status">{m && <div key={m.id} className={m.ido ? "ido" : undefined}><span>{m.texto}</span>{m.antes && <button type="button" onClick={() => { if (!m.ido) { deshaz(m.antes); quitaMsg(); } }}>Deshacer</button>}</div>}</div>;
 }
 
 // Desde una hoja, la pantalla nueva ocupa el paso de la hoja: atrás vuelve a la de antes.

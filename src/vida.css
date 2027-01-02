@@ -7,7 +7,7 @@
 /* El trazo a pluma debajo de cada título y de lo que está elegido */
 .pluma{position:relative;display:inline-block}
 .pluma::after,.subs [aria-pressed=true]::after,nav[aria-label=Secciones] a[aria-current]::before{background:var(--tinta);-webkit-mask:var(--trazo1) 0 0/100% 100% no-repeat;mask:var(--trazo1) 0 0/100% 100% no-repeat;border-radius:0}
-.pluma::after{content:"";position:absolute;left:-2px;right:-8px;bottom:-9px;height:8px;animation:pinta1 .55s .3s cubic-bezier(.5,0,.15,1) backwards}
+.pluma::after{content:"";position:absolute;left:-2px;right:-8px;bottom:-9px;height:8px;animation:pinta1 .35s .12s cubic-bezier(.5,0,.15,1) backwards}
 @keyframes pinta1{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 .subs [aria-pressed=true]::after{height:7px;bottom:-4px;left:-2px;right:-4px}
 nav[aria-label=Secciones] a[aria-current]::before{height:7px;top:-8px;width:42px}
@@ -41,21 +41,35 @@ nav[aria-label=Secciones] a[aria-current]::before{height:7px;top:-8px;width:42px
 ::view-transition-new(.fila):only-child{animation:dentro .36s .08s var(--sale,ease-out) both}
 
 /* De una pantalla a otra: el papel pasa hacia su lado y lo nuevo se escribe encima */
-:is([data-va=pagina],[data-va=brocha]) :is(.dia1,.propuesta,.cuerpo){view-transition-name:none}
+:is([data-va=pagina],[data-va=brocha]) :is(.dia1,.cuerpo){view-transition-name:none}
 :is([data-va=pagina],[data-va=brocha]) .subs [aria-pressed=true]::after{view-transition-name:none}
+/* En el brochazo, la barra de abajo va con la pantalla: si no, flota encima del rojo */
+[data-va=brocha] nav[aria-label=Secciones],[data-va=brocha] nav[aria-label=Secciones] a[aria-current]::before{view-transition-name:none}
 [data-va=pagina]{--va1:-34px;--viene1:46px}[data-va=pagina][data-lado=izquierda]{--va1:34px;--viene1:-46px}
-[data-va=pagina]::view-transition-old(root){animation:pasa1 .17s ease-in both}@keyframes pasa1{to{opacity:0;transform:translateX(var(--va1))}}
-[data-va=pagina]::view-transition-new(root){animation:llega1 .38s .1s cubic-bezier(.16,.9,.25,1) both}@keyframes llega1{from{opacity:0;transform:translateX(var(--viene1))}}
+[data-va=pagina]::view-transition-old(root){animation:pasa1 .12s ease-in both}@keyframes pasa1{to{opacity:0;transform:translateX(var(--va1))}}
+[data-va=pagina]::view-transition-new(root){animation:llega1 .34s .11s cubic-bezier(.16,.9,.25,1) both}@keyframes llega1{from{opacity:0;transform:translateX(var(--viene1))}}
 
 /* Al entreno, y de vuelta: un brochazo cruza la pantalla */
-[data-va=brocha]::view-transition-old(root){animation:quieta1 .56s both}@keyframes quieta1{from{opacity:1}to{opacity:1}}
+[data-va=brocha]::view-transition-old(root){animation:quieta1 .42s both}@keyframes quieta1{from{opacity:1}to{opacity:1}}
 [data-va=brocha]::view-transition-image-pair(root){isolation:auto}
-[data-va=brocha]::view-transition-new(root){mix-blend-mode:normal;-webkit-mask:var(--borde1) 100% 0/330% 100% no-repeat;mask:var(--borde1) 100% 0/330% 100% no-repeat;animation:brocha1 .56s cubic-bezier(.55,.05,.25,1) both}
-@keyframes brocha1{from{-webkit-mask-position:150% 0;mask-position:150% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+[data-va=brocha]::view-transition-new(root){mix-blend-mode:normal;-webkit-mask:var(--borde1) 100% 0/330% 100% no-repeat;mask:var(--borde1) 100% 0/330% 100% no-repeat;animation:brocha1 .42s cubic-bezier(.45,.05,.4,1) both}
+@keyframes brocha1{from{-webkit-mask-position:139% 0;mask-position:139% 0}to{-webkit-mask-position:50% 0;mask-position:50% 0}}
 
 /* De un día a otro: lo viejo se aparta antes de que entre lo nuevo, y hacia el lado que toca */
-[data-va=paso]{--va1:-30px;--viene1:42px}[data-va=paso][data-lado=izquierda]{--va1:30px;--viene1:-42px}
-[data-va=paso]::view-transition-old(paso){animation:pasa1 .13s ease-in both}[data-va=paso]::view-transition-new(paso){animation:llega1 .34s .1s cubic-bezier(.16,.9,.25,1) both}
+:is([data-va=paso],[data-va=mes],[data-va=semana7]){--va1:-30px;--viene1:42px}:is([data-va=paso],[data-va=mes],[data-va=semana7])[data-lado=izquierda]{--va1:30px;--viene1:-42px}
+[data-va=paso] main>.diaA,[data-va=mes] .mes{view-transition-name:paso}[data-va=semana7] main>.cab{view-transition-name:cab7}[data-va=semana7] .cual7 b{view-transition-name:cual7}
+[data-va=mes]::view-transition-old(root),[data-va=semana7]::view-transition-old(cual7){animation:seva .1s ease-in both}[data-va=mes]::view-transition-new(root),[data-va=semana7]::view-transition-new(cual7){animation:ve .2s .1s both}
+[data-va=mes]::view-transition-old(paso),[data-va=semana7]::view-transition-old(root),[data-va=paso]::view-transition-old(paso){animation:pasa1 .13s ease-in both}[data-va=mes]::view-transition-new(paso),[data-va=semana7]::view-transition-new(root),[data-va=paso]::view-transition-new(paso){animation:llega1 .34s .12s cubic-bezier(.16,.9,.25,1) both}
 .asoma1>*{stroke-width:2.4}
 .mensaje{view-transition-name:mensaje}
 .velo{animation:velo1 .2s backwards}@keyframes velo1{from{background-color:#0000}}
+
+/* De una pestaña a otra: el título y las pestañas no se mueven; lo viejo se va antes de que llegue lo nuevo */
+[data-va=pestana] main>.cab{view-transition-name:cab7}[data-va=pestana] main>.subs{view-transition-name:cual7}
+[data-va=pestana] :is(.dia1,.cuerpo){view-transition-name:none}
+[data-va=pestana]::view-transition-old(root){animation:seva .1s ease-in both}@keyframes seva{to{opacity:0}}
+[data-va=pestana]::view-transition-new(root){animation:ve .2s .1s both}
+.propuesta{animation:ve .2s both}
+.mensaje .ido{animation:seva .16s ease-in both;pointer-events:none}
+/* La copia de una hoja que se cierra no vuelve a empezar sus animaciones */
+.ida1 *,.ida1 *::before,.ida1 *::after{animation:none!important}

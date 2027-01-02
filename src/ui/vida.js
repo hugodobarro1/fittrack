@@ -3,22 +3,22 @@
 const SALE = "cubic-bezier(.2,.8,.2,1)", quieto = () => !Element.prototype.animate || matchMedia("(prefers-reduced-motion:reduce)").matches;
 const TITULO = "h1,h2,h3,.semana,.subs,.mes", RENGLON = "li,.apunta,.chips,.cuenta1,.tres>a,.dos>*,.ajuste,.fila,.menu button,p,label,.pri,.sec,.enlace,.plannuevo,.aviso", FUERA = ".escalera,.ahora,.nevera3,.estante,.charla,nav,.isla,.vivo,.cinta,.linea .ya,.semana7";
 
-const titulo = (x, delay) => x.animate([{ transform: "translateY(.7em)", clipPath: "inset(0 -9px 100% -9px)", opacity: 0 }, { transform: "none", clipPath: "inset(-12px -9px -12px -9px)", opacity: 1 }], { duration: 520, delay, easing: SALE, fill: "backwards" });
-const renglon = (x, delay) => x.animate([{ clipPath: "inset(-9px 100% -9px -9px)", transform: "translateX(-7px)" }, { clipPath: "inset(-9px -9px -9px -9px)", transform: "none" }], { duration: 440, delay, easing: "cubic-bezier(.45,.05,.2,1)", fill: "backwards" });
+const titulo = (x, delay) => x.animate([{ transform: "translateY(.7em)", clipPath: "inset(0 -9px 100% -9px)", opacity: 0 }, { transform: "none", clipPath: "inset(-12px -9px -12px -9px)", opacity: 1 }], { duration: 340, delay, easing: SALE, fill: "backwards" });
+const renglon = (x, delay) => x.animate([{ clipPath: "inset(-9px 100% -9px -9px)", transform: "translateX(-7px)" }, { clipPath: "inset(-9px -9px -9px -9px)", transform: "none" }], { duration: 280, delay, easing: "cubic-bezier(.45,.05,.2,1)", fill: "backwards" });
 
-export function dibuja(svg, { delay = 0, dura = 620 } = {}) {
+export function dibuja(svg, { delay = 0, dura = 380 } = {}) {
   if (!svg || quieto()) return;
   svg.querySelectorAll("path,line,polyline,circle,rect,ellipse").forEach((p, i) => {
     let L = 0; try { L = p.getTotalLength(); } catch { return; }
-    if (L > 0) p.animate([{ strokeDasharray: `${L} ${L}`, strokeDashoffset: L }, { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }], { duration: dura, delay: delay + i * 45, easing: "ease-out", fill: "backwards" });
+    if (L > 0) p.animate([{ strokeDasharray: `${L} ${L}`, strokeDashoffset: L }, { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }], { duration: dura, delay: delay + i * 20, easing: "ease-out", fill: "backwards" });
   });
 }
 
 // Da vida a lo que haya dentro de `caja`: lo que se ve, en orden; lo de más abajo, cuando se llega.
 // En una hoja, que sube desde abajo, no se espera a verla: lo que va a caber se anima ya (`sube`).
-export function vida(caja, espera = 30, sube = false) {
+export function vida(caja, espera = 30, sube = false, salvo = "") {
   if (!caja || quieto() || !window.IntersectionObserver) return () => {};
-  const vistos = new Set(), todos = [...caja.querySelectorAll(TITULO + "," + RENGLON)].filter((x) => !x.closest(FUERA));
+  const vistos = new Set(), todos = [...caja.querySelectorAll(TITULO + "," + RENGLON)].filter((x) => !x.closest(FUERA + salvo));
   // Si un renglón ya se anima, lo de dentro va con él
   const l = todos.filter((x) => !todos.some((y) => y !== x && y.contains(x)));
   let turno = espera, limpia;
@@ -28,8 +28,8 @@ export function vida(caja, espera = 30, sube = false) {
       if (!e.isIntersecting || vistos.has(x)) continue;
       vistos.add(x); io.unobserve(x);
       (x.matches(TITULO) ? titulo : renglon)(x, turno);
-      x.querySelectorAll("svg:not(.dibujo)").forEach((s) => dibuja(s, { delay: turno + 120 }));
-      turno = Math.min(turno + 26, 380);
+      x.querySelectorAll("svg:not(.dibujo)").forEach((s) => dibuja(s, { delay: turno + 80 }));
+      turno = Math.min(turno + 14, 140);
     }
     clearTimeout(limpia); limpia = setTimeout(() => { turno = 0; }, 120);
   };

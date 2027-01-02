@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Linea, useAbrir } from "./Hoy.jsx";
 import { InvitaCalendario } from "./ConectaCalendario.jsx";
-import { Titulo } from "../ui/comun.jsx";
+import { fluido, Titulo } from "../ui/comun.jsx";
 import { useLocal } from "../lib/store.js";
 import { lista, val } from "../lib/registros.js";
 import { inicio } from "../lib/pausa.js";
@@ -14,7 +14,7 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
   useEffect(() => { if (f < hoy) { pon(hoy); ponM(hoy.slice(0, 7)); } }, [hoy]); // abierta desde ayer, pasa a hoy
   const ini = lunes(mes + "-01"), fin = new Date(+mes.slice(0, 4), +mes.slice(5), 0, 12);
   const n = Math.ceil((difDias(ini, iso(fin)) + 1) / 7) * 7;
-  const mueve = (k) => { const x = new Date(+mes.slice(0, 4), +mes.slice(5) - 1 + k, 1, 12); ponM(iso(x).slice(0, 7)); };
+  const mueve = (k) => { const x = new Date(+mes.slice(0, 4), +mes.slice(5) - 1 + k, 1, 12); fluido(() => ponM(iso(x).slice(0, 7)), "mes", k < 0 ? "izquierda" : "derecha"); };
   const [abre, hoja] = useAbrir(f, cocina, mide), lejos = difDias(hoy, f) > 20 || f < hoy;
   // Lo previsto de un día pasado, también sin marcar. Antes de empezar el plan no había nada previsto.
   const empezo = f < hoy ? inicio(R) || lista(R, "comido/").map((x) => x.id.slice(0, 10)).sort()[0] || hoy : hoy;
@@ -29,12 +29,12 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
         {["L", "M", "X", "J", "V", "S", "D"].map((x) => <span key={x} className="dl">{x}</span>)}
         {Array.from({ length: n }, (_, i) => masDias(ini, i)).map((x) => {
           const ev = eventos(R, x, g), ta = tareas(R, x, hoy);
-          return <button type="button" key={x} className={(x.slice(0, 7) !== mes ? "fuera " : "") + (x === hoy ? "hoy" : "")} aria-pressed={x === f} aria-label={`${largo(x)}, ${ev.length} eventos`} onClick={() => pon(x)}>
+          return <button type="button" key={x} className={(x.slice(0, 7) !== mes ? "fuera " : "") + (x === hoy ? "hoy" : "")} aria-pressed={x === f} aria-label={`${largo(x)}, ${ev.length} eventos`} onClick={() => x !== f && fluido(() => pon(x), "paso", x < f ? "izquierda" : "derecha")}>
             {deIso(x).getDate()}<span>{ev.slice(0, 3).map((e) => <i key={e.id} className={e.tipo} />)}{ta.some((t) => !t.hecho) && <i className="tarea" />}{(tocaEntreno(R, x) || tocaCinta(R, x)) && x >= hoy && <i className="entreno" />}</span></button>;
         })}
       </div>
       <p className="leyenda"><i className="evento" />Tuyo <i className="google" />Google <i className="tarea" />Tarea <i className="entreno" />Entreno</p>
-      <section><div className="fila tit"><h2>{largo(f)}</h2><button type="button" className="sec" onClick={() => apuntaDia(f)}><Plus size={18} />Añadir</button></div>
+      <section className="diaA"><div className="fila tit"><h2>{largo(f)}</h2><button type="button" className="sec" onClick={() => apuntaDia(f)}><Plus size={18} />Añadir</button></div>
         {items.length ? <Linea items={items} f={f} d={f === hoy ? d : null} abre={abre} cocina={cocina} /> : <p className="flojo">Nada apuntado.</p>}
         {f < hoy && items.some((i) => i.tipo === "comida" && !i.hecho) && <p className="flojo chico">Lo que tocaba y quedó sin marcar. Si te lo comiste, toca su círculo.</p>}</section>
       {!val(R, "cfg/google") && !g && <InvitaCalendario />}

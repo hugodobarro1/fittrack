@@ -30,9 +30,9 @@ function OtraSemana({ R, l, hoy, cerrar }) {
   const [k, ponK] = useState(1), rs = recetas(R), dias = Array.from({ length: 7 }, (_, i) => masDias(l, i)).filter((f) => f >= hoy);
   const s = useMemo(() => generaSemana(R, masDias(l, 7 * k * 3), [], true), [k]), base = Object.keys(s)[0];
   const n = (f, x) => comidos(R, f)[x] ? menu(R, f)[x] : s[masDias(base, difDias(l, f))][x];
-  return <Hoja titulo="Otro menú" cerrar={cerrar} pie={<><button type="button" className="sec" onClick={() => fluido(() => ponK(k + 1), "paso")}>Ver otro</button><button type="button" className="pri" onClick={() => { di("Menú cambiado. La compra ya cuenta con él", escribe(Object.fromEntries(dias.map((f) => ["menu/" + f, Object.fromEntries(SLOTS.map((x) => [x, n(f, x)]))])))); cerrar(); }}>Usar este</button></>}>
+  return <Hoja titulo="Otro menú" cerrar={cerrar} pie={<><button type="button" className="sec" onClick={() => ponK(k + 1)}>Ver otro</button><button type="button" className="pri" onClick={() => { di("Menú cambiado. La compra ya cuenta con él", escribe(Object.fromEntries(dias.map((f) => ["menu/" + f, Object.fromEntries(SLOTS.map((x) => [x, n(f, x)]))])))); cerrar(); }}>Usar este</button></>}>
     <p className="flojo">Así quedarían los días que faltan. Hasta que no lo elijas, no cambia nada.</p>
-    <ul className="propuesta">{dias.map((f) => <li key={f}><b>{f === hoy ? "Hoy" : DIAS[dow(f)]}</b><span>{["Comida", "Cena"].map((x) => { const id = n(f, x), igual = id === menu(R, f)[x]; return <span key={x} className={igual ? "flojo" : ""}><small>{x}</small>{rs[id]?.n || "Sin plato"}</span>; })}</span></li>)}</ul></Hoja>;
+    <ul className="propuesta" key={k}>{dias.map((f) => <li key={f}><b>{f === hoy ? "Hoy" : DIAS[dow(f)]}</b><span>{["Comida", "Cena"].map((x) => { const id = n(f, x), igual = id === menu(R, f)[x]; return <span key={x} className={igual ? "flojo" : ""}><small>{x}</small>{rs[id]?.n || "Sin plato"}</span>; })}</span></li>)}</ul></Hoja>;
 }
 
 // Todos los días en una sola lista, para leer el plan de un vistazo.
