@@ -10,7 +10,7 @@ import { cuenta, puntua } from "./tipos.js";
 import { rampa } from "./discos.js";
 
 export const ultimaVez = (R, ej) => {
-  const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  const s = lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))[0];
   return s?.ejercicios.find((e) => e.n === ej).series || null;
 };
 // La serie del último día con la que se compara esta: la primera de trabajo con la primera de trabajo, aunque uno de los dos días llevara más calentamiento.
@@ -71,12 +71,15 @@ export function luegoDe(v, ei, si) {
   const luego = v.ejercicios.findIndex((x, i) => i > ei && falta(x)), sig = luego >= 0 ? luego : v.ejercicios.findIndex(falta);
   return sig >= 0 ? { ej: sig, para: true } : { ej: v.ej, para: false };
 }
+// Lo que dura de verdad: más de media hora sin hacer nada es que se quedó abierto (se fue, o se olvidó de guardar) y no cuenta.
+const rato = (v, ahora) => { const x = ahora - (v.ult || v.ini); return x > 18e5 ? 0 : Math.max(0, x); };
+export const minutosDe = (v, ahora = Date.now()) => Math.max(1, Math.round((v.ult ? (v.lleva || 0) + rato(v, ahora) : ahora - v.ini) / 6e4));
 export function serie(R, ei, si, dato) {
   const v = structuredClone(val(R, "vivo")), e = v.ejercicios[ei], s = e.series[si];
   const sug = sugiere(R, e.n, si);
   Object.assign(s, dato);
   if (dato.ok) {
-    v.hecha = [ei, si]; v.cal = true;
+    v.hecha = [ei, si]; v.cal = true; const ya = Date.now(); v.lleva = (v.lleva || 0) + rato(v, ya); v.ult = ya;
     s.kg ??= sug.kg ?? 0; s.reps ??= sug.reps;
     const { ej, para } = luegoDe(v, ei, si), [a, b] = grupo(v, ei);
     v.total = (s.t === "aprox" ? 60 : Math.max(...v.ejercicios.slice(a, b + 1).map((x) => x.pausa || 90))) * 1000;
@@ -139,12 +142,14 @@ export const marcas = (R, ejercicios, rec = records(R)) => ejercicios.filter((e)
 export function termina(R) {
   const v = val(R, "vivo");
   const ejercicios = v.ejercicios.map((e) => ({ n: e.n, m: e.m, series: e.series.filter((s) => s.ok).map(({ kg, reps, t, rir }) => ({ kg: kg || 0, reps, t, ...(rir === undefined ? {} : { rir }) })), ...(e.nota ? { nota: e.nota } : {}) })).filter((e) => e.series.length);
-  return { vivo: null, ...(ejercicios.length ? { ["sesion/" + nuevoId()]: { nombre: v.nombre, ...(v.rutina ? { rutina: v.rutina } : {}), fecha: iso(new Date(v.ini)), min: Math.max(1, Math.round((Date.now() - v.ini) / 6e4)), ejercicios, marcas: marcas(R, ejercicios) } } : {}) };
+  // La clave sale de cuándo empezó: si el móvil y la tele lo guardan los dos, es el mismo entreno y no dos. Y uno atrasado no pisa al que ya tiene más series.
+  const id = v.ini.toString(36) + "v", series = (l) => l.reduce((a, e) => a + e.series.length, 0), ya = val(R, "sesion/" + id);
+  return { vivo: null, ...(ejercicios.length && !(ya && series(ya.ejercicios) > series(ejercicios)) ? { ["sesion/" + id]: { nombre: v.nombre, ...(v.rutina ? { rutina: v.rutina } : {}), fecha: iso(new Date(v.ini)), min: minutosDe(v), ejercicios, marcas: marcas(R, ejercicios, records(R, id)) } } : {}) };
 }
-export const empiezaCinta = (R) => { const { tramos, rondas, extra } = cinta(R); return { corriendo: { ini: Date.now(), tramos, rondas, extra } }; };
+export const empiezaCinta = (R) => { const { tramos, rondas, extra } = cinta(R); return { corriendo: { id: nuevoId(), ini: Date.now(), tramos, rondas, extra } }; };
 export const pausaCinta = (R) => { const v = val(R, "corriendo"); return { corriendo: v.parado ? { ...v, ini: v.ini + Date.now() - v.parado, parado: null } : { ...v, parado: Date.now() } }; };
 export const saltaTramo = (R) => { const v = val(R, "corriendo"); return { corriendo: { ...v, ini: v.ini - tramoDe(v, Date.now()).quedan * 1000 } }; };
 export function acabaCinta(R) {
   const v = val(R, "corriendo"), x = tramoDe(v, Date.now());
-  return { corriendo: null, ["cinta/" + nuevoId()]: { fecha: iso(new Date(v.ini)), min: Math.round(x.van / 60), entera: x.fin, plan: `${v.rondas}×${v.tramos.find((t) => t.t === "corre").s / 60}` } };
+  return { corriendo: null, ["cinta/" + (v.id || nuevoId())]: { fecha: iso(new Date(v.ini)), min: Math.round(x.van / 60), entera: x.fin, plan: `${v.rondas}×${v.tramos.find((t) => t.t === "corre").s / 60}` } };
 }
