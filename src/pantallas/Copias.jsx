@@ -5,7 +5,8 @@ import { DEMO, escribe, estado, useLocal } from "../lib/store.js";
 import { api } from "../lib/sync.js";
 import { porRestaurar } from "../lib/registros.js";
 import { enlaces } from "../lib/copia-github.js";
-import { EN_APP } from "../lib/nativa.js";
+import { ARCHIVOS, EN_APP } from "../lib/nativa.js";
+import { useDesde } from "../ui/app.js";
 import { Importa } from "./Importa.jsx";
 import { cuando, iso, largo, masDias } from "../lib/fecha.js";
 
@@ -23,7 +24,7 @@ function Traer() { const [ve, pon] = useState(false); return <><button type="but
 
 // Las copias se hacen solas (servidor-copias.js). Aquí solo se ve cómo van y se vuelve atrás.
 export function Copias() {
-  const L = useLocal(), hoy = iso(new Date()), [e, pon] = useState(null), [ve, ponV] = useState(false), [dia, ponD] = useState(null), [pega, ponP] = useState(null);
+  const archivos = useDesde(ARCHIVOS), L = useLocal(), hoy = iso(new Date()), [e, pon] = useState(null), [ve, ponV] = useState(false), [dia, ponD] = useState(null), [pega, ponP] = useState(null);
   useEffect(() => { if (DEMO) pon({ dias: [0, 1, 2, 3].map((n) => masDias(hoy, -n)), ultima: Date.now() }); else if (L.casa) api("copia", { casa: L.casa }).then(pon, () => pon({ error: true })); }, [L.casa]);
   if (!DEMO && !L.casa) return <><p className="flojo">Empiezan solas cuando crees tu casa.</p><Traer /></>;
   const G = enlaces(location.origin);
@@ -45,5 +46,5 @@ export function Copias() {
     {ve && !dia && <Hoja titulo="¿A qué día quieres volver?" cerrar={() => ponV(false)}><ul className="dias-copia">{e.dias.map((d) => <li key={d}><button type="button" onClick={() => abre(d)}><b>{largo(d)}</b><ChevronRight size={18} /></button></li>)}</ul></Hoja>}
     {dia && <Hoja titulo={largo(dia.d)} cerrar={() => ponD(null)} pie={<button type="button" className="pri" disabled={!n} onClick={() => vuelve(dia.x)}>{!dia.x ? "Abriendo…" : n ? `Recuperar ${datos(n)}` : "No ha cambiado nada"}</button>}><p>Lo que había ese día vuelve a como estaba. Lo que has apuntado nuevo después se queda. Si no te convence, podrás deshacerlo.</p></Hoja>}
     {pega !== null && <Hoja titulo="Restaurar copia" cerrar={() => ponP(null)} pie={<button type="button" className="pri" disabled={!pega.trim()} onClick={() => dePega(pega)}>Restaurar</button>}><p className="flojo">Todo lo que haya en la copia vuelve a como estaba. Lo que hayas apuntado después se queda.</p>
-      {!EN_APP && <label className="sec ancho copia-archivo"><FileUp size={18} />Elegir el archivo<input type="file" className="oculto" aria-label="Elegir el archivo de la copia" onChange={(x) => { deArchivo(x.target.files?.[0]); x.target.value = ""; }} /></label>}<textarea id="copia" rows={8} value={pega} onChange={(x) => ponP(x.target.value)} aria-label="Pega aquí tu copia" placeholder={EN_APP ? "Pega aquí el texto copiado" : "O pega aquí el texto copiado"} /></Hoja>}</>;
+      {archivos && <label className="sec ancho copia-archivo"><FileUp size={18} />Elegir el archivo<input type="file" className="oculto" aria-label="Elegir el archivo de la copia" onChange={(x) => { deArchivo(x.target.files?.[0]); x.target.value = ""; }} /></label>}<textarea id="copia" rows={8} value={pega} onChange={(x) => ponP(x.target.value)} aria-label="Pega aquí tu copia" placeholder={!archivos ? "Pega aquí el texto copiado" : "O pega aquí el texto copiado"} /></Hoja>}</>;
 }

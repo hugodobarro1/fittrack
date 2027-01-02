@@ -73,7 +73,7 @@ function Fase({ id, cerrar }) {
 export default function Hoy({ R, d, hoy, cocina, mide }) {
   const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), todosAv = avisos(R, d, g), av = todosAv.filter((a) => !a.k.startsWith("propuesta-")), nuevos = todosAv.filter((a) => a.k.startsWith("propuesta-"));
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
-  const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length, nota = notaDia(R, d, items, av);
+  const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && !["suplemento", "evento", "google"].includes(i.tipo)).length, nota = notaDia(R, d, items, av);
   const segunPlan = () => fluido(() => { const x = responde(estado(), "noche", "hecho", hoy, g || []); if (x.cambios) di(x.dicho, escribe(x.cambios)); });
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;

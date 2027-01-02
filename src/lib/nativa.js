@@ -1,7 +1,7 @@
 // Dentro de la app de Android no hay navegador: lo que le falta a la página (dictado, voz, pantalla encendida, avisos) se le pide al móvil.
 // El otro lado es android/app/src/main/java/app/hoy/movil/Puente.java. Se carga lo primero: las pantallas miran si se puede dictar al cargarse.
 const P = typeof window !== "undefined" ? window.hoyApp : null;
-export const EN_APP = !!P, ULTIMA = 7; // ULTIMA: la versión de public/hoy.apk (versionCode)
+export const EN_APP = !!P, ULTIMA = 8; // ULTIMA: la versión de public/hoy.apk (versionCode)
 const oyen = {}, esperan = {};
 let version = null, turno = Promise.resolve();
 export const manda = (que, x = {}) => P.postMessage(JSON.stringify({ que, ...x }));
@@ -13,6 +13,7 @@ export const TRAE = 6; // desde la 6 se puede traer, paso a paso, la cuenta de M
 // Desde la 7, Google Calendar va por el propio móvil: un toque y el permiso de Android.
 export const CALENDARIO = 7, calendario = (que, x) => (turno = turno.then(() => { const v = cuando1("calendario"); manda(que, x); return v; })); // de una en una
 export const EXTENSION = 7; // desde la 7, la extensión del navegador puede devolver la cuenta
+export const ARCHIVOS = 8, CAMARA = 8; // desde la 8 se eligen archivos que no son fotos y la página puede usar la cámara en directo
 export const ACTUALIZA = 4, actualiza = (f) => { oyen.actualiza = f; manda("actualiza"); };
 
 if (P) {

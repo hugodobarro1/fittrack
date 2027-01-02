@@ -3,7 +3,8 @@ import { FileUp } from "lucide-react";
 import { Chips, di, Hoja } from "../ui/comun.jsx";
 import { escribe, estado, seGuarda, useR } from "../lib/store.js";
 import { cosas, detalles, FALLO, leeArchivo, prepara, resumen, traido } from "../lib/importa.js";
-import { EN_APP } from "../lib/nativa.js";
+import { ARCHIVOS } from "../lib/nativa.js";
+import { useDesde } from "../ui/app.js";
 import { iso } from "../lib/fecha.js";
 
 const DONDE = [
@@ -15,7 +16,7 @@ const DONDE = [
 ];
 // Elegir el archivo, ver qué trae y un botón. Nada se guarda hasta pulsarlo.
 export function Importa({ cerrar }) {
-  const R = useR(), hoy = iso(new Date()), [f, ponF] = useState(null), [L, ponL] = useState(null), [va, ponVa] = useState(null), [mal, ponMal] = useState(null), ent = useRef(null), viva = useRef(0);
+  const puede = useDesde(ARCHIVOS), R = useR(), hoy = iso(new Date()), [f, ponF] = useState(null), [L, ponL] = useState(null), [va, ponVa] = useState(null), [mal, ponMal] = useState(null), ent = useRef(null), viva = useRef(0);
   useEffect(() => () => { viva.current = -1; }, []);
   const abre = async (x, libras) => {
     if (!x) return;
@@ -32,9 +33,9 @@ export function Importa({ cerrar }) {
   };
   const quita = () => { cerrar(); di("Quitado lo de otras apps", escribe(traido(estado()))); };
   const leyendo = va !== null && !L;
-  return <Hoja titulo="Traer datos de otra app" cerrar={cerrar} pie={EN_APP ? null : p?.total ? <><button type="button" className="sec" disabled={va !== null} onClick={elige}>Otro archivo</button><button type="button" className="pri" disabled={va !== null} onClick={trae}>Traerlo</button></> : <button type="button" className="pri" disabled={leyendo} onClick={elige}>{leyendo ? `Leyendo…${va ? ` ${va} %` : ""}` : <><FileUp size={18} aria-hidden="true" />{f ? "Elegir otro archivo" : "Elegir archivo"}</>}</button>}>
+  return <Hoja titulo="Traer datos de otra app" cerrar={cerrar} pie={!puede ? null : p?.total ? <><button type="button" className="sec" disabled={va !== null} onClick={elige}>Otro archivo</button><button type="button" className="pri" disabled={va !== null} onClick={trae}>Traerlo</button></> : <button type="button" className="pri" disabled={leyendo} onClick={elige}>{leyendo ? `Leyendo…${va ? ` ${va} %` : ""}` : <><FileUp size={18} aria-hidden="true" />{f ? "Elegir otro archivo" : "Elegir archivo"}</>}</button>}>
     <input ref={ent} id="otra-app" type="file" hidden aria-label="Archivo de la otra app" onChange={(e) => { abre(e.target.files?.[0]); e.target.value = ""; }} />
-    {EN_APP ? <p>Dentro de la app todavía no se pueden elegir archivos. Abre Hoy en Chrome, en este móvil o en un ordenador, con tu enlace de acceso, y tráelos desde allí. Aparecerán aquí solos.</p>
+    {!puede ? <p>Para elegir archivos hace falta la última versión de la app. <a href="#ajustes-app">Actualízala</a> y vuelve aquí.</p>
       : p ? <div role="status"><p className="grande">{p.total ? resumen(p, hoy) : p.noCaben ? "No queda sitio." : p.salta.pesos + p.salta.comidas + p.salta.sesiones ? "Ya lo tienes todo." : "No hay nada que traer en ese archivo."}</p>
         {L.duda && p.total > 0 && <><p className="flojo" style={{ marginTop: 14 }}>El archivo no dice en qué van los pesos.</p><Chips label="Los pesos van en" v={L.libras ? "lb" : "kg"} pon={(u) => abre(f, u === "lb")} ops={[["kg", "Kilos"], ["lb", "Libras"]]} /></>}
         {(p.total || p.noCaben ? detalles(p) : []).map((x) => <p key={x} className="flojo" style={{ marginTop: 10 }}>{x}</p>)}

@@ -17,11 +17,16 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Scanner;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Los avisos sin navegador: el servidor los deja en un buzón con un número secreto de este móvil y aquí se recogen cada cuarto de hora. */
@@ -66,18 +71,38 @@ public class Avisos extends BroadcastReceiver {
         Context c = contexto.getApplicationContext();
         HILO.execute(() -> {
             try {
+                // Primero los avisos: con el móvil dormido Android solo deja unos segundos de red.
+                if (caja(c).getString("id", null) != null) try { buzon(c); } catch (Exception e) { /* sin conexión: siguen en el buzón */ }
                 if (Calendario.puesto(c)) try { Calendario.vuelta(c); } catch (Exception e) { /* a la siguiente */ }
-                if (caja(c).getString("id", null) == null) return;
-                JSONArray l = pide("avisos", new JSONObject().put("que", "recoge").put("app", id(c))).getJSONArray("l");
-                for (int n = 0; n < l.length(); n++) ensena(c, l.getJSONObject(n));
-            } catch (Exception e) { /* sin conexión: siguen en el buzón */ } finally { if (luego != null) luego.run(); }
+            } finally { if (luego != null) luego.run(); }
         });
+    }
+
+    /** El servidor no borra un aviso hasta que aquí se dice que ha llegado, en la visita siguiente. Así no se pierde si se corta la conexión. */
+    private static void buzon(Context c) throws Exception {
+        JSONArray antes = new JSONArray(caja(c).getString("vistos", "[]")), ya = new JSONArray();
+        JSONArray l = pide("avisos", new JSONObject().put("que", "recoge").put("app", id(c)).put("vistos", antes)).getJSONArray("l");
+        for (JSONObject a : nuevos(l, antes, ya)) ensena(c, a);
+        caja(c).edit().putString("vistos", ya.toString()).commit();
+    }
+    /** Los que no se han enseñado ya. En ya quedan apuntados todos los que han llegado. */
+    static List<JSONObject> nuevos(JSONArray l, JSONArray antes, JSONArray ya) throws JSONException {
+        Set<String> v = new HashSet<>();
+        for (int n = 0; n < antes.length(); n++) v.add(antes.getString(n));
+        List<JSONObject> s = new ArrayList<>();
+        for (int n = 0; n < l.length(); n++) {
+            JSONObject a = l.getJSONObject(n);
+            String m = a.optString("visto"); // vacío si el servidor es el de antes, que los borra al darlos
+            if (!m.isEmpty()) ya.put(m);
+            if (m.isEmpty() || !v.contains(m)) s.add(a);
+        }
+        return s;
     }
 
     static JSONObject pide(String a, JSONObject b) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(Inicio.CASA + "/api/" + a).openConnection();
         try {
-            h.setConnectTimeout(4000); h.setReadTimeout(5000); h.setDoOutput(true); h.setRequestMethod("POST"); h.setRequestProperty("content-type", "application/json");
+            h.setConnectTimeout(4000); h.setReadTimeout(10_000); h.setDoOutput(true); h.setRequestMethod("POST"); h.setRequestProperty("content-type", "application/json");
             try (OutputStream o = h.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
             int s = h.getResponseCode();
             if (s != 200) return new JSONObject().put("estado", s);

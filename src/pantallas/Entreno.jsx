@@ -64,10 +64,10 @@ function Serie({ R, v, ej, si }) {
   const tipo = TIPO_SERIE[s.t] === "Serie" ? "" : `, ${TIPO_SERIE[s.t].toLowerCase()}`;
   return <><div className="cuerpo">
     <button type="button" className="gesto" aria-label="Ver la técnica" onClick={() => ponV(true)}><Banda key={e.n + si} color="sombra" className="tras" semilla={4 + (ej % 5)} /><Figura key={e.n} n={e.n} viva size="100%" /><span>{L.cues[si % (L.cues.length || 1)]}</span></button>
-    <h1><i className="t">{e.n}</i><small>Serie {si + 1} de {e.series.length}{tipo}. {u ? `La última vez, ${kgs(u, L.bw)}${L.bw ? " repeticiones" : ""}` : A.queBusca(s.t, P)}</small></h1>
+    <h1><i className="t">{e.n}</i><small>Serie {si + 1} de {e.series.length}{tipo}. {u ? `La última vez, ${kgs(u, L.bw)}${L.bw ? (enSegundos(e.n) ? " segundos" : " repeticiones") : ""}` : A.queBusca(s.t, P, e.n)}</small></h1>
     {g.por && s.kg === null && s.reps === null && (g.sube ? <p className="subida"><Tira>{g.por}</Tira></p> : <p className="flojo">{g.por}</p>)}{g.primera && si === 0 && <p className="flojo">Es un peso de prueba. Al acabar, dime cuántas más te salían y te ajusto el siguiente.</p>}{P.nota && <p className="flojo">{P.nota}</p>}{nota && <p className="flojo">Apuntaste: {nota}</p>}{!viene.para && viene.ej !== ej && <p className="flojo">Después, sin descansar, {v.ejercicios[viene.ej].n.toLowerCase()}.</p>}
     <Numeros R={R} n={e.n} kg={kg} reps={re} pon={(x) => A.serie(ej, si, x)} /></div>
-    <footer className="abajo"><Bot onClick={() => fluido(() => A.serie(ej, si, { ok: true, kg: L.bw ? 0 : kg, reps: re }), "paso")}>Serie hecha</Bot><Vecinos v={v} ej={ej} /></footer>
+    <footer className="abajo"><Bot disabled={!re} onClick={() => fluido(() => A.serie(ej, si, { ok: true, kg: L.bw ? 0 : kg, reps: re }), "paso")}>Serie hecha</Bot><Vecinos v={v} ej={ej} /></footer>
     {ver && <Tecnica R={R} n={e.n} cerrar={() => ponV(false)} mas={() => { ponV(false); ponO(true); }} />}{op && <Opciones R={R} v={v} ei={ej} cerrar={() => ponO(false)} />}</>;
 }
 function Vecinos({ v, ej }) {
@@ -106,19 +106,21 @@ const planosDe = (R) => { const { n } = nivel(R); return A.conPlanos(n) && !val(
 
 function Vivo({ R, v }) {
   useAhora(500); useEffect(() => { calienta(); }, []);
-  const nv = planosDe(R), [hoja, ponH] = useState(null), [cuenta, ponC] = useState(() => (!v.cal && !v.asalto && Date.now() - v.ini < 3000 ? "¡Calienta!" : null)), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
+  const nv = planosDe(R), [hoja, ponH] = useState(null), [mira, ponM] = useState(false), [cuenta, ponC] = useState(() => (!v.cal && !v.asalto && Date.now() - v.ini < 3000 ? "¡Calienta!" : null)), ej = Math.min(v.ej, v.ejercicios.length - 1), e = v.ejercicios[ej], si = e.series.findIndex((s) => !s.ok), todas = v.ejercicios.every((x) => hechas(x) === x.series.length), alguna = v.ejercicios.some(hechas);
   const descansa = v.descanso > Date.now() && si >= 0, antes = useRef(descansa), x0 = useRef(null);
   useEffect(() => { if (antes.current && !descansa && v.descanso && Date.now() - v.descanso < 2000) { pita(2); navigator.vibrate?.([200, 100, 200]); } antes.current = descansa; }, [descansa]);
+  useEffect(() => { if (!todas) ponM(false); }, [todas]);
   useDespierta();
-  const desliza = (ev) => { const d = ev.changedTouches[0].clientX - (x0.current ?? 0); if (hoja || x0.current === null || Math.abs(d) < 70 || todas || !(v.cal || alguna)) return; const i = ej + (d < 0 ? 1 : -1); if (v.ejercicios[i]) salta(i); };
+  // En pleno descanso no cuenta: lo borraba.
+  const desliza = (ev) => { const d = ev.changedTouches[0].clientX - (x0.current ?? 0); if (hoja || x0.current === null || Math.abs(d) < 70 || todas || descansa || !(v.cal || alguna)) return; const i = ej + (d < 0 ? 1 : -1); if (v.ejercicios[i]) salta(i); };
   return <section className="vivo" onTouchStart={(ev) => { x0.current = ev.target.closest(".numero,.hoja") ? null : ev.touches[0].clientX; }} onTouchEnd={desliza}><Fondo />
     <header><button type="button" className="redondo" aria-label="Salir del entreno" onClick={() => ponH("salir")}><X size={20} strokeWidth={1.7} /></button>
       <div className="avance" role="img" aria-label={`Ejercicio ${ej + 1} de ${v.ejercicios.length}`}>{v.ejercicios.map((x, i) => <i key={i} className={i === ej ? "va" : ""} style={{ flex: x.series.length }}><i style={{ width: `${(hechas(x) / x.series.length) * 100}%` }} /></i>)}</div>
       <button type="button" className="redondo" aria-label="Ver todos los ejercicios" onClick={() => ponH("lista")}><List size={20} strokeWidth={1.7} /></button></header>
-    {todas ? <Fin R={R} v={v} otro={v.rutina === "libre" && (() => ponH("anade"))} /> : !v.cal && !alguna ? <Calienta v={v} espera={!!cuenta || !!hoja} listo={() => { ponC("¡Dale!"); A.vivo((y) => ({ ...y, cal: true })); }} /> : descansa ? <Pausa R={R} v={v} ej={ej} /> : si >= 0 ? <Serie key={ej + "-" + si} R={R} v={v} ej={ej} si={si} />
-      : <><div className="cuerpo"><div className="gesto"><Figura n={e.n} size="100%" /></div><h1><i className="t">{e.n}</i><small>Hecho: {e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></h1><button type="button" className="sec" onClick={() => A.otraSerie(ej)}>Hacer otra serie</button></div><footer className="abajo"><Bot onClick={() => salta(v.ejercicios.findIndex((x) => hechas(x) < x.series.length))}>Ir a lo que falta</Bot><Vecinos v={v} ej={ej} /></footer></>}
+    {todas && !mira ? <Fin R={R} v={v} otro={v.rutina === "libre" && (() => ponH("anade"))} /> : !v.cal && !alguna ? <Calienta v={v} espera={!!cuenta || !!hoja} listo={() => { ponC("¡Dale!"); A.vivo((y) => ({ ...y, cal: true })); }} /> : descansa ? <Pausa R={R} v={v} ej={ej} /> : si >= 0 ? <Serie key={ej + "-" + si} R={R} v={v} ej={ej} si={si} />
+      : <><div className="cuerpo"><div className="gesto"><Figura n={e.n} size="100%" /></div><h1><i className="t">{e.n}</i><small>Hecho: {e.series.map((s) => kgs(s, ejercicio(R, e.n).bw)).join(", ")}</small></h1><button type="button" className="sec" onClick={() => A.otraSerie(ej)}>Hacer otra serie</button></div><footer className="abajo">{todas ? <Bot onClick={() => ponM(false)}>Volver al final</Bot> : <Bot onClick={() => salta(v.ejercicios.findIndex((x) => hechas(x) < x.series.length))}>Ir a lo que falta</Bot>}<Vecinos v={v} ej={ej} /></footer></>}
     {cuenta && <Cuenta titulo={cuenta === "¡Dale!" ? v.ejercicios[ej].n : v.nombre} grito={cuenta} nivel={nv} frases={cuenta === "¡Calienta!" && nv !== null ? A.reta(R, v.ejercicios[0].n, nv) : null} fin={() => ponC(null)} />}
-    {(hoja === "lista" || hoja === "anade") && <Lista R={R} v={v} ej={ej} anade={hoja === "anade"} salta={salta} cerrar={() => ponH(null)} />}
+    {(hoja === "lista" || hoja === "anade") && <Lista R={R} v={v} ej={ej} anade={hoja === "anade"} salta={(i) => { ponM(todas); salta(i); }} cerrar={() => ponH(null)} />}
     {hoja === "salir" && <Hoja titulo="¿Qué hacemos?" cerrar={() => ponH(null)}><div className="menu"><button type="button" onClick={() => { ponH(null); ir("hoy"); }}><b>Seguir luego</b><small>El entreno se queda abierto donde está</small></button>{alguna && <button type="button" onClick={() => { const r = A.termina(); di(r?.marcas.length ? `Récord en ${r.marcas.join(", ")}` : "Entreno guardado"); }}><b>Terminar aquí</b><small>Se guardan las series que has hecho</small></button>}<button type="button" className="peligro" onClick={() => di("Entreno descartado", escribe({ vivo: null }))}><b>Descartar</b><small>No se guarda nada</small></button></div></Hoja>}
   </section>;
 }

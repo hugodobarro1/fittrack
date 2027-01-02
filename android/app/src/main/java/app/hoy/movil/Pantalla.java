@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.Parcel;
 import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
@@ -18,6 +20,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Lo común a las dos pantallas: una web a pantalla completa que respeta las barras del móvil. */
 final class Pantalla {
@@ -25,14 +29,14 @@ final class Pantalla {
 
     /** Si Android cierra la página por falta de memoria, sin esto se cierra la app entera: se vuelve a abrir donde estaba. */
     static class Cliente extends WebViewClient {
-        private static long ultima = -60_000;
+        private static final Map<Class<?>, Long> ULTIMA = new HashMap<>(); // por pantalla: Hoy y la tienda comparten proceso, y si cae avisan las dos a la vez
         private final Activity a;
         Cliente(Activity a) { this.a = a; }
         @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) {
             if (a.isFinishing() || a.isDestroyed()) return true;
             long ahora = SystemClock.elapsedRealtime();
-            boolean seguida = ahora - ultima < 20_000;
-            ultima = ahora;
+            Long antes = ULTIMA.put(a.getClass(), ahora);
+            boolean seguida = antes != null && ahora - antes < 20_000;
             if (seguida) a.finish(); else a.recreate();
             return true;
         }
@@ -54,6 +58,16 @@ final class Pantalla {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         return web;
+    }
+
+    /** Guarda por dónde ibas. Va también lo escrito en la página, y con algo muy largo pegado Android cerraría la app al salir de ella: entonces, sin guardar. */
+    static void guarda(WebView web, Bundle b) {
+        Bundle x = new Bundle();
+        web.saveState(x);
+        Parcel p = Parcel.obtain();
+        x.writeToParcel(p, 0);
+        if (p.dataSize() < 300_000) b.putAll(x);
+        p.recycle();
     }
 
     @SuppressWarnings("deprecation") static void color(Activity a, FrameLayout caja, int c) {
