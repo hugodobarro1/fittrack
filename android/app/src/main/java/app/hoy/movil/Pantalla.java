@@ -65,6 +65,13 @@ final class Pantalla {
         WindowCompat.getInsetsController(a.getWindow(), caja).setAppearanceLightNavigationBars(claro);
     }
 
+    /** La app del propio súper; si no está instalada, su ficha en la tienda de Android. */
+    static void app(Activity a, String paquete) {
+        Intent i = a.getPackageManager().getLaunchIntentForPackage(paquete);
+        try { if (i != null) { a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } } catch (ActivityNotFoundException | SecurityException e) { /* a su ficha */ }
+        fuera(a, Uri.parse("https://play.google.com/store/apps/details?id=" + paquete));
+    }
+
     /** Abre fuera lo que no es nuestro. Nunca un intent armado por la página. */
     static boolean fuera(Activity a, Uri u) {
         String e = u.getScheme();

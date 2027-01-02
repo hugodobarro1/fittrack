@@ -105,7 +105,7 @@
       if (e.i < e.l.length) return await producto(e);
       localStorage.removeItem(K);
       const no = e.no.length;
-      di(no ? `${e.l.length - no} de ${e.l.length} productos en tu carrito` : "Tu carrito está listo", `${no ? (no > 1 ? `${no} no han entrado del todo: puede que no queden o que tu tienda no los tenga. ` : "Uno no ha entrado del todo: puede que no quede o que tu tienda no lo tenga. ") : ""}${e.ojo ? "Ojo: puede haberse colado algo que no era. " : ""}Ábrelo arriba, revísalo, elige la hora y paga tú.`, [["Cerrar", () => caja.remove()]]);
+      di(no ? `${e.l.length - no} de ${e.l.length} productos en tu carrito` : "Tu carrito está listo", `${no ? (no > 1 ? `${no} no han entrado del todo: puede que no queden o que tu tienda no los tenga. ` : "Uno no ha entrado del todo: puede que no quede o que tu tienda no lo tenga. ") : ""}${e.ojo ? "Ojo: puede haberse colado algo que no era. " : ""}Ábrelo arriba, revísalo, elige la hora y paga tú, aquí o en su app con la misma cuenta.`, [["Abrir la app de Carrefour", () => { location.href = "hoy://app"; }], ["Cerrar", () => caja.remove()]]);
     } catch {
       di("Carrefour me ha parado", "Si te pide comprobar que eres una persona, hazlo y pulsa Seguir. No se ha pagado nada.", [["Seguir", () => location.reload()], cierra]);
     }
