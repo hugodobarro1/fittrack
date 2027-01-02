@@ -6,6 +6,7 @@ import { lista, quieto, suya, val } from "./registros.js";
 import { cuando, difDias, lunes, masDias } from "./fecha.js";
 import { SLOTS } from "../data/recetas.js";
 import { puntua } from "./tipos.js";
+import { loQueViene } from "./viene.js";
 
 const FUERTES = ["Comida", "Cena"], MINIMO = 3; // con menos días completos, la media no dice nada
 const media = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
@@ -85,6 +86,7 @@ export function repasoSemana(R, hoy, lun = lunes(hoy)) {
   r.peor = ses.length > 0 && !enPausa(S, fin) && dosPeores(S, fin);
   r.salud = enPausa(S, fin) ? [] : avisosSalud({ siente, ...(libre ? { dias: llenos.length, kcal: r.media?.kcal, protKg: u && r.media ? r.media.prot / u.kg : null, pct: u ? ritmo(S, fin, t, u.kg) : null } : {}) });
   r.haz = cerrada || enPausa(R, hoy) || !act.length ? [] : queHacer(R, hoy, r, t);
+  r.viene = cerrada || enPausa(R, hoy) || r.salud.length || r.peor ? null : loQueViene(R, hoy);
   r.frase = frase(r);
   return r;
 }
