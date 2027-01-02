@@ -66,7 +66,7 @@ export function Entrar({ cerrar }) {
   return <Hoja titulo="Entra en tu casa" cerrar={cerrar}>
     <p>Abre Hoy en tu otro móvil, con la misma wifi, y di que sí. Comprueba que pone este número:</p>
     <p className="codigo cifras6">{c ? junta(c.codigo) : "···"}</p>{mal && <p className="ojo" role="status">{mal}</p>}
-    <h3>¿No te sale allí?</h3><p>Apunta a este dibujo con la cámara del otro móvil.</p><Qr de={c?.qr} n="Dibujo para la cámara del otro móvil" />
+    {c && <><h3>¿No te sale allí?</h3><p>Apunta a este dibujo con la cámara del otro móvil.</p><Qr de={c.qr} n="Dibujo para la cámara del otro móvil" /></>}
     {pega === null ? <button type="button" className="enlace" onClick={() => ponPe("")}>Ya no tengo el otro móvil</button>
       : <><p>Pega aquí el enlace de acceso que guardaste:</p><form className="apunta" onSubmit={(e) => { e.preventDefault(); cerrar(); ir("acceso-" + llave); }}><input id="pega-acceso" value={pega} onChange={(e) => ponPe(e.target.value.trim())} aria-label="Enlace de acceso" autoComplete="off" /><button type="submit" className="pri" disabled={!llave}>Seguir</button></form></>}</Hoja>;
 }
@@ -96,7 +96,7 @@ export function UnirPantalla({ codigo: x }) {
 // El enlace de acceso de siempre: no caduca, para cuando no queda ningún aparato dentro.
 export function Acceso({ llave }) {
   const L = useLocal(), ok = /^[a-f0-9]{32}$/.test(llave), cerrar = () => { history.replaceState(null, "", "#hoy"); location.reload(); };
-  return <Hoja titulo="Entrar en tu casa" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!ok || L.casa === llave} onClick={async () => { await entraEnCasa(llave); if (estadoLocal().sync === "ok") return cerrar(); fallo({ codigo: estadoLocal().sync }); ponLocal({ casa: L.casa }); }}>Entrar</button>}><p>{!ok ? "Este enlace está cortado." : L.casa === llave ? "Este aparato ya está en tu casa." : "Este aparato verá y podrá cambiar todo lo de tu casa."}</p></Hoja>;
+  return <Hoja titulo="Entrar en tu casa" cerrar={cerrar} pie={ok && <button type="button" className="pri" disabled={L.casa === llave} onClick={async () => { await entraEnCasa(llave); if (estadoLocal().sync === "ok") return cerrar(); fallo({ codigo: estadoLocal().sync }); ponLocal({ casa: L.casa }); }}>Entrar</button>}><p>{!ok ? "Este enlace está cortado." : L.casa === llave ? "Este aparato ya está en tu casa." : "Este aparato verá y podrá cambiar todo lo de tu casa."}</p></Hoja>;
 }
 
 function MovilNuevo({ cerrar }) {
@@ -106,7 +106,7 @@ function MovilNuevo({ cerrar }) {
     const saca = () => api("casa", { accion: "pase", casa }).then((x) => { if (vivo) { pon(x); ponM(false); t = setTimeout(saca, (x.dura - 20) * 1e3); } }, () => { if (vivo) { pon(null); ponM(true); t = setTimeout(saca, 8000); } });
     saca(); return () => { vivo = false; clearTimeout(t); };
   }, []);
-  return <Hoja titulo="Añadir un móvil" cerrar={cerrar}><p>Apunta aquí con la cámara del móvil nuevo y abre lo que salga. Entra solo.</p>{mal && <p className="ojo" role="status">No hay conexión. Lo intento otra vez.</p>}<Qr de={p?.qr} n="Dibujo para la cámara del móvil nuevo" /><p className="flojo chico">Sirve una sola vez y cambia cada cinco minutos.</p></Hoja>;
+  return <Hoja titulo="Añadir un móvil" cerrar={cerrar}><p>Apunta aquí con la cámara del móvil nuevo y abre lo que salga. Entra solo.</p>{mal && <p className="ojo" role="status">No hay conexión. Lo intento otra vez.</p>}{p && <Qr de={p.qr} n="Dibujo para la cámara del móvil nuevo" />}<p className="flojo chico">Sirve una sola vez y cambia cada cinco minutos.</p></Hoja>;
 }
 
 const Ver = () => <a className="sec" href="#tele"><Tv size={20} />Ver cómo queda en la tele</a>;

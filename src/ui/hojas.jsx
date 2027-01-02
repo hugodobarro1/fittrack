@@ -44,7 +44,7 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
     <Hoja titulo="Apunta lo que sea" cerrar={cerrar} pie={<button type="button" className="pri" disabled={!x} onClick={guarda}>{!x ? "Guardar" : x.destino === "compra" ? "Añadir a la compra" : x.destino === "evento" ? "Guardar en la agenda" : "Guardar tarea"}</button>}>
       <form onSubmit={guarda} className="apunta"><input id="apunta" autoFocus value={t} onChange={(e) => ponT(e.target.value)} placeholder="Dentista el jueves a las 5" aria-label="Qué quieres apuntar" autoComplete="off" enterKeyHint="done" />
         {Voz && <button type="button" className={`redondo ${oye ? "on" : ""}`} aria-label="Dictar" onClick={dicta}><Mic size={20} /></button>}</form>
-      {!x ? <ul className="ejemplos">{["Leche, huevos y café", "Fisio cada miércoles a las 19:00", "Pagar el alquiler el 3"].map((e) => <li key={e}><button type="button" onClick={() => ponT(e)}>{e}</button></li>)}<li><button type="button" onClick={() => { cerrar(); ir("charla"); }}>Hablar con Claude o mandarle una foto</button></li></ul> : <>
+      {!x ? <ul className="ejemplos">{["Leche, huevos y café", "Fisio cada miércoles a las 19:00", "Pagar el alquiler el 3"].map((e) => <li key={e}><button type="button" onClick={() => ponT(e)}>{e}</button></li>)}</ul> : <>
         <Chips label="Dónde va" v={x.destino} pon={pon("destino")} ops={[["evento", "Agenda"], ["tarea", "Tarea"], ["compra", "Compra"]]} />
         {x.destino === "compra" ? <ul className="previa">{x.cosas.map((c) => <li key={c}>{c}</li>)}</ul> : <>
           <p className="grande">{x.n}</p>
@@ -52,6 +52,7 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
             <label>Hora<input id="ap-hora" type="time" value={x.hora || ""} onChange={(e) => pon("hora")(e.target.value || null)} /></label></div>
           <Chips label="Se repite" v={x.rep} pon={pon("rep")} ops={REP} /></>}
       </>}
+      {!x && <button type="button" className="enlace" onClick={() => { cerrar(); ir("charla"); }}>Hablar con Claude o mandarle una foto</button>}
     </Hoja>
   );
 }
@@ -78,7 +79,7 @@ function DeGoogle({ e, cerrar }) {
   const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: e.fecha || g.fecha, hora: e.hora || "", fin: e.fin || "" }), [todos, ponT] = useState(false);
   const c = (k) => (x) => pon({ ...v, [k]: x.target.value }), dura = g.fecha !== g.finFecha;
   const manda = (que, texto) => { di(texto, escribe({ ["gcambio/" + nuevoId()]: { g: g.g, cal: g.cal, ini: g.ini, n: v.n.trim(), ...(todos ? { todos: true } : {}), ...que } })); cerrar(); };
-  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? g.fin ? `, de ${g.hora} a ${g.fin}` : `, a las ${g.hora}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
+  const cuando = <p className="grande">{largo(g.fecha)}{dura ? ` a ${largo(g.finFecha)}` : ""}{g.hora && !dura && <><br />{g.fin ? `De ${g.hora} a ${g.fin}` : `A las ${g.hora}`}</>}</p>;
   if (g.solo || !g.g) return <Hoja titulo={e.n} cerrar={cerrar}>{cuando}{e.lugar && <p>{e.lugar}</p>}<p className="flojo">{g.g ? "Es de un calendario compartido que no puedes cambiar." : "Evento de ejemplo de Google Calendar."}</p></Hoja>;
   const fijo = todos || dura;
   return (
@@ -86,7 +87,7 @@ function DeGoogle({ e, cerrar }) {
       <button type="button" className="sec peligro" onClick={() => manda({ borrar: true }, "Borrado")}><Trash2 size={18} />Borrar{todos ? " todos" : ""}</button>
       <button type="button" className="pri" disabled={!v.n.trim() || !v.fecha} onClick={() => manda(fijo ? { todos: true } : { fecha: v.fecha, hora: v.hora || null, fin: v.hora ? v.fin || null : null }, "Guardado")}>Guardar</button></>}>
       <label>Qué<input id="ev-n" value={v.n} onChange={c("n")} /></label>
-      {e.lugar && <p>{e.lugar}</p>}
+      {e.lugar && <p className="flojo" style={{ marginTop: 10 }}>{e.lugar}</p>}
       {g.serie && <Chips label="Qué cambias" v={todos} pon={ponT} ops={[[false, "Solo este día"], [true, "Todos"]]} />}
       {fijo ? cuando : <><label>Día<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><div className="dos"><label>Empieza<input id="ev-hora" type="time" value={v.hora} onChange={(x) => pon({ ...v, hora: x.target.value, fin: v.fin && v.hora ? mueveFin(v, x.target.value) : v.fin })} /></label><label>Acaba<input id="ev-fin" type="time" value={v.fin} onChange={c("fin")} /></label></div></>}
       {todos && <p className="flojo chico">Para todos a la vez se puede cambiar el nombre o borrarlos. La hora, día a día o en Google.</p>}
@@ -107,7 +108,7 @@ export const Ings = ({ ing, R, por = 1 }) => (
   })}</ul>
 );
 // Lo que no se sabe no sale: un cero sería mentira.
-export const Macros = ({ m }) => <p className="macros">{[["kcal", "kcal"], ["p", "g proteína"], ["c", "g hidratos"], ["g", "g grasa"]].filter(([k]) => Number.isFinite(m[k])).map(([k, t]) => <Fragment key={k}><b>{Math.round(m[k])}</b> {t} </Fragment>)}</p>;
+export const Macros = ({ m }) => <p className="macros">{[["kcal", "kcal"], ["p", "g proteína"], ["c", "g hidratos"], ["g", "g grasa"]].filter(([k]) => Number.isFinite(m[k])).map(([k, t]) => <Fragment key={k}><span><b>{Math.round(m[k]).toLocaleString("es-ES", { useGrouping: "always" })}</b> {t}</span> </Fragment>)}</p>;
 
 // ── Un plato concreto de un día ─────────────────────────────────────────────
 export function Comida({ f, slot, cerrar, cocina, mide }) {
@@ -123,7 +124,7 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
     <Hoja titulo={`Cambiar ${bajo(slot)}`} cerrar={() => ponC(false)}>
       <ul className="platos">{opciones(R, slot).sort((a, b) => quedan(R, b) - quedan(R, a) || g.fav.includes(b) - g.fav.includes(a)).map((id) => (
         <li key={id}><button type="button" aria-pressed={id === x.id} onClick={() => { di(`${rs[id].n}, ${cuando(f, hoy)}`, A.cambiaPlato(f, slot, id)); ponC(false); }}>
-          <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>{quedan(R, id) ? `${quedan(R, id)} raciones hechas` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
+          <Dibujo de={cual(rs[id])} size={44} /><span><b>{rs[id].n}</b><small>{quedan(R, id) ? `${quedan(R, id)} ${quedan(R, id) === 1 ? "ración hecha" : "raciones hechas"}` : `${rs[id].min} min`}{g.fav.includes(id) ? ", te encanta" : ""}</small></span></button></li>))}</ul>
     </Hoja>
   );
   const listo = f <= hoy;
@@ -155,7 +156,7 @@ export function Cocinar({ rid, inicial, cerrar, mide }) {
   const ing = r.ing;
   const faltan = Object.entries(ing).filter(([i, g]) => despensa(R, i) < g * n * 0.94);
   return (
-    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? `Guardado: ${r.n.toLowerCase()}` : `${n} raciones guardadas`, A.cocinar(rid, nev, n - nev)); cerrar(); }}>Ya está cocinado</button>}>
+    <Hoja titulo={r.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { di(r.base ? `Guardado: ${r.n.toLowerCase()}` : `${n} ${n === 1 ? "ración guardada" : "raciones guardadas"}`, A.cocinar(rid, nev, n - nev)); cerrar(); }}>Ya está cocinado</button>}>
       <div className="fila"><span><b>{r.base ? "Tandas" : "Raciones"}</b><small>{r.min} min{r.base ? `, salen ${cantidad(r.base, r.rinde * n)}` : ""}</small></span><Contador label="raciones" v={n} min={1} max={12} pon={(x) => { ponN(x); ponNev(Math.min(nev, x)); }} /></div>
       {loc.casa && <button type="button" className="enlace" onClick={() => { escribe({ "tele/cocina": { r: rid, paso: 0, n } }); di("Ya sale en la pantalla de la cocina"); }}><Tv size={18} />Ver la receta en la cocina</button>}
       <h3>Ingredientes</h3><Ings ing={ing} R={R} por={n} />

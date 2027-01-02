@@ -13,6 +13,6 @@ export default class Red extends Component {
     if (this.props.calla) return null; // un adorno: si falla, desaparece y ya está
     return <section className="roto" role="alert"><h1>Esto ha fallado</h1><p>Tus datos están a salvo. Sigue, y si vuelve a pasar manda una captura de esta pantalla.</p>
       <button type="button" className="pri" onClick={() => { ir("hoy"); this.setState({ e: null }); }}>Seguir</button><button type="button" className="sec" onClick={() => { location.hash = "hoy"; location.reload(); }}>Abrir de nuevo</button>
-      <small>{String(e?.message || e).slice(0, 200)}{this.props.ruta ? ` (${this.props.ruta.split("-")[0]})` : ""}</small></section>;
+      <small>Para quien la arregla: {String(e?.message || e).slice(0, 200)}{this.props.ruta ? ` (${this.props.ruta.split("-")[0]})` : ""}</small></section>;
   }
 }

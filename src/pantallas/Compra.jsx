@@ -29,7 +29,7 @@ function Foto({ R, x }) {
       {hay && <button type="button" className="sec" onClick={() => di("Foto quitada", escribe({ [claveFoto(x)]: null }))}>Quitar</button>}</div></div>;
 }
 function Detalle({ R, x, cerrar }) {
-  const a = ALIMENTOS[x.id], [p, pon] = useState(a ? String(Math.round((x.euros / x.env) * 100) / 100).replace(".", ",") : "");
+  const a = ALIMENTOS[x.id], [p, pon] = useState(a ? (x.euros / x.env).toFixed(2).replace(".", ",") : "");
   const n = parseFloat(p.replace(",", "."));
   if (!a) return <Hoja titulo={x.n} cerrar={cerrar} pie={x.mano && <button type="button" className="sec" onClick={() => { di("Quitado", escribe({ ["compra/" + x.id]: null })); cerrar(); }}>Quitar de la lista</button>}><Foto R={R} x={x} /><p className="flojo">La foto se queda guardada para la próxima vez que lo apuntes.</p></Hoja>;
   return <Hoja titulo={x.n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { if (n >= 0) escribe({ ["precio/" + x.id]: n }); cerrar(); }}>Guardar precio</button>}>
@@ -58,7 +58,7 @@ export default function Compra({ R, hoy }) {
   const grupos = por === "pasillo" ? PASILLOS.map((p) => [p, l.filter((x) => x.pasillo === p)]) : [["Para hoy y mañana", l.filter((x) => x.para && difDias(hoy, x.para) <= 1)], ["Para esta semana", l.filter((x) => x.para && difDias(hoy, x.para) > 1)], ["Apuntado por ti", l.filter((x) => !x.para)]];
   return (
     <>
-      <header className="cab plano"><Titulo sub={l.length ? `${l.length} ${l.length === 1 ? "cosa" : "cosas"}, unos ${Math.round(euros)} €` : ""}>Compra</Titulo><Cesta R={R} dentro={dentro} sitio={cesta} /></header>
+      <header className="cab plano"><Titulo sub={l.length ? `${l.length} ${l.length === 1 ? "cosa" : "cosas"}${euros >= 1 ? `, unos ${Math.round(euros)} €` : ""}` : ""}>Compra</Titulo><Cesta R={R} dentro={dentro} sitio={cesta} /></header>
       <section className="junto"><Anade /></section>
       {val(R, "super/pedido") ? <Pedido R={R} hoy={hoy} /> : l.length > 0 && <section className="junto"><button type="button" className="pri pide" onClick={() => ponPide(true)}>Pedirla online</button></section>}
       {l.length > 0 && <Chips label="Ordenar" v={por} pon={ponP} ops={[["pasillo", "Por pasillo"], ["prisa", "Por prisa"]]} />}

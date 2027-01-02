@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { Demo, di, fluido, Icono, ir } from "../ui/comun.jsx";
+import { Demo, di, fluido, Icono, ir, LETRA } from "../ui/comun.jsx";
 import { Pesar } from "../ui/hojas.jsx";
 import { primerDia, repasoSemana } from "../lib/semana.js";
 import { hablada, hablaSemana } from "../lib/charla.js";
@@ -28,7 +28,7 @@ export default function Semana({ R, hoy }) {
     <div className="cual7"><button type="button" aria-label="Semana anterior" disabled={l <= primera} onClick={() => va(-7)}><ChevronLeft size={22} strokeWidth={1.5} /></button><b>{lapso(l)}</b><button type="button" aria-label="Semana siguiente" disabled={l >= esta} onClick={() => va(7)}><ChevronRight size={22} strokeWidth={1.5} /></button></div>
     <section className="junto"><p className="dicho7">{r.frase}</p></section>
     {!r.vacia && <><section className="junto"><ol className="dias7">{r.dias.map((x) => <li key={x.f} className={(x.f === hoy ? "hoy" : "") + (x.cuenta ? "" : " no")} aria-label={`${DIAS[dow(x.f)]}: ${x.cuenta ? `${x.ok} comidas marcadas${x.entreno ? ", con entreno" : ""}` : x.pausa ? "en pausa" : "sin contar"}`}>
-      <span className="pila" aria-hidden="true">{[3, 2, 1, 0].map((i) => <i key={i} className={i < x.ok ? "si" : ""} />)}</span><em aria-hidden="true">{x.entreno && <Icono de="entreno" size={17} strokeWidth={1.6} />}</em><span aria-hidden="true">{DIAS[dow(x.f)][0]}</span></li>)}</ol>
+      <span className="pila" aria-hidden="true">{[3, 2, 1, 0].map((i) => <i key={i} className={i < x.ok ? "si" : ""} />)}</span><em aria-hidden="true">{x.entreno && <Icono de="entreno" size={17} strokeWidth={1.6} />}</em><span aria-hidden="true">{LETRA[dow(x.f)]}</span></li>)}</ol>
       <p className="flojo chico">Un bloque, una comida marcada. La pesa, entreno.</p></section>
     <section className="junto"><dl className="datos7">
       {m && <Dato n="Comes al día" sub={`${n0(m.prot)} g de proteína. Media de ${m.dias === 1 ? "1 día completo" : `${m.dias} días completos`}`}>{n0(m.kcal)} kcal</Dato>}

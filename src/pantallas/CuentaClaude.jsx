@@ -82,6 +82,6 @@ export function AutorizaClaude({ codigo }) {
   if (!L.casa) return <Hoja titulo="Tu cuenta de Claude" cerrar={cerrar}><SinCasa /></Hoja>;
   if (hecho) return <Hoja titulo="Autorizado" cerrar={cerrar}><p className="bien"><CircleCheck size={18} /> Ya está</p><p>Vuelve a la página de Claude: termina sola.</p></Hoja>;
   return <Hoja titulo="¿Conectar con Claude?" cerrar={cerrar} pie={mia && <button type="button" className="pri" onClick={si}>Sí, autorizar</button>}>
-    {mia ? <><p className="codigo">{codigo.slice(0, 3)} {codigo.slice(3)}</p><p>Comprueba que es el número que has visto en la página de Claude. Podrá ver y cambiar tus comidas, entrenos, agenda y compra.</p></>
+    {mia ? <><p className="codigo cifras6">{codigo.slice(0, 3)} {codigo.slice(3)}</p><p>Comprueba que es el número que has visto en la página de Claude. Podrá ver y cambiar tus comidas, entrenos, agenda y compra.</p></>
       : <><p>Si acabas de pulsar Conectar en Claude, escribe el código que sale en su página. Si no has sido tú, cierra esto.</p><Codigo alAcabar={() => ponH(true)} /></>}</Hoja>;
 }

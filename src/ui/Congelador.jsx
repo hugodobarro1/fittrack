@@ -12,7 +12,7 @@ const MAX = 4; // táperes que se dibujan en una pila; si hay más, lo dice el n
 
 function Taper({ r, toca }) {
   return <svg className="taper" viewBox="0 0 72 34" aria-hidden="true">
-    <path d="M6 9 9.500 30.500Q10 33 12.500 33H59.500Q62 33 62.500 30.500L66 9Z" /><rect className={toca ? "tapa toca" : "tapa"} x="2" y="2" width="68" height="8" rx="3" /><path d="M2 6H-.5M70 6h2.500" />
+    <path d="M6 9 9.500 30.500Q10 33 12.500 33H59.500Q62 33 62.500 30.500L66 9Z" /><rect className={toca ? "tapon toca" : "tapon"} x="2" y="2" width="68" height="8" rx="3" /><path d="M2 6H-.5M70 6h2.500" />
     <svg x="25" y="11.500" width="22" height="20" viewBox="0 0 64 64" overflow="visible"><Dibujo de={cual(r)} size={64} grueso={3.6} /></svg></svg>;
 }
 const Pila = ({ r, n, toca }) => <span className="pila">{Array.from({ length: Math.min(n, MAX) }, (_, i) => <Taper key={i} r={r} toca={toca && i === 0} />)}</span>;
