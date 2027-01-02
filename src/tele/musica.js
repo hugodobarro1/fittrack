@@ -10,7 +10,7 @@
     Smartphone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>', TV: '<rect x="2.5" y="5" width="19" height="12.5" rx="1.5"/><path d="M8 21h8"/>', Computer: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19.5h20"/>', Speaker: '<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="14" r="3.5"/><path d="M12 6.5h.01"/>'
   };
   var FALLO = {
-    "spotify-dormido": "Spotify está cerrado. Ábrelo un momento en el móvil y prueba otra vez.", "spotify-entra": "Spotify pide que vuelvas a entrar. Hazlo en el móvil: Ajustes, Spotify.", "spotify-id": "Falta conectar Spotify. Hazlo en el móvil: Ajustes, Spotify.",
+    "spotify-dormido": "Spotify está cerrado. Ábrelo un momento en el móvil y prueba otra vez.", "spotify-entra": "Spotify pide que vuelvas a entrar. Hazlo en el móvil: Ajustes, Teles, música y calendario, Spotify.", "spotify-id": "Falta conectar Spotify. Hazlo en el móvil: Ajustes, Teles, música y calendario, Spotify.",
     "spotify-premium": "Spotify dice que esta cuenta no es Premium.", "spotify-no-deja": "Spotify no deja hacer eso ahora mismo.", "spotify-espera": "Spotify pide que esperemos un poco.", "spotify-no-responde": "Spotify no responde. Prueba en un rato.", "sin-red": "No hay conexión."
   };
   var TECLAS = ["1234567890", "qwertyuiop", "asdfghjklñ", "zxcvbnm"], POR = 8;
@@ -57,7 +57,7 @@
     // Lo que más escucha y lo último: lo más parecido a sus recomendaciones que Spotify deja ver
     function paraTi() {
       if (ti.mal) return '<p class="mg">Spotify no contesta ahora mismo.</p>';
-      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Spotify, y pulsa Dar permiso.</p>';
+      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Teles, música y calendario, Spotify, y pulsa Dar permiso.</p>';
       if (!ti.mas.length && !ti.ultimo.length) return '<p class="mg">Spotify aún no tiene bastante historial tuyo.</p>';
       return (ti.mas.length ? '<div class="mf">' + b({ m: "pon", de: "mas", i: 0 }, tapa(ti.mas[0].img) + "<b>Lo que más escuchas</b><small>" + ti.mas.length + " canciones del último mes</small>", "f") + "</div>" : "") +
         mapa(ti.grupos.slice(0, 3), function (y, i) { return '<div class="mf">' + b({ m: "grupo", i: i }, tapa(y.img) + "<b" + (y.uri === x.ctx ? ' class="es"' : "") + ">" + e(y.n) + "</b><small>De lo que más escuchas</small>", "f") + "</div>"; }) +
