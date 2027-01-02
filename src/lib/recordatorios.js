@@ -1,5 +1,5 @@
 // Qué avisos tocan hoy y a qué hora. Función pura: el servidor la mira cada cuarto de hora y manda lo que falte.
-import { agenda, bajo, compra, horario, repasada } from "./motor.js";
+import { acostarse, agenda, bajo, compra, horario, repasada } from "./motor.js";
 import { enPausa, faltaVolver, vuelta } from "./pausa.js";
 import { lista, val } from "./registros.js";
 import { aHora, aMin, cuando, dow, iso, masDias, minDe } from "./fecha.js";
@@ -9,6 +9,7 @@ export const quiere = (R) => ({ ...Object.fromEntries(Object.keys(TIPOS).map((k)
 
 const varios = (l, max = 3) => l.slice(0, max).join(", ") + (l.length > max ? ` y ${l.length - max} más` : "");
 
+const RELOJ = [6 * 60, 23 * 60 + 30]; // el reloj (vercel.json) no pasa de madrugada: lo que caiga fuera no saldría nunca
 const corto = (en) => (en.sub || "").replace(/^[^,]*, (?=\d+ min)/, "");
 // Todos los del día: { k, tipo, min (minuto del día), titulo, texto, ir }
 export function delDia(R, d, google = []) {
@@ -18,7 +19,7 @@ export function delDia(R, d, google = []) {
   const ev = it.filter((i) => ["evento", "google"].includes(i.tipo)), en = it.find((i) => i.tipo === "entreno" && !i.hecho), falta = lst.filter((x) => x.para === hoy);
   // En pausa solo quedan la agenda y, justo antes de volver, la compra y la cocina para empezar.
   if (faltan === 2 && lst.length) pon("compra", "vuelta", 10 * 60 + 30, `${cuando(vuelta(R), hoy).replace(/^./, (x) => x.toUpperCase())} empiezas`, `Toca hacer la compra de la primera semana: ${lst.length === 1 ? "una cosa" : `${lst.length} cosas`}.`, "compra");
-  if (!P) pon("manana", "manana", aMin(h.despertar), en ? `Hoy, ${bajo(en.n)}` : "Buenos días", [en && `A las ${en.hora}, ${corto(en)}.`, `De comer, ${bajo(it.find((i) => i.slot === "Comida")?.n || "lo que quieras")}.`, ev.length && `En la agenda: ${varios(ev.map((e) => (e.hora ? `${e.hora} ` : "") + e.n))}.`, falta.length && `Te falta: ${varios(falta.map((x) => bajo(x.n)))}.`].filter(Boolean).join(" "), "hoy");
+  if (!P) pon("manana", "manana", Math.max(RELOJ[0], aMin(h.despertar)), en ? `Hoy, ${bajo(en.n)}` : "Buenos días", [en && `A las ${en.hora}, ${corto(en)}.`, `De comer, ${bajo(it.find((i) => i.slot === "Comida")?.n || "lo que quieras")}.`, ev.length && `En la agenda: ${varios(ev.map((e) => (e.hora ? `${e.hora} ` : "") + e.n))}.`, falta.length && `Te falta: ${varios(falta.map((x) => bajo(x.n)))}.`].filter(Boolean).join(" "), "hoy");
   for (const e of ev) if (e.hora) pon("agenda", e.k, aMin(e.hora) - 30, e.n, `A las ${e.hora}${e.lugar ? `, ${e.lugar}` : ""}`, "agenda");
   for (const t of it) if (t.tipo === "tarea" && t.hora && !t.hecho) pon("agenda", t.k, aMin(t.hora), t.n, "Tócalo cuando esté hecho", "hoy");
   for (const c of it) if (c.tipo === "comida" && ["Comida", "Cena"].includes(c.slot) && !c.hecho) pon("comidas", c.k, aMin(c.hora), `${c.slot}: ${bajo(c.n)}`, c.de === "cocinar" ? "Toca cocinarlo" : "Dale a Hecho cuando te lo comas", "hoy");
@@ -31,7 +32,7 @@ export function delDia(R, d, google = []) {
   const ch = lista(R, "charla/"), ya = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);
   if (P) return out.sort((a, b) => a.min - b.min);
   if (dow(hoy) === 6 && !repasada(R, hoy)) pon("semana", "semana", 18 * 60 + 30, "Tu semana, repasada", "Cómo ha ido y qué cambiaría. Se lee en un momento", "repaso");
-  if (!ya("noche", hoy) && !val(R, "diario/" + hoy)) pon("noche", "noche", aMin(h.dormir) - 75, "¿Cómo ha ido el día?", "Si has comido lo del plan, un toque y listo. Si no, tócame y me lo cuentas.", "charla-noche");
+  if (!ya("noche", hoy) && !val(R, "diario/" + hoy)) pon("noche", "noche", Math.min(RELOJ[1], acostarse(h) - 75), "¿Cómo ha ido el día?", "Si has comido lo del plan, un toque y listo. Si no, tócame y me lo cuentas.", "charla-noche");
   return out.sort((a, b) => a.min - b.min);
 }
 // Los que tocan en este rato. El reloj de Vercel pasa cada 15 minutos con hasta 15 de retraso: se mira un poco hacia delante y se perdona lo reciente.

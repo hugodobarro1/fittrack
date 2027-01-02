@@ -21,7 +21,9 @@ export const subDe = (i) => i.tipo === "comida" ? `${i.slot}, ${Math.round(i.rac
 const falta = (hora, d) => { const m = aMin(hora) - minDe(d); return m <= 0 ? "Ahora" : m < 60 ? `En ${m} min` : `A las ${hora}`; };
 
 // Marcar algo de la línea del día: lo mismo en el móvil que en la tele.
+const dados = new WeakSet(); // el cambio llega un instante después del toque: un segundo toque en la misma fila no puede gastar otro táper ni desmarcarla
 export function hazlo(i, f, x = {}) {
+  if (MARCA.includes(i.tipo) && i.de !== "cocinar") { if (dados.has(i)) return; dados.add(i); }
   if (i.tipo === "comida") return i.hecho ? A.descomer(f, i.slot) : i.de === "cocinar" ? x.cocina?.(i.rid) : di(`${i.slot} hecha`, A.comer(f, i.slot));
   if (i.tipo === "tarea") return A.tarea(i.id, f);
   if (i.tipo === "preparar") return A.preparado(f, i.rid);
@@ -52,8 +54,8 @@ export function Linea({ items, f, d, abre, cocina }) {
 
 export function useAbrir(f, cocina, mide) {
   const [s, pon] = useState(null), cerrar = () => pon(null);
-  const abre = (i) => ({ comida: () => pon(i), evento: () => pon(i), google: () => pon(i), tarea: () => pon(i), entreno: () => ir("entreno"), cocinar: () => cocina(i.rid, i.c.raciones), descongelar: () => ir("comida-casa"), preparar: () => A.preparado(f, i.rid), suplemento: () => A.supl(f, i.sid) })[i.tipo]();
-  return [abre, s && (s.tipo === "comida" ? <Comida f={f} slot={s.slot} cerrar={cerrar} cocina={cocina} mide={mide} /> : <Evento e={s} cerrar={cerrar} />)];
+  const abre = (i) => ({ comida: () => pon({ ...i, f }), evento: () => pon(i), google: () => pon(i), tarea: () => pon(i), entreno: () => ir("entreno"), cocinar: () => cocina(i.rid, i.c.raciones), descongelar: () => ir("comida-casa"), preparar: () => A.preparado(f, i.rid), suplemento: () => A.supl(f, i.sid) })[i.tipo]();
+  return [abre, s && (s.tipo === "comida" ? <Comida f={s.f} slot={s.slot} cerrar={cerrar} cocina={cocina} mide={mide} /> : <Evento e={s} cerrar={cerrar} />)];
 }
 
 function Nota({ id, cerrar }) {
@@ -72,7 +74,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
   const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), todosAv = avisos(R, d, g), av = todosAv.filter((a) => !a.k.startsWith("propuesta-")), nuevos = todosAv.filter((a) => a.k.startsWith("propuesta-"));
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
   const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length, nota = notaDia(R, d, items, av);
-  const segunPlan = () => { const x = responde(R, "noche", "hecho", hoy, g || []); if (x.cambios) fluido(() => di(x.dicho, escribe(x.cambios))); };
+  const segunPlan = () => fluido(() => { const x = responde(estado(), "noche", "hecho", hoy, g || []); if (x.cambios) di(x.dicho, escribe(x.cambios)); });
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;
   // Comer fuera: primero la comida que toca. La del mediodía deja de salir la primera a las cinco.

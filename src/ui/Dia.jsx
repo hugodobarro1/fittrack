@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { aMin, minDe } from "../lib/fecha.js";
-import { horario } from "../lib/motor.js";
+import { acostarse, horario } from "../lib/motor.js";
 import { D, cual } from "../lib/dibujos.js";
 import { Icono } from "./comun.jsx";
 
@@ -9,7 +9,7 @@ const AN = 390, AL = 268, SUELO = 226, TECHO = 74, R0 = 9, LADO = 40;
 // El día es una escalera: cada comida, un peldaño tan alto como sus kcal, con el plato encima.
 // Lo que ya has subido va en negro y rayado; lo que queda, en línea fina.
 export default function Dia({ R, items, d, meta, extra = 0, alTocar }) {
-  const id = useId().replace(/:/g, ""), h = horario(R), a = aMin(h.despertar) - 75, b = Math.max(aMin(h.dormir) + 15, a + 600), ya = Math.max(a + 5, Math.min(b, minDe(d)));
+  const id = useId().replace(/:/g, ""), h = horario(R), a = aMin(h.despertar) - 75, b = Math.max(Math.min(1440, acostarse(h) + 15), a + 600), ya = Math.max(a + 5, Math.min(b, minDe(d)));
   const X = (m) => ((m - a) / (b - a)) * AN;
   const com = items.filter((i) => i.tipo === "comida" && i.hora).map((i) => { const m = aMin(i.hora); return { i, m, k: i.rac.m.kcal, est: i.hecho ? "ok" : m < ya - 180 ? "pasa" : "" }; });
   const pasos = [...com.filter((c) => c.est !== "pasa").map((c) => ({ ...c, m: c.est === "ok" ? Math.min(c.m, ya - 40) : Math.max(c.m, ya + 25) })), ...(extra ? [{ m: ya - 25, k: extra, est: "ok" }] : [])].sort((p, q) => p.m - q.m);

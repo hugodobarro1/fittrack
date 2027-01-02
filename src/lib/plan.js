@@ -25,7 +25,8 @@ const CLAVES = ["de", "titulo", "porque", "perfil", "horario", "gustos", "nutric
 
 // Devuelve la lista de problemas; vacía = se puede aplicar.
 const hay = (n) => EXERCISE_LIBRARY.some((y) => y.name === n) || !!delCatalogo(n);
-export function revisa(p, conoce = []) { // conoce: platos propios que ya están en la casa
+export function revisa(p, conoce) { try { return problemas(p, conoce); } catch { return ["No tiene la forma correcta: hay una lista o un dato donde no toca."]; } } // un plan mal hecho se rechaza, no revienta la pantalla
+function problemas(p, conoce = []) { // conoce: platos propios que ya están en la casa
   const e = [], mal = (c, t) => { if (!c) e.push(t); };
   if (!obj(p)) return ["No es un plan."];
   mal(txt(p.titulo), "Falta el título.");
@@ -52,11 +53,15 @@ export function revisa(p, conoce = []) { // conoce: platos propios que ya están
     if (r === null) continue;
     if (!obj(r) || !txt(r.n) || !obj(r.ing)) { e.push(`La receta "${id}" está incompleta.`); continue; }
     mal(SLOTS.includes(r.slot) || r.base, `${r.n}: el momento del día no vale.`);
+    mal(entre(r.min, 1, 600) || (r.min === undefined && id in RECETAS), `${r.n}: faltan los minutos (min).`);
+    mal(r.tipo === undefined || (Array.isArray(r.tipo) && r.tipo.every(txt)), `${r.n}: "tipo" es una lista.`);
+    mal(r.dia === undefined || r.dia === null || obj(r.dia), `${r.n}: "dia" no vale.`);
+    if (r.base) mal(ALIMENTOS[r.base] && entre(r.rinde, 1, 20000), `${r.n}: una base lleva el alimento que hace (base) y los gramos que salen (rinde).`);
     mal(Array.isArray(r.pasos) && r.pasos.every((x) => typeof x === "string"), `${r.n}: faltan los pasos.`);
     for (const [i, g] of Object.entries({ ...r.ing, ...r.dia })) { mal(ALIMENTOS[i], `${r.n}: no conozco "${i}".`); mal(entre(g, 0.1, 5000), `${r.n}: cantidad rara de "${i}".`); }
     if (r.tanda !== undefined) mal(entre(r.tanda, 1, 20), `${r.n}: tanda fuera de rango.`);
   }
-  for (const [f, m] of Object.entries(p.menu || {})) mal(/^\d{4}-\d\d-\d\d$/.test(f) && obj(m) && Object.keys(m).every((s) => SLOTS.includes(s)), `Menú: "${f}" no vale.`);
+  for (const [f, m] of Object.entries(p.menu || {})) mal(/^\d{4}-\d\d-\d\d$/.test(f) && obj(m) && Object.entries(m).every(([s, id]) => SLOTS.includes(s) && (id in RECETAS || p.recetas?.[id] || conoce.includes(id))), `Menú: "${f}" tiene un momento o un plato que no conozco.`);
   const T = p.entreno || {}, nuevos = T.ejercicios || {};
   const serie = (s) => Array.isArray(s) && s.length > 0 && s.length <= 10 && s.every((x) => x in TIPO_SERIE), reps = (r) => Array.isArray(r) && r.length === 2 && r.every((x) => entre(x, 1, 300)) && r[0] <= r[1];
   for (const [n, x] of Object.entries(nuevos)) mal(obj(x) && txt(x.muscle) && Array.isArray(x.cues), `Ejercicio "${n}": falta el músculo o la técnica.`);
@@ -158,12 +163,14 @@ export function soloNuevo(p, R) {
 
 // Todo lo que cambia al aplicar un plan. Los días que quedan se rehacen con lo nuevo, salvo lo ya comido y los que traiga el plan.
 export function aplica(p, R, hoy) {
-  const c = aRegistros(p, R, hoy);
-  if (!p.nutricion && !p.recetas && !p.gustos) return c;
+  const c = aRegistros(p, R, hoy), rehace = p.nutricion || p.recetas || p.gustos;
+  if (!rehace && !p.menu) return c;
   const R2 = fusiona(R, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { v, t: (R[k]?.t || 0) + 1 }])));
+  for (const f in p.menu) if (!val(R, "menu/" + f)) c["menu/" + f] = { ...generaSemana(R2, lunes(f))[f], ...p.menu[f] }; // lo que el plan no dice de ese día, con lo de siempre
+  if (!rehace) return c;
   for (let w = 0; w < 3; w++) {
     const s = generaSemana(R2, masDias(lunes(hoy), 7 * w));
-    for (const f in s) if (f >= hoy && !p.menu?.[f]) { const ya = comidos(R, f), v = menu(R, f); c["menu/" + f] = Object.fromEntries(SLOTS.map((x) => [x, ya[x] ? v[x] : s[f][x]])); }
+    for (const f in s) if (f >= hoy) { const ya = comidos(R, f), v = menu(R, f); c["menu/" + f] = Object.fromEntries(SLOTS.map((x) => [x, ya[x] ? v[x] : p.menu?.[f]?.[x] || s[f][x]])); }
   }
   return c;
 }

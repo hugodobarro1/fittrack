@@ -29,11 +29,13 @@ export async function apunta(redis, casa, s) {
 }
 export const quita = (redis, casa, s) => redis.hdel("subs:" + huellaDe(casa), idSub(s));
 
-export async function recoge(redis, app, ahora = Date.now()) {
+// vistos: lo que el móvil ya tiene de la vez anterior. Hasta que lo dice no se borra: si se corta la conexión, se le da otra vez. La app de antes de la 8 no lo manda, y a ella se le borra al darlo.
+export async function recoge(redis, app, ahora = Date.now(), vistos = null) {
   if (typeof app !== "string" || !APP.test(app)) return [];
-  const l = pares(await redis.hgetall(buzon(app)));
-  if (l.length) await redis.hdel(buzon(app), ...l.map(([k]) => k));
-  return l.map(([, v]) => (typeof v === "string" ? JSON.parse(v) : v)).filter((x) => ahora - x.t < DURA_BUZON * 1000).sort((a, b) => a.t - b.t).map((x) => x.a);
+  const l = pares(await redis.hgetall(buzon(app))).map(([k, v]) => { const x = typeof v === "string" ? JSON.parse(v) : v; return { ...x, k, m: `${x.t}.${k}`, vale: ahora - x.t < DURA_BUZON * 1000 }; });
+  const ya = Array.isArray(vistos) ? l.filter((x) => !x.vale || vistos.includes(x.m)) : l;
+  if (ya.length) await redis.hdel(buzon(app), ...ya.map((x) => x.k));
+  return l.filter((x) => x.vale && !(vistos && ya.includes(x))).sort((a, b) => a.t - b.t).map((x) => (vistos ? { ...x.a, visto: x.m } : x.a));
 }
 const pares = (x) => (Array.isArray(x) ? x.flatMap((y, i) => (i % 2 ? [[x[i - 1], y]] : [])) : Object.entries(x || {}));
 export async function manda(redis, casa, aviso, envia = wp.sendNotification.bind(wp)) {
@@ -92,9 +94,10 @@ export async function pasada(redis, casa, ahora = () => new Date(), envia) {
   if (!R || !(await redis.hlen("subs:" + huellaDe(casa)))) return [];
   const google = await eventosDe(redis, casa, R), d = ahora(), hechos = `avisado:${huellaDe(casa)}:${iso(d)}`, van = [];
   for (const x of tocan(R, d, google)) {
-    if (!(await redis.hsetnx(hechos, x.k, "1"))) continue;
+    const una = x.tipo === "agenda" ? `${x.titulo} ${x.min}` : x.k; // un evento cambia de número al pasar a Google (no se repite) y puede cambiar de hora (se vuelve a avisar)
+    if (!(await redis.hsetnx(hechos, una, "1"))) continue;
     const n = await manda(redis, casa, await conBotones(redis, casa, x, iso(d)), envia);
-    if (n) van.push(x.k); else await redis.hdel(hechos, x.k);
+    if (n) van.push(x.k); else await redis.hdel(hechos, una);
   }
   // Los que dejaste para más tarde, si siguen sin hacer.
   const kl = "luego:" + huellaDe(casa), l = pares(await redis.hgetall(kl));

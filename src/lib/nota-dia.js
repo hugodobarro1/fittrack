@@ -1,5 +1,5 @@
 // Una frase con lo que hoy tiene de especial, si no lo dicen ya la cabecera ni los avisos. La calcula la app; si no hay nada, nada.
-import { arranque, bajo, cintas, llevas, metaDia, planEntreno, raciones, sesiones, siguienteSesion, tocaCinta, tocaEntreno } from "./motor.js";
+import { arranque, bajo, cintas, finDe, llevas, metaDia, planEntreno, raciones, sesiones, siguienteSesion, tocaCinta, tocaEntreno } from "./motor.js";
 import { enPausa, finPausa } from "./pausa.js";
 import { aMin, iso, lunes, masDias, minDe } from "./fecha.js";
 
@@ -8,7 +8,7 @@ export function notaDia(R, d, items, avisos = []) {
   if (enPausa(R, hoy) || arranque(R, hoy)) return null;
   if (finPausa(R, hoy) === hoy) return "Hoy vuelves. Empieza suave.";
   if (en?.hora && aMin(en.hora) > minDe(d)) {
-    const a = aMin(en.hora), b = a + (en.k === "entreno" ? planEntreno(R).F.min || 45 : 30), choca = items.find((i) => ["evento", "google"].includes(i.tipo) && i.hora && aMin(i.hora) < b && (i.fin ? aMin(i.fin) : aMin(i.hora) + 60) > a);
+    const a = aMin(en.hora), b = a + (en.k === "entreno" ? planEntreno(R).F.min || 45 : 30), choca = items.find((i) => ["evento", "google"].includes(i.tipo) && i.hora && aMin(i.hora) < b && finDe(i) > a);
     if (choca) return `${choca.n} coincide con tu entreno.`;
   }
   // Por la tarde, con lo anterior marcado: lo que faltará de proteína aunque cene lo previsto.
