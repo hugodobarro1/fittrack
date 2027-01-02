@@ -36,7 +36,8 @@ import org.json.JSONObject;
  */
 final class Calendario {
     static final class Fallo extends Exception { Fallo(String codigo) { super(codigo); } }
-    private static final String GOOGLE = "com.google", MIO = "app.hoy.movil";
+    private static final String MIO = "app.hoy.movil";
+    static String GOOGLE = "com.google"; // solo la cambia la prueba: Android borra los calendarios de cuentas que no existen
     private static final long DIA = 86_400_000L, HORA = 3_600_000L, REPASO = 6 * HORA;
 
     private Calendario() { }
@@ -230,6 +231,8 @@ final class Calendario {
             if (!texto(x, "fecha").isEmpty()) { long dura = horas(x, zona, v); if (repite) v.put(Events.DURATION, duracion(v, dura)); else v.put(Events.DTEND, v.getAsLong(Events.DTSTART) + dura); }
         }
         if (repite) { // un solo día de una serie: Android lo guarda aparte
+            // Hasta que la serie no está en Google, Android se hace un lío y esconde los demás días: se deja para la siguiente vuelta.
+            try (Cursor q = r.query(serie, new String[]{Events._SYNC_ID}, null, null, null)) { if (q == null || !q.moveToFirst() || q.isNull(0)) throw new IllegalStateException("aún sin subir"); }
             v.put(Events.ORIGINAL_INSTANCE_TIME, ini);
             if (r.insert(ContentUris.withAppendedId(Events.CONTENT_EXCEPTION_URI, g), v) == null) throw new IllegalStateException("no se ha cambiado");
         } else r.update(este, v, null, null);

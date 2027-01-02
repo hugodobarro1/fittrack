@@ -34,10 +34,10 @@ public class PruebaCalendario extends Instrumentation {
     private JSONObject nuevo(String id, String n, LocalDate f, String hora, String fin, String rep) throws Exception { return new JSONObject().put("k", "evento/" + id).put("crea", true).put("n", n).put("fecha", f.toString()).put("hora", hora == null ? JSONObject.NULL : hora).put("fin", fin).put("rep", rep == null ? JSONObject.NULL : rep); }
     private JSONObject cambio(JSONObject e) throws Exception { return new JSONObject().put("k", "gcambio/x").put("crea", false).put("g", e.getString("g")).put("cal", e.getString("cal")).put("ini", e.getLong("ini")).put("n", e.getString("n")); }
 
-    private static Uri comoGoogle(Uri u) { return u.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true").appendQueryParameter(Calendars.ACCOUNT_NAME, "yo@ejemplo.es").appendQueryParameter(Calendars.ACCOUNT_TYPE, "com.google").build(); }
+    private static Uri comoGoogle(Uri u) { return u.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true").appendQueryParameter(Calendars.ACCOUNT_NAME, "yo@ejemplo.es").appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL).build(); }
     private long calendario(String n, int nivel, int principal) {
         ContentValues v = new ContentValues();
-        v.put(Calendars.ACCOUNT_NAME, "yo@ejemplo.es"); v.put(Calendars.ACCOUNT_TYPE, "com.google"); v.put(Calendars.NAME, n); v.put(Calendars.CALENDAR_DISPLAY_NAME, n); v.put(Calendars.CALENDAR_COLOR, 0xFF0000);
+        v.put(Calendars.ACCOUNT_NAME, "yo@ejemplo.es"); v.put(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL); v.put(Calendars.NAME, n); v.put(Calendars.CALENDAR_DISPLAY_NAME, n); v.put(Calendars.CALENDAR_COLOR, 0xFF0000);
         v.put(Calendars.CALENDAR_ACCESS_LEVEL, nivel); v.put(Calendars.OWNER_ACCOUNT, n); v.put(Calendars.IS_PRIMARY, principal); v.put(Calendars.VISIBLE, 1); v.put(Calendars.SYNC_EVENTS, 1);
         return ContentUris.parseId(c.getContentResolver().insert(comoGoogle(Calendars.CONTENT_URI), v));
     }
@@ -51,8 +51,9 @@ public class PruebaCalendario extends Instrumentation {
     }
 
     private void prueba() throws Exception {
+        Calendario.GOOGLE = CalendarContract.ACCOUNT_TYPE_LOCAL;
         for (String p : Calendario.PERMISOS) getUiAutomation().grantRuntimePermission(c.getPackageName(), p);
-        c.getContentResolver().delete(comoGoogle(Calendars.CONTENT_URI), Calendars.ACCOUNT_TYPE + "=?", new String[]{"com.google"});
+        c.getContentResolver().delete(comoGoogle(Calendars.CONTENT_URI), Calendars.ACCOUNT_TYPE + "=?", new String[]{CalendarContract.ACCOUNT_TYPE_LOCAL});
         l = LocalDate.now().plusDays(7).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
         es("sin calendarios de Google", 0, Calendario.cuentas(c).length());
         long fest = calendario("Festivos", Calendars.CAL_ACCESS_READ, 0), otro = calendario("Familia", Calendars.CAL_ACCESS_OWNER, 0), mio = calendario("yo@ejemplo.es", Calendars.CAL_ACCESS_OWNER, 1);
@@ -83,7 +84,9 @@ public class PruebaCalendario extends Instrumentation {
 
         LocalDate s2 = l.plusDays(7), s3 = l.plusDays(14);
         JSONObject ing = cambio(busca("Inglés", s2)).put("fecha", s2.plusDays(1).toString()).put("hora", "17:00").put("fin", "18:30");
-        aplica(ing);
+        es("sin subir a Google, espera", 0, aplica(ing)); es("y no se pierde nada", 4, cuantos("Inglés"));
+        for (String n : new String[]{"Inglés", "Riego"}) { ContentValues g = new ContentValues(); g.put(Events._SYNC_ID, "g-" + n); c.getContentResolver().update(comoGoogle(ContentUris.withAppendedId(Events.CONTENT_URI, Long.parseLong(busca(n, l).getString("g")))), g, null, null); }
+        es("ya en Google, se aplica", 1, aplica(ing));
         es("un día de la serie se mueve", "18:30", busca("Inglés", s2.plusDays(1)).getString("fin")); es("sigue siendo serie", true, busca("Inglés", s2.plusDays(1)).optBoolean("serie")); es("siguen cuatro", 4, cuantos("Inglés"));
         aplica(ing); es("repetirlo no lo duplica", 4, cuantos("Inglés"));
         aplica(cambio(busca("Inglés", s2.plusDays(1))).put("fecha", s2.plusDays(2).toString()).put("hora", "17:00").put("fin", "18:00"));
@@ -100,6 +103,6 @@ public class PruebaCalendario extends Instrumentation {
         v.put(Events.CALENDAR_ID, fest); v.put(Events.TITLE, "Festivo"); v.put(Events.ALL_DAY, 1); v.put(Events.EVENT_TIMEZONE, "UTC"); v.put(Events.DTSTART, l.toEpochDay() * 86_400_000L); v.put(Events.DTEND, (l.toEpochDay() + 2) * 86_400_000L);
         c.getContentResolver().insert(comoGoogle(Events.CONTENT_URI), v);
         es("festivo de solo lectura", true, busca("Festivo", l).optBoolean("solo")); es("dura dos días", l.plusDays(1), busca("Festivo", l).getString("finFecha"));
-        c.getContentResolver().delete(comoGoogle(Calendars.CONTENT_URI), Calendars.ACCOUNT_TYPE + "=?", new String[]{"com.google"});
+        c.getContentResolver().delete(comoGoogle(Calendars.CONTENT_URI), Calendars.ACCOUNT_TYPE + "=?", new String[]{CalendarContract.ACCOUNT_TYPE_LOCAL});
     }
 }
