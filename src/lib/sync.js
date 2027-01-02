@@ -65,7 +65,7 @@ export async function leeGoogle(forzar, cada = 10 * 60e3, [que, x] = ["calendari
     if (mio) await vueltaMovil(forzar && !x ? "calendario" : que, x || { casa });
     const j = await api("google", { casa, forzar: !!forzar });
     ponLocal({ google: j.eventos, googleError: null });
-  } catch (e) { ponLocal({ googleError: e.codigo || "sin-red" }); if (forzar) throw e; }
+  } catch (e) { ponLocal({ googleError: e.codigo === "sin-red" ? null : e.codigo }); if (forzar) throw e; }
   if (mio) sincroniza(); // lo que ya está en Google deja de estar pendiente aquí
 }
 // Un toque: Android pregunta, y si dices que sí queda conectado. Si algo falla, todo se queda como estaba.
