@@ -1,10 +1,19 @@
-// La copia de cada día. Un repositorio privado de GitHub la pide con una llave que solo sirve para leer.
+// Las copias de cada día: las de dentro (ver y abrir) y la que pide el repositorio privado de GitHub, sin llave o con la antigua.
 import { createHash, randomBytes } from "node:crypto";
 import { j, punto } from "../src/lib/servidor.js";
 import { casaDe, huellaDe, leeCasa } from "../src/lib/servidor-casa.js";
+import { abreFoto, estadoCopias, esSuCopia, foto, limpia } from "../src/lib/servidor-copias.js";
 
 const de = (ll) => "copia:" + createHash("sha256").update(String(ll)).digest("hex"), suyas = (x) => String(x || "").split(" ").filter(Boolean);
-export async function copia(r, b) {
+export async function copia(r, b, _req, vale = esSuCopia) {
+  if (b.ficha) {
+    if (!(await vale(b.ficha))) return j({ error: "ficha" }, 403);
+    const l = await r.smembers("casas");
+    if (l.length !== 1) return j({ error: "casa-no-existe" }, 404);
+    if (b.que === "guardada") { await r.set("copia-ult:" + l[0], String(Date.now())); return j({ ok: true }); } // cuenta como hecha cuando ya está guardada
+    const R = await leeCasa(r, casaDe(l[0]));
+    return R ? j(limpia(R)) : j({ error: "casa-no-existe" }, 404);
+  }
   if (b.casa) {
     if (!(await leeCasa(r, b.casa))) return j({ error: "casa-no-existe" }, 404);
     const id = huellaDe(b.casa);
@@ -14,7 +23,9 @@ export async function copia(r, b) {
       for (const x of sobran) await r.del(x);
       return j({ llave });
     }
-    return j({ ultima: +(await r.get("copia-ult:" + id)) || null });
+    if (b.que === "dia") { const datos = await abreFoto(r, b.casa, b.dia); return datos ? j({ datos }) : j({ error: "sin-copia" }, 404); }
+    await foto(r, b.casa);
+    return j(await estadoCopias(r, b.casa));
   }
   const id = /^[a-f0-9]{48}$/.test(b.llave) && (await r.get(de(b.llave)));
   if (!id) return j({ error: "llave" }, 404);
@@ -23,6 +34,6 @@ export async function copia(r, b) {
   const l = suyas(await r.get("copia-de:" + id)), i = l.indexOf(de(b.llave));
   if (i > 0) { for (const x of l.slice(0, i)) await r.del(x); await r.set("copia-de:" + id, l.slice(i).join(" ")); }
   await r.set("copia-ult:" + id, String(Date.now()));
-  return j(Object.fromEntries(Object.keys(R).filter((k) => k !== "cfg/google").sort().map((k) => [k, R[k]]))); // sin la conexión con Google
+  return j(limpia(R));
 }
 export const POST = punto(copia);
