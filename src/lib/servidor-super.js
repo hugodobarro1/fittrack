@@ -1,5 +1,6 @@
 // Pregunta a las tiendas por los productos y sus precios. Solo lee y solo para quien tiene la llave de la casa; los carritos no pasan por aquí.
 import { createHash } from "node:crypto";
+import { CARREFOURS } from "../data/carrefour.js";
 import { cpBueno, deCarrefour, deMercadona, TIENDAS } from "./super.js";
 
 const fallo = (codigo, estado = 502) => Object.assign(new Error(codigo), { codigo, estado });
@@ -21,17 +22,20 @@ const MERCADONA = {
     return z;
   },
   async busca(z, qs) {
+    if (qs.length > 40) return [...await this.busca(z, qs.slice(0, 40)), ...await this.busca(z, qs.slice(40))]; // su buscador admite 50 de una vez
     const r = await pide(`https://${ALGOLIA.app.toLowerCase()}-dsn.algolia.net/1/indexes/*/queries`, { method: "POST", headers: { "content-type": "application/json", "X-Algolia-Application-Id": ALGOLIA.app, "X-Algolia-API-Key": ALGOLIA.clave }, body: JSON.stringify({ requests: qs.map((q) => ({ indexName: `products_prod_${z}_es`, params: new URLSearchParams({ query: q, hitsPerPage: "24" }).toString() })) }) });
     const d = await r.json();
     return qs.map((_, i) => (d.results?.[i]?.hits || []).map(deMercadona).filter(Boolean));
   },
 };
 const CARREFOUR = {
+  // Su web no contesta a servidores; el buscador sí. La tienda es la más cercana de la misma provincia.
   async zona(cp) {
-    const d = await (await pide(`https://www.carrefour.es/cloud-api/salepoints/v1/stores-location/${cp}`)).json(), z = d.stores?.[0]?.id;
-    if (!/^[A-Z0-9]{4,8}$/.test(z || "")) throw fallo("sin-reparto", 404);
-    return z;
+    const l = CARREFOURS.filter((x) => x[0].slice(0, 2) === cp.slice(0, 2)).sort((a, b) => Math.abs(a[0] - cp) - Math.abs(b[0] - cp));
+    if (!l.length) throw fallo("sin-reparto", 404);
+    return l[0][1];
   },
+  sitio: (z) => CARREFOURS.find((x) => x[1] === z)?.[2],
   async busca(z, qs) {
     const out = [];
     for (let i = 0; i < qs.length; i += 6) out.push(...await Promise.all(qs.slice(i, i + 6).map(async (q) => {
@@ -55,5 +59,5 @@ export async function precios(r, b) {
   const qs = [...new Set(bus.map((x) => x.q.trim()))].sort(), kp = `super:precios:${b.tienda}:${z}:${createHash("sha256").update(JSON.stringify(qs)).digest("hex").slice(0, 24)}`;
   let g = b.fresco ? null : JSON.parse(await r.get(kp) || "null");
   if (!g) { const ps = await T.busca(z, qs); g = { cuando: Date.now(), de: Object.fromEntries(qs.map((q, i) => [q, ps[i]])) }; await r.set(kp, JSON.stringify(g), { ex: 3 * 3600 }); }
-  return { cuando: g.cuando, res: Object.fromEntries(bus.map((x) => [x.k, g.de[x.q.trim()] || []])) };
+  return { cuando: g.cuando, sitio: T.sitio?.(z), res: Object.fromEntries(bus.map((x) => [x.k, g.de[x.q.trim()] || []])) };
 }

@@ -46,7 +46,7 @@
       const o = JSON.parse(localStorage.getItem("MO-user")), t = o && o.token;
       if (!t) return null;
       const c = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-      const id = c.customer_uuid || o.uuid;
+      const id = o.uuid || c.customer_uuid;
       return id && (!c.exp || c.exp * 1000 > Date.now()) ? { t, id } : null;
     } catch { return null; }
   };
@@ -55,7 +55,7 @@
     if (!r.ok) throw Object.assign(new Error("carrito"), { s: r.status });
     return r.json();
   };
-  const linea = (x) => ({ product_id: String(x.product_id || x.product.id), quantity: x.quantity, sources: x.sources || [], ...(x.version ? { version: x.version } : {}) });
+  const linea = (x) => ({ ...(x.id ? { id: x.id } : {}), product_id: String(x.product_id || x.product.id), quantity: x.quantity, sources: x.sources || [], ...(x.version ? { version: x.version } : {}) });
   // Suma lo que falte hasta la cantidad pedida: tocar dos veces no duplica, y lo que ya tenías se queda.
   const junta = (hay, l) => {
     const out = hay.map(linea), por = new Map(out.map((x) => [x.product_id, x]));
@@ -85,12 +85,12 @@
       sessionStorage.setItem("hoy:hecho", JSON.stringify({ ok: l.length - no, no, total: c.summary && c.summary.total }));
       location.replace("/");
     } catch (e) {
-      di("No he podido llenar el carrito", e.s === 401 ? "Tu sesión ha caducado. Entra otra vez y lo intento solo." : e.s ? "Mercadona no me ha dejado. No se ha pagado nada." : "Parece que no hay conexión.", [["Probar otra vez", () => llena(usuario() || us)]]);
+      di("No he podido llenar el carrito", e.s === 401 ? "Tu sesión ha caducado. Entra otra vez y pulsa «Probar otra vez»." : e.s ? "Mercadona no me ha dejado. No se ha pagado nada." : "Parece que no hay conexión.", [["Probar otra vez", () => llena(usuario() || us)]]);
     }
   };
   const mira = () => {
     const h = lee("hoy:hecho");
-    if (h) { sessionStorage.removeItem("hoy:hecho"); di(h.no ? `${h.ok} productos en tu carrito` : "Tu carrito está listo", `${h.no ? `${h.no} no han entrado: puede que se hayan agotado. ` : ""}${h.total ? `El carrito suma ${String(h.total).replace(".", ",")} € sin el envío. ` : ""}Revísalo, elige la hora y paga tú.`); return; }
+    if (h) { sessionStorage.removeItem("hoy:hecho"); di(h.no ? `${h.ok} productos en tu carrito` : "Tu carrito está listo", `${h.no ? (h.no > 1 ? `${h.no} no han entrado: puede que se hayan agotado. ` : "Uno no ha entrado: puede que se haya agotado. ") : ""}${h.total ? `El carrito suma ${String(h.total).replace(".", ",")} € sin el envío. ` : ""}Revísalo, elige la hora y paga tú.`); return; }
     const p = lee(K);
     if (!p) return;
     if (Date.now() - p.t > 36e5) return sessionStorage.removeItem(K);
