@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hoy, llena el carrito
 // @namespace    https://fittrack-puce-two.vercel.app/
-// @version      1.2.0
+// @version      1.3.0
 // @description  Mete en tu carrito de Mercadona la lista que le manda la app Hoy. Nunca paga ni hace el pedido.
 // @match        https://tienda.mercadona.es/*
 // @run-at       document-start
@@ -108,6 +108,12 @@
       di("No he podido llenar el carrito", e.s === 401 ? "Tu sesión ha caducado. Entra otra vez y pulsa «Probar otra vez»." : e.s ? "Mercadona no me ha dejado. No se ha pagado nada." : "Parece que no hay conexión.", [["Probar otra vez", () => llena(usuario() || us)]]);
     }
   };
+  // En la app no se puede entrar con Google (no lo deja dentro de otras apps): se quita su botón y se dice qué hacer.
+  if (window.hoyEnApp) document.addEventListener("DOMContentLoaded", () => {
+    const e = document.createElement("style");
+    e.textContent = `.google-sign-in-button{display:none!important}.auth-method-selector__methods::before{content:"Entra con tu correo: Google no funciona dentro de Hoy. Si siempre has entrado con Google, escribe ese mismo correo y prueba a recuperar la contraseña.";display:block;margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3cf;color:#0b0b0b;font:600 20px/1.35 system-ui,sans-serif}`;
+    document.head.append(e);
+  });
   const mira = () => {
     const h = lee("hoy:hecho");
     if (h) { localStorage.removeItem("hoy:hecho"); di(h.no ? `${h.ok} productos en tu carrito` : "Tu carrito está listo", `${h.no ? (h.no > 1 ? `${h.no} no han entrado: puede que se hayan agotado. ` : "Uno no ha entrado: puede que se haya agotado. ") : ""}${h.total ? `El carrito suma ${String(h.total).replace(".", ",")} € sin el envío. ` : ""}Revísalo, elige la hora y paga tú.${window.hoyEnApp ? " Aquí mismo o en la app de Mercadona, con la misma cuenta." : ""}`, window.hoyEnApp ? [["Abrir la app de Mercadona", () => { location.href = "mercadona://tienda.mercadona.es/home"; }]] : []); return; }
@@ -125,3 +131,4 @@
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(mira, 400)); else mira();
 })();
+// hoy:ayudante

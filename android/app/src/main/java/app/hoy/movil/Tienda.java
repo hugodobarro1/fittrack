@@ -1,6 +1,7 @@
 package app.hoy.movil;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -34,6 +35,7 @@ public class Tienda extends Activity {
     }
     private WebView web;
     private TextView titulo;
+    private AlertDialog aviso;
     private Super tienda;
     private String ayudante, movil;
     private ScriptHandler puesto;
@@ -59,8 +61,9 @@ public class Tienda extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // el pago pasa por el banco
         alEmpezar = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         web.setWebViewClient(new Pantalla.Cliente(this) {
-            @Override public void onPageStarted(WebView w, String u, Bitmap i) { if (!alEmpezar && u.startsWith(tienda.web + "/")) w.evaluateJavascript(ayudante, null); }
+            @Override public void onPageStarted(WebView w, String u, Bitmap i) { if (deGoogle(Uri.parse(u))) { w.stopLoading(); w.loadUrl(tienda.web + tienda.entra); sinGoogle(); return; } if (!alEmpezar && u.startsWith(tienda.web + "/")) w.evaluateJavascript(ayudante, null); }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
+                if (r.isForMainFrame() && deGoogle(r.getUrl())) { sinGoogle(); return true; }
                 if ("https".equals(r.getUrl().getScheme())) return false;
                 if (r.isForMainFrame() && !Pantalla.fuera(Tienda.this, r.getUrl()) && "mercadona".equals(r.getUrl().getScheme())) Pantalla.fuera(Tienda.this, Uri.parse("https://play.google.com/store/apps/details?id=es.mercadona.tienda"));
                 return true;
@@ -99,17 +102,25 @@ public class Tienda extends Activity {
 
     private void prepara(Uri u) {
         Super t = u != null && u.isHierarchical() && "carrefour".equalsIgnoreCase(u.getQueryParameter("t")) ? Super.CARREFOUR : Super.MERCADONA;
-        if (t == tienda) return;
         tienda = t;
         titulo.setText("Comprando en " + t.nombre);
         web.getSettings().setUserAgentString(t.ordenador ? movil.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace(" Version/4.0", "").replace(" Mobile", "") : movil);
-        ayudante = "window.hoyEnApp=1;" + (t.ordenador ? Pantalla.lee(this, "ordenador.js") : "") + Pantalla.lee(this, t.ayudante);
+        ayudante = "window.hoyEnApp=1;" + (t.ordenador ? Ayudantes.lee(this, "hoy-ordenador.js") : "") + Ayudantes.lee(this, t.ayudante);
         if (!alEmpezar) return;
         if (puesto != null) puesto.remove();
         puesto = WebViewCompat.addDocumentStartJavaScript(web, ayudante, Collections.singleton(t.web));
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); prepara(i.getData()); abre(i); }
+
+    private static boolean deGoogle(Uri u) { return "accounts.google.com".equals(u.getHost()); }
+    /** Google no deja iniciar sesión dentro de otra app. En vez de su pantalla de error, se explica y se sigue en la tienda. */
+    private void sinGoogle() {
+        if (isFinishing() || aviso != null && aviso.isShowing()) return;
+        aviso = new AlertDialog.Builder(this).setTitle("Aquí no se puede entrar con Google")
+            .setMessage("Google no lo permite dentro de otras apps. Entra en " + tienda.nombre + " con tu correo.\n\nSi siempre has entrado con Google, escribe ese mismo correo y prueba a recuperar la contraseña.")
+            .setPositiveButton("Entendido", null).show();
+    }
 
     private void abre(Intent i) {
         Uri u = i.getData();
@@ -119,6 +130,6 @@ public class Tienda extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("t", tienda.name()); web.saveState(b); }
     @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (aviso != null) aviso.dismiss(); web.destroy(); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else { vuelve(); finish(); } }
 }

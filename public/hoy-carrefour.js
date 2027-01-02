@@ -112,3 +112,4 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(va, 800)); else va();
 })();
+// hoy:ayudante

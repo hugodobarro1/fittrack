@@ -26,7 +26,7 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 4, MICRO = 21, AVISOS = 22;
+    static final int VERSION = 5, MICRO = 21, AVISOS = 22;
     private final Inicio a;
     private final FrameLayout caja;
     private final Actualiza nueva;

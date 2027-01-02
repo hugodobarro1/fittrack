@@ -100,7 +100,7 @@ public class Inicio extends Activity {
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { super.onRequestPermissionsResult(q, p, r); puente.permiso(q, r.length > 0 && r[0] == 0); }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
     @Override protected void onPause() { super.onPause(); puente.pausa(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); puente.vuelve(); Avisos.recoge(this, null); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); puente.vuelve(); Ayudantes.ponAlDia(this); Avisos.recoge(this, null); }
     @Override protected void onDestroy() { puente.cierra(); web.destroy(); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
 }
