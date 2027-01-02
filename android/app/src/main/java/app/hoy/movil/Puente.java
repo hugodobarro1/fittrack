@@ -1,6 +1,9 @@
 package app.hoy.movil;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -26,7 +29,7 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 4, MICRO = 21, AVISOS = 22;
+    static final int VERSION = 5, MICRO = 21, AVISOS = 22;
     private final Inicio a;
     private final FrameLayout caja;
     private final Actualiza nueva;
@@ -69,6 +72,10 @@ final class Puente {
             case "avisos": if (Build.VERSION.SDK_INT < 33 || pide(Manifest.permission.POST_NOTIFICATIONS, AVISOS)) permiso(AVISOS, true); break;
             case "actualiza": nueva.ya(); break;
             case "recoge": Avisos.recoge(a, null); break;
+            case "app": Pantalla.app(a, Tienda.app(o.optString("t"))); break;
+            case "copia": Cuenta.espera(a); ((ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Hoy", o.optString("t"))); di("copiado"); break;
+            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a)); break;
+            case "olvida": Tienda.sesion(a, ""); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
             default:
         }

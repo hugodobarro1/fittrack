@@ -47,6 +47,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Tu sesión de Mercadona, traída del navegador: hoy://cuenta. Solo si lo has empezado tú en Hoy, y siempre pregunta. No se queda en recientes. -->
+        <activity android:name=".Cuenta" android:exported="true" android:label="Hoy" android:theme="@style/Hoy.Aviso" android:noHistory="true" android:excludeFromRecents="true" android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hoy" android:host="cuenta" />
+            </intent-filter>
+        </activity>
+
         <receiver android:name=".Avisos" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -59,6 +70,7 @@
     </application>
     <queries>
         <package android:name="es.mercadona.tienda" />
+        <package android:name="com.munrodev.crfmobile" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>

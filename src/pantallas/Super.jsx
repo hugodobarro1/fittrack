@@ -3,7 +3,7 @@ import { Contador, di, Hoja } from "../ui/comun.jsx";
 import { busquedas, cesta, claveEleccion, claveOferta, conApp, contesta, cpBueno, enlace, parecidos, pase, pedidoDe, TIENDAS, WEB } from "../lib/super.js";
 import { escribe, useLocal } from "../lib/store.js";
 import { api } from "../lib/sync.js";
-import { EN_APP, manda } from "../lib/nativa.js";
+import { EN_APP, manda, pideVersion, TRAE } from "../lib/nativa.js";
 import { val } from "../lib/registros.js";
 import { cuando } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
@@ -64,7 +64,8 @@ function Prepara({ cerrar, listo }) {
 }
 
 export default function Super({ R, l, hoy, cerrar }) {
-  const { casa } = useLocal(), C = val(R, "cfg/super", {}), [cp, ponCp] = useState(C.cp || ""), [res, ponRes] = useState({}), [t, ponT] = useState(C.t || "mercadona"), [n, ponN] = useState({}), [ve, ponVe] = useState(null), [prep, ponPrep] = useState(false), [ido, ponIdo] = useState(false), [otroCp, ponOtroCp] = useState(false), donde = useRef(C.cp);
+  const { casa } = useLocal(), C = val(R, "cfg/super", {}), [cp, ponCp] = useState(C.cp || ""), [res, ponRes] = useState({}), [t, ponT] = useState(C.t || "mercadona"), [n, ponN] = useState({}), [ve, ponVe] = useState(null), [prep, ponPrep] = useState(false), [ido, ponIdo] = useState(false), [otroCp, ponOtroCp] = useState(false), [abreApp, ponAbreApp] = useState(false), donde = useRef(C.cp);
+  useEffect(() => { pideVersion().then((v) => ponAbreApp(v >= TRAE)); }, []);
   const pregunta = (id, fresco) => { const aqui = C.cp, si = (f) => (x) => donde.current === aqui && f(x); ponRes((r) => ({ ...r, [id]: {} })); api("super", { casa, tienda: id, cp: C.cp, busca: busquedas(l, R, id), fresco }).then(si((d) => ponRes((r) => ({ ...r, [id]: d }))), si((e) => ponRes((r) => ({ ...r, [id]: { error: e.codigo } })))); };
   useEffect(() => { donde.current = C.cp; if (C.cp) for (const id in TIENDAS) pregunta(id); }, [C.cp]);
   const cfg = (x) => escribe({ "cfg/super": { ...C, ...x } });
@@ -97,6 +98,8 @@ export default function Super({ R, l, hoy, cerrar }) {
       {c.ofertas.length > 0 && <Ofertas l={c.ofertas} t={t} acepta={acepta} />}
       <ul className="cesta2">{c.lineas.map((y) => <li key={y.x.clave} className={y.n ? "" : "no"}><button type="button" className="que" onClick={() => ponVe(y)}>{y.p.img && <img src={y.p.img} alt="" loading="lazy" width="52" height="52" />}<span><b>{y.p.n}</b><small>{[talla(y.p), eur(y.e), antes(y.p)].filter(Boolean).join(", ")}</small></span></button>
         {y.p.paso && y.p.paso < 1 ? <span className="kilos">{String(y.n).replace(".", ",")} kg</span> : <Contador v={y.n} max={20} label={y.x.n} pon={(v) => ponN((m) => ({ ...m, [t]: { ...m[t], [y.x.clave]: v } }))} />}</li>)}</ul>
+      {abreApp && <p><button type="button" className="sec" onClick={() => { manda("app", { t }); }}>Abrir la app de {T.n}</button></p>}
+      {abreApp && <p className="flojo chico">No puedo meter la lista directamente en su app: llena antes el carrito y ábrela después con la misma cuenta.</p>}
       {puede && EN_APP && <p className="flojo chico">La web de {T.n} se abre aquí mismo, dentro de Hoy. La primera vez entras en tu cuenta y después el carrito se llena solo.</p>}
       <p className="flojo chico">{res[t].sitio ? `Precios de hoy en ${T.n} ${res[t].sitio}, la tienda más cercana a tu código postal. Comprueba al pedir que te lo llevan a casa.` : `Precios de hoy en ${T.n} para el ${C.cp}.`} La cifra final te la da la tienda al pagar.{puede && !EN_APP && C.listo && <button type="button" className="enlace" onClick={() => ponPrep(true)}>Ver cómo se prepara</button>}</p>
     </>}</Hoja>;

@@ -1,3 +1,4 @@
+import TraerCuenta from "./pantallas/TraerCuenta.jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Red from "./ui/Red.jsx";
 import { Dumbbell, Plus, ShoppingBasket, Sun, Utensils } from "lucide-react";
@@ -72,6 +73,7 @@ export default function App() {
       {cocina && <Cocinar rid={cocina.rid} inicial={cocina.n} cerrar={() => ponC(null)} mide={(x) => { ponC(null); ponM(x); }} />}
       {mide !== null && <MiPlato id={mide} cerrar={() => ponM(null)} />}
       {ruta.startsWith("unir-") && <UnirPantalla codigo={ruta.slice(5)} />}
+      {ruta === "mercadona" && <TraerCuenta />}
       {ruta.startsWith("acceso-") && <Acceso llave={ruta.slice(7)} />}
       {ruta.startsWith("plan-") && <PlanNuevo codigo={ruta.slice(5)} />}
       {ruta.startsWith("propuesta-") && <PlanNuevo id={ruta.slice(10)} />}
