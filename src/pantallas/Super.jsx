@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Contador, di, Hoja } from "../ui/comun.jsx";
-import { busquedas, cesta, claveEleccion, claveOferta, conApp, contesta, cpBueno, enlace, parecidos, pedidoDe, TIENDAS } from "../lib/super.js";
+import { busquedas, cesta, claveEleccion, claveOferta, conApp, contesta, cpBueno, enlace, parecidos, pase, pedidoDe, TIENDAS, WEB } from "../lib/super.js";
 import { escribe, useLocal } from "../lib/store.js";
 import { api } from "../lib/sync.js";
+import { EN_APP, manda } from "../lib/nativa.js";
 import { val } from "../lib/registros.js";
 import { cuando } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
@@ -53,13 +54,13 @@ function Prepara({ cerrar, listo }) {
     {ANDROID ? <ol className="pasos2">
       <li><a href={APK} download="hoy.apk">Descarga la app de Hoy</a> y ábrela para instalarla. Android te pedirá permiso para instalar apps de este navegador.</li>
       <li>Vuelve aquí y pulsa «Ya está hecho» y «Llenar mi carrito».</li>
-      <li>Entra en tu cuenta de Mercadona cuando te la pida. Se queda guardada en la app.</li>
+      <li>Entra en tu cuenta del súper cuando te la pida. Se queda guardada en la app.</li>
     </ol> : <ol className="pasos2">
       <li><a href={GESTOR} target="_blank" rel="noreferrer">Añade Violentmonkey a Firefox</a>, la extensión que lo hace posible.</li>
       <li><a href={AYUDANTE} target="_blank" rel="noreferrer">Instala el ayudante de Hoy</a> y pulsa «Instalar».</li>
       <li><a href="https://tienda.mercadona.es/" target="_blank" rel="noreferrer">Entra en tu cuenta de Mercadona</a> ahí mismo.</li>
     </ol>}
-    <p className="flojo">Solo actúa en la web de Mercadona: no ve tu contraseña, no paga y no quita lo que ya tengas en el carrito.</p></Hoja>;
+    <p className="flojo">Solo actúa en la web del súper: no ve tu contraseña, no paga y no quita lo que ya tengas en el carrito.</p></Hoja>;
 }
 
 export default function Super({ R, l, hoy, cerrar }) {
@@ -75,14 +76,15 @@ export default function Super({ R, l, hoy, cerrar }) {
   const van = c?.lineas.filter((y) => y.n > 0) || [];
   // La cantidad se vuelve a calcular: el envase nuevo puede traer más o menos.
   const acepta = (os) => { ponN((m) => ({ ...m, [t]: Object.fromEntries(Object.entries(m[t] || {}).filter(([k]) => !os.some((o) => o.x.clave === k))) })); di(os.length > 1 ? "Ofertas aceptadas" : "Cambiado", escribe(Object.assign({}, ...os.map((o) => contesta(t, o, true))))); };
-  const llena = () => { if (!T.carrito) return; if (!C.listo) return ponPrep(true); ponIdo(true); if (ANDROID) location.href = conApp(c, location.origin + APK); else window.open(enlace(c), "_blank", "noopener"); };
+  const puede = T.carrito && (!T.soloApp || ANDROID); // en el ordenador, Carrefour se pide a mano
+  const llena = () => { if (EN_APP) { ponIdo(true); return manda("tienda", { t, l: pase(c) }); } if (!C.listo) return ponPrep(true); ponIdo(true); if (ANDROID) location.href = conApp(c, location.origin + APK); else window.open(enlace(c), "_blank", "noopener"); };
   const busca = (q) => api("super", { casa, tienda: t, cp: C.cp, busca: [{ k: "q", q }] }).then((d) => (d.res.q || []).filter((p) => p.precio > 0));
   // Lo encontrado a mano entra en la cesta sin volver a preguntar por todo; y la cantidad se calcula de nuevo.
   const elegido = (p) => { const k = ve.x.clave; ponRes((r) => ({ ...r, [t]: { ...r[t], res: { ...r[t].res, [k]: [...(r[t].res[k] || []).filter((o) => o.id !== p.id), p] } } })); ponN((m) => { const { [k]: _, ...o } = m[t] || {}; return { ...m, [t]: o }; }); };
   if (ve) return <Producto y={ve} t={t} busca={busca} elegido={elegido} cerrar={() => ponVe(null)} />;
   if (prep) return <Prepara cerrar={() => ponPrep(false)} listo={() => cfg({ listo: 1 })} />;
-  return <Hoja entera titulo="Pedir online" cerrar={cerrar} pie={c && van.length > 0 && (ido ? <><button type="button" className="sec" onClick={llena}>Llenar otra vez</button><button type="button" className="pri" onClick={() => { di("Pedido apuntado", escribe(pedidoDe(c, hoy))); cerrar(); }}>Ya lo he pagado</button></>
-    : T.carrito ? <button type="button" className="pri" onClick={llena}>Llenar mi carrito, {eur(c.total)}</button> : <button type="button" className="pri" onClick={() => ponIdo(true)}>Lo pido yo en {T.n}</button>)}>
+  return <Hoja entera titulo="Pedir online" cerrar={cerrar} pie={c && van.length > 0 && (ido ? <><button type="button" className="sec" onClick={puede ? llena : () => window.open(WEB[t], "_blank", "noopener")}>{puede ? "Llenar otra vez" : "Abrir otra vez"}</button><button type="button" className="pri" onClick={() => { di("Pedido apuntado", escribe(pedidoDe(c, hoy))); cerrar(); }}>Ya lo he pagado</button></>
+    : puede ? <button type="button" className="pri" onClick={llena}>Llenar mi carrito, {eur(c.total)}</button> : <button type="button" className="pri" onClick={() => { window.open(WEB[t], "_blank", "noopener"); ponIdo(true); }}>Abrir {T.n} y pedirlo yo</button>)}>
     <button type="button" className="cp" onClick={() => ponOtroCp(true)}><span>Precios para el <b>{C.cp}</b></span><i>Cambiar</i></button>
     <div className="tiendas" role="group" aria-label="Súper">{Object.entries(TIENDAS).map(([id, x]) => { const k = de(id); return <button type="button" key={id} aria-pressed={t === id} onClick={() => { ponT(id); ponIdo(false); cfg({ t: id }); }}><span>{x.n}</span><b>{k ? eur(k.total) : res[id]?.error ? "Sin precios" : "Mirando…"}</b><small>{k ? (k.faltan.length ? `sin ${k.faltan.length} ${k.faltan.length === 1 ? "cosa" : "cosas"}` : "con envío") : " "}</small></button>; })}</div>
     {e && <p className="vacio"><b>{T.n} {FALLO[e] || "no contesta"}.</b><button type="button" className="sec" onClick={() => pregunta(t)}>Probar otra vez</button></p>}
@@ -95,6 +97,6 @@ export default function Super({ R, l, hoy, cerrar }) {
       {c.ofertas.length > 0 && <Ofertas l={c.ofertas} t={t} acepta={acepta} />}
       <ul className="cesta2">{c.lineas.map((y) => <li key={y.x.clave} className={y.n ? "" : "no"}><button type="button" className="que" onClick={() => ponVe(y)}>{y.p.img && <img src={y.p.img} alt="" loading="lazy" width="52" height="52" />}<span><b>{y.p.n}</b><small>{[talla(y.p), eur(y.e), antes(y.p)].filter(Boolean).join(", ")}</small></span></button>
         {y.p.paso && y.p.paso < 1 ? <span className="kilos">{String(y.n).replace(".", ",")} kg</span> : <Contador v={y.n} max={20} label={y.x.n} pon={(v) => ponN((m) => ({ ...m, [t]: { ...m[t], [y.x.clave]: v } }))} />}</li>)}</ul>
-      <p className="flojo chico">{res[t].sitio ? `Precios de hoy en ${T.n} ${res[t].sitio}, la tienda más cercana a tu código postal. Comprueba al pedir que te lo llevan a casa.` : `Precios de hoy en ${T.n} para el ${C.cp}.`} La cifra final te la da la tienda al pagar.{T.carrito && C.listo && <button type="button" className="enlace" onClick={() => ponPrep(true)}>Ver cómo se prepara</button>}</p>
+      <p className="flojo chico">{res[t].sitio ? `Precios de hoy en ${T.n} ${res[t].sitio}, la tienda más cercana a tu código postal. Comprueba al pedir que te lo llevan a casa.` : `Precios de hoy en ${T.n} para el ${C.cp}.`} La cifra final te la da la tienda al pagar.{puede && !EN_APP && C.listo && <button type="button" className="enlace" onClick={() => ponPrep(true)}>Ver cómo se prepara</button>}</p>
     </>}</Hoja>;
 }

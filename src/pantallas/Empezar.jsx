@@ -4,6 +4,7 @@ import { di, ir } from "../ui/comun.jsx";
 import { ponLocal, useLocal } from "../lib/store.js";
 import { api, creaCasa } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
+import { EN_APP } from "../lib/nativa.js";
 import { Avisos, Copias, FALLOS, Google, Pantallas } from "./Ajustes.jsx";
 
 const VERCEL = "https://vercel.com/hugodobarro1-2860s-projects/fittrack";
@@ -16,7 +17,7 @@ export default function Empezar({ R }) {
   const L = useLocal(), [s, pon] = useState(null), [abierto, ponA] = useState(null), [copia, ponCo] = useState(null), [tele, ponT] = useState(!!L.teleVista);
   const mira = () => api("casa", { accion: "hola" }).then((x) => pon({ almacen: true, ...x }), (e) => pon({ almacen: false, codigo: e.codigo }));
   useEffect(() => { const f = () => { if (document.visibilityState !== "visible") return; mira(); if (L.casa) api("copia", { casa: L.casa }).then((x) => ponCo(x.ultima), () => {}); }; f(); addEventListener("visibilitychange", f); return () => removeEventListener("visibilitychange", f); }, [L.casa]);
-  const app = matchMedia("(display-mode: standalone)").matches;
+  const app = EN_APP || matchMedia("(display-mode: standalone)").matches;
   const pasos = [
     ["almacen", "El sitio donde se guardan tus datos", s?.almacen, <><ol className="pasos"><li>Entra en <A a="https://vercel.com/marketplace/upstash/upstash-kv">Upstash para Redis</A> y pulsa Install.</li><li>En Primary Region escribe Frankfurt. Si no sale, Dublin. Deja Read Regions vacío y elige el plan Free.</li><li>Cuando te pida conectar un proyecto (Connect Project), elige fittrack y deja lo demás como esté.</li><li>Haz también el paso 2 antes de seguir: así solo hay que reiniciar una vez.</li></ol></>],
     ["claude", "Claude", s?.claude, <><ol className="pasos"><li>En la <A a="https://platform.claude.com/spending/billing">consola de Claude</A> compra 5 $ de saldo y deja apagada la recarga automática (auto-reload). Así nunca puede cobrarte más de lo que metas.</li><li>Crea una llave en <A a="https://platform.claude.com/settings/keys">API keys</A>. Si pregunta dónde se ejecuta tu código, elige Somewhere else. En Expires, que no caduque o la fecha más lejana. Cópiala en ese momento: solo se enseña una vez.</li><li>En <A a={VERCEL + "/settings/environment-variables"}>Vercel</A> añade una variable de tipo Secret. En Key escribe ANTHROPIC_API_KEY, en Value pega la llave, deja lo demás como esté y guarda.</li><li>En <A a={VERCEL + "/deployments"}>Deployments</A>, busca el que ponga Production y Current, pulsa los tres puntos de esa misma fila y Redeploy. El botón Create Deployment de arriba es otra cosa. Si no lo encuentras, pídemelo en el chat del proyecto y lo hago yo. Tarda un minuto.</li></ol><p className="flojo">No pegues esa llave en ningún chat. El saldo caduca al año.</p></>],

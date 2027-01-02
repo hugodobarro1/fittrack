@@ -6,7 +6,7 @@ import { val } from "./registros.js";
 // Envío y mínimo a 2 de enero de 2027. Los de Mercadona, de su ayuda oficial; los de Carrefour son de terceros y no cuadran entre sí, así que se enseñan como aproximados.
 export const TIENDAS = {
   mercadona: { n: "Mercadona", envio: 8.2, gratis: null, minimo: 60, carrito: true, seguro: true },
-  carrefour: { n: "Carrefour", envio: 7.99, gratis: 120, minimo: 50, carrito: false },
+  carrefour: { n: "Carrefour", envio: 7.99, gratis: 120, minimo: 50, carrito: true, soloApp: true },
 };
 export const llano = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const cpBueno = (cp) => /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(cp || "");
@@ -175,10 +175,13 @@ export function deCarrefour(d) {
 
 // ── El paso a la tienda ─────────────────────────────────────────────────────
 // La lista viaja en la dirección: solo números de producto y cantidades. El ayudante (public/hoy-carrito.user.js) la lee y la borra.
-export const pase = (c) => c.lineas.filter((y) => y.n > 0).map((y) => `${y.p.id}*${y.n}`).join("_");
+// Carrefour se abre producto a producto, así que va su dirección; Mercadona entiende los números.
+const rutaDe = (p) => p.url?.match(/\/supermercado\/([a-z0-9-]{1,160}\/R-[A-Za-z0-9-]{1,40})\/p/)?.[1];
+export const pase = (c) => c.lineas.filter((y) => y.n > 0).map((y) => [c.t === "carrefour" ? rutaDe(y.p) : y.p.id, y.n]).filter(([p]) => p).map((x) => x.join("*")).join("_");
+export const WEB = { mercadona: "https://tienda.mercadona.es/", carrefour: "https://www.carrefour.es/supermercado" };
 export const enlace = (c) => `https://tienda.mercadona.es/?hoy=${encodeURIComponent(pase(c))}`;
 // En Android la abre la app instalada (android/), que lleva el ayudante dentro. Si no está puesta, el navegador va a «si no».
-export const conApp = (c, sino) => `intent://carrito?l=${encodeURIComponent(pase(c))}#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=${encodeURIComponent(sino)};end`;
+export const conApp = (c, sino) => `intent://carrito?t=${c.t}&l=${encodeURIComponent(pase(c))}#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=${encodeURIComponent(sino)};end`;
 
 // ── El pedido hecho ─────────────────────────────────────────────────────────
 export const pedidoDe = (c, fecha) => ({ "super/pedido": { t: c.t, fecha, total: c.total, l: c.lineas.filter((y) => y.n > 0).map((y) => ({ k: y.x.clave, n: y.x.n, g: Math.round((gramos(y.x, y.p) || 0) * y.n) })) } });

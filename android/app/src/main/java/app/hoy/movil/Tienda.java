@@ -1,10 +1,8 @@
 package app.hoy.movil;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
@@ -13,82 +11,72 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.regex.Pattern;
 
-/** La web de Mercadona con tu sesión. Solo añade el ayudante que mete la lista en el carrito: no ve contraseñas ni paga. */
+/** La web del súper con tu sesión. Solo añade el ayudante que mete la lista en el carrito: no ve contraseñas ni paga. */
 public class Tienda extends Activity {
-    private static final String TIENDA = "https://tienda.mercadona.es";
-    // Números de producto y cantidades, y nada más: cualquier otra cosa que llegue de fuera se ignora.
-    private static final Pattern LISTA = Pattern.compile("[0-9.]{1,12}\\*[0-9.]{1,6}(_[0-9.]{1,12}\\*[0-9.]{1,6}){0,99}");
+    private enum Super {
+        // Mercadona no deja comprar con su web de móvil, pero sí con la de ordenador: se pide esa.
+        MERCADONA("https://tienda.mercadona.es", "/", "hoy-carrito.user.js", true, "[0-9.]{1,12}\\*[0-9.]{1,6}(_[0-9.]{1,12}\\*[0-9.]{1,6}){0,99}"),
+        CARREFOUR("https://www.carrefour.es", "/supermercado", "hoy-carrefour.js", false, "[a-z0-9-]{1,160}/R-[A-Za-z0-9-]{1,40}\\*[0-9]{1,2}(_[a-z0-9-]{1,160}/R-[A-Za-z0-9-]{1,40}\\*[0-9]{1,2}){0,99}");
+        final String web, entra, ayudante;
+        final boolean ordenador;
+        final Pattern lista; // productos y cantidades, y nada más: cualquier otra cosa que llegue de fuera se ignora
+        Super(String web, String entra, String ayudante, boolean ordenador, String lista) { this.web = web; this.entra = entra; this.ayudante = ayudante; this.ordenador = ordenador; this.lista = Pattern.compile(lista); }
+    }
     private WebView web;
-    private String ayudante;
+    private Super tienda;
+    private String ayudante, movil;
+    private ScriptHandler puesto;
     private boolean alEmpezar;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        FrameLayout caja = new FrameLayout(this);
-        caja.setBackgroundColor(Color.WHITE);
-        web = new WebView(this);
-        caja.addView(web);
-        setContentView(caja);
-        WindowCompat.getInsetsController(getWindow(), caja).setAppearanceLightStatusBars(true);
-        ViewCompat.setOnApplyWindowInsetsListener(caja, (v, i) -> {
-            Insets s = i.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
-            v.setPadding(s.left, s.top, s.right, s.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
-
-        WebSettings a = web.getSettings();
-        a.setJavaScriptEnabled(true);
-        a.setDomStorageEnabled(true);
-        a.setAllowFileAccess(false);
-        a.setAllowContentAccess(false);
+        web = Pantalla.monta(this, new FrameLayout(this));
+        WebSettings s = web.getSettings();
+        movil = s.getUserAgentString();
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // el pago pasa por el banco
-
-        ayudante = lee();
         alEmpezar = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
-        if (alEmpezar) WebViewCompat.addDocumentStartJavaScript(web, ayudante, Collections.singleton(TIENDA));
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageStarted(WebView w, String u, Bitmap i) { if (!alEmpezar && u.startsWith(TIENDA + "/")) w.evaluateJavascript(ayudante, null); }
+            @Override public void onPageStarted(WebView w, String u, Bitmap i) { if (!alEmpezar && u.startsWith(tienda.web + "/")) w.evaluateJavascript(ayudante, null); }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
-                String e = r.getUrl().getScheme();
-                if ("https".equals(e)) return false;
-                if (!r.isForMainFrame()) return true;
-                // Solo para teléfono, correo y Bizum o la app del banco; nunca un intent armado por la página.
-                if (e != null && !e.matches("http|intent|file|content|javascript|data")) try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (ActivityNotFoundException x) { /* no está instalada */ }
+                if ("https".equals(r.getUrl().getScheme())) return false;
+                if (r.isForMainFrame() && !Pantalla.fuera(Tienda.this, r.getUrl()) && "mercadona".equals(r.getUrl().getScheme())) Pantalla.fuera(Tienda.this, Uri.parse("https://play.google.com/store/apps/details?id=es.mercadona.tienda"));
                 return true;
             }
         });
+        prepara(b == null ? getIntent().getData() : Uri.parse("hoy://carrito?t=" + b.getString("t")));
         if (b == null || web.restoreState(b) == null) abre(getIntent());
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); abre(i); }
+    private void prepara(Uri u) {
+        Super t = u != null && u.isHierarchical() && "carrefour".equalsIgnoreCase(u.getQueryParameter("t")) ? Super.CARREFOUR : Super.MERCADONA;
+        if (t == tienda) return;
+        tienda = t;
+        web.getSettings().setUserAgentString(t.ordenador ? movil.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace(" Version/4.0", "").replace(" Mobile", "") : movil);
+        ayudante = "window.hoyEnApp=1;" + (t.ordenador ? Pantalla.lee(this, "ordenador.js") : "") + Pantalla.lee(this, t.ayudante);
+        if (!alEmpezar) return;
+        if (puesto != null) puesto.remove();
+        puesto = WebViewCompat.addDocumentStartJavaScript(web, ayudante, Collections.singleton(t.web));
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); prepara(i.getData()); abre(i); }
 
     private void abre(Intent i) {
         Uri u = i.getData();
         String l = u != null && u.isHierarchical() ? u.getQueryParameter("l") : null;
-        web.loadUrl(TIENDA + "/" + (l != null && LISTA.matcher(l).matches() ? "?hoy=" + Uri.encode(l) : ""));
+        web.loadUrl(tienda.web + tienda.entra + (l != null && tienda.lista.matcher(l).matches() ? "?hoy=" + Uri.encode(l) : ""));
     }
 
-    private String lee() {
-        try (InputStream f = getAssets().open("hoy-carrito.user.js")) {
-            byte[] x = new byte[f.available()];
-            int n = 0, k;
-            while (n < x.length && (k = f.read(x, n, x.length - n)) > 0) n += k;
-            return new String(x, 0, n, StandardCharsets.UTF_8);
-        } catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("t", tienda.name()); web.saveState(b); }
     @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
