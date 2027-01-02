@@ -18,7 +18,7 @@ describe("cosas de dos partes a la vez", () => {
     expect(raciones(R1)).toBe(t - 1);
     const R2 = pon(R1, quitaDelPlan(R1, f, "Comida", x.hizo.Comida));
     expect(raciones(R2)).toBe(0); expect(val(R2, `comido/${f}/Comida`)).toBeUndefined();
-    for (const i in M.recetas(R).lentejas.ing) expect(M.despensa(R2, i)).toBeCloseTo(M.despensa(R, i), 3);
+    for (const i in M.recetas(R).lentejas.ing) expect(M.despensa(R2, i)).toBeCloseTo(M.despensa(R, i) - lista(R2, `comido/${f}/`).reduce((a, c) => a + (c.gasto?.[i] || 0), 0), 3); // menos lo que gastan los otros platos
   });
   it("lo que no se compra no acaba en la compra, y lo que se acaba vacía la despensa", () => {
     const d = new Date(); for (const t of ["no me quedan ganas", "necesito un descanso", "me falta motivación"]) expect(contesta(t, {}, d, [])).toBeNull();
