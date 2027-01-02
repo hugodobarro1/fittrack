@@ -19,7 +19,7 @@ function deTaper(R, f, slot) {
   return prever(S, d, Math.max(10, difDias(d, f) + 1)).plan[f]?.[slot]?.tanda;
 }
 export const sobraMedia = (R, f, slot) => sobra(val(R, "tanda/" + deTaper(R, f, slot)), raciones(R, f)[slot]?.media);
-export const dichoComer = (R, f, slot) => `${slot} hecha${sobraMedia(R, f, slot) ? ". La otra mitad, al congelador" : ""}`;
+export const dichoComer = (R, f, slot) => `${slot} ${slot === "Desayuno" ? "hecho" : "hecha"}${sobraMedia(R, f, slot) ? ". La otra mitad, al congelador" : ""}`;
 export function comer(R, f, slot) {
   const x = raciones(R, f)[slot], id = x.r.tanda ? deTaper(R, f, slot) || null : undefined, t = id && val(R, "tanda/" + id), otra = sobra(t, x.media) && nuevoId();
   const c = { [`comido/${f}/${slot}`]: { r: x.id, m: x.m, ...(id !== undefined ? { tanda: id } : {}), ...(t && x.media ? { media: true } : {}), ...(otra ? { mitad: otra } : {}) }, ...gasta(R, x.dia) };

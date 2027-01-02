@@ -51,7 +51,7 @@ export async function manda(redis, casa, aviso, envia = wp.sendNotification.bind
 // Cada aviso con botones lleva un vale: sirve solo para contestar ese aviso, y caduca. La llave de la casa nunca viaja en él.
 const VALE = /^[a-f0-9]{32}$/, DURA = 30 * 3600;
 async function conBotones(redis, casa, x, f) {
-  const a = { titulo: x.titulo, texto: x.texto, ir: x.ir, k: x.k }, b = botones(x.k);
+  const a = { titulo: x.titulo, texto: x.texto, ir: x.ir, k: x.k }, b = x.botones || botones(x.k);
   if (!b.length) return a;
   const vale = randomBytes(16).toString("hex");
   await redis.set("vale:" + vale, JSON.stringify({ casa: huellaDe(casa), k: x.k, f, ir: x.ir }), { ex: DURA });

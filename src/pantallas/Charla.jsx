@@ -11,6 +11,7 @@ import { ideas } from "../lib/nota-dia.js";
 import { contexto } from "../lib/claude-casa.js";
 import { suelto } from "../lib/hacer.js";
 import { Extra } from "../ui/Extra.jsx";
+import { SinEscribir } from "../ui/Noche.jsx";
 
 const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
 const cts = (usd) => (usd < 0.0005 ? "menos de 0,1" : (usd * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }));
@@ -95,6 +96,7 @@ export default function Charla({ R, hoy, ruta }) {
             : <div className="claude" key={m.id}>{NOMBRES[m.con] && l[i - 2]?.con !== m.con && <h2>{NOMBRES[m.con]}</h2>}{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} />{m.comida && !m.deshecho && <Raciones R={R} l={m.comida} abre={ponAj} />}{(m.solo || m.usd > 0) && <small className="coste">{m.solo ? "Sin gastar" : `${cts(m.usd)} céntimos de dólar`}{!DEMO && !cuenta && !v && i === l.length - 1 && AGENTES[m.con] && !AGENTES[m.con].serio && m.con !== "taller" && !m.hecho && !m.modo && <button type="button" className="enlace" onClick={() => habla("Dale otra vuelta, con más detalle.", { con: "plan" })}>Piénsalo mejor</button>}</small>}</div>]; })}
         {ocupado && <div className="claude">{NOMBRES[v.con] && <h2>{NOMBRES[v.con]}</h2>}{v.t.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={v.hecho} /><svg className="piensa" viewBox="0 0 120 20" width="120" height="20" role="img" aria-label="Pensando"><path d="M2 10q7-12 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" /></svg></div>}
         {v?.error && <div className="claude"><p className="ojo">{v.error}</p><button type="button" className="enlace" onClick={reintenta}>Probar otra vez</button></div>}
+        {!v && l.at(-1)?.modo === "noche" && l.at(-1).de === "claude" && !l.slice(0, -1).some((m) => m.de === "yo" && m.modo === "noche" && m.dia === l.at(-1).dia) && <SinEscribir R={R} f={l.at(-1).dia || l.at(-1).fecha} google={estadoLocal().google} />}
         {l.length > 0 && l.at(-1).fecha !== hoy && !v && !t && <div className="saluda otra1">{sugiere}</div>}
         <i ref={fin} />
       </div>
