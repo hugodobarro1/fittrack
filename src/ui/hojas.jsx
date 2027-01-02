@@ -112,7 +112,7 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
   const R = useR(), hoy = iso(new Date()), x = raciones(R, f)[slot], ya = val(R, `comido/${f}/${slot}`), rs = recetas(R), g = gustos(R);
   const [cambia, ponC] = useState(false), [sale, ponS] = useState(false);
   const de = prever(R, hoy, Math.max(10, difDias(hoy, f) + 1)).plan[f]?.[slot]?.de;
-  if (!x) return <Hoja titulo={slot} cerrar={cerrar}><p>No queda ningún plato de {bajo(slot)} con lo que has descartado. Quita algún descarte en <a href="#ajustes" onClick={cerrar}>Ajustes</a>.</p></Hoja>;
+  if (!x) return <Hoja titulo={slot} cerrar={cerrar}><p>No queda ningún plato de {bajo(slot)} con lo que has descartado. Quita algún descarte en <a href="#ajustes-comida-no" onClick={cerrar}>Ajustes</a>.</p></Hoja>;
   if (sale) return <Fuera f={f} slots={[slot]} cerrar={cerrar} />;
   if (ya && !ya.r) return <Hoja titulo={ya.n || slot} cerrar={cerrar} pie={<button type="button" className="sec" onClick={() => { di("Vuelve lo que tocaba", A.descomer(f, slot)); cerrar(); }}>Al final, no</button>}><Macros m={ya.m} />{ya.fuera && <p className="flojo">A ojo. Lo que tocaba sigue guardado.</p>}</Hoja>;
   const r = x.r, enStock = quedan(R, x.id);
