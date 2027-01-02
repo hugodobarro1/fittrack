@@ -49,8 +49,9 @@ function horas(x, zona) {
 }
 function crea(x, zona) {
   var c = CalendarApp.getDefaultCalendar(), id = x.k.split("/")[1], a = dia(x.fecha, zona), v, op = x.lugar ? { location: x.lugar } : {};
-  // Si un intento anterior se quedó a medias, no se duplica.
-  if (c.getEvents(a, new Date(a.getTime() + 86400000)).some(function (y) { return y.getTag("hoy") === id; })) return;
+  // Si ya estaba, de un intento a medias o porque lo has cambiado después, se pone de nuevo con lo último.
+  var lejos = x.otra ? 60 * 86400000 : 0, ya = c.getEvents(new Date(a.getTime() - lejos), new Date(a.getTime() + 86400000 + lejos)).filter(function (y) { return y.getTag("hoy") === id; });
+  if (ya.length && ya[0].isRecurringEvent()) ya[0].getEventSeries().deleteEventSeries(); else ya.forEach(function (y) { y.deleteEvent(); });
   if (x.rep) {
     var r = CalendarApp.newRecurrence(), D = CalendarApp.Weekday, g = x.rep === "dia" ? r.addDailyRule() : x.rep === "mes" ? r.addMonthlyRule() : x.rep === "año" ? r.addYearlyRule() : r.addWeeklyRule();
     if (x.rep === "laborable") g.onlyOnWeekdays([D.MONDAY, D.TUESDAY, D.WEDNESDAY, D.THURSDAY, D.FRIDAY]);
