@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALIMENTOS } from "../src/data/alimentos.js";
-import { BUSCA, cesta, claveEleccion, cpBueno, cuantos, deCarrefour, deMercadona, enlace, pedidoDe, TIENDAS, vale } from "../src/lib/super.js";
+import { BUSCA, cesta, claveEleccion, conApp, cpBueno, cuantos, deCarrefour, deMercadona, enlace, pedidoDe, TIENDAS, vale } from "../src/lib/super.js";
 import { precios } from "../src/lib/servidor-super.js";
 import { llega } from "../src/lib/hacer.js";
 
@@ -25,6 +25,7 @@ describe("súper online", () => {
     expect(cesta(R({ [claveEleccion("mercadona", x)]: { id: "caro" } }), "mercadona", [x], { "a:arroz": ps }).productos).toBe(3);
     expect(cesta({}, "mercadona", [x], { "a:arroz": ps }, { "a:arroz": 0 }).productos).toBe(0);
     expect(decodeURIComponent(enlace(c))).toContain("?hoy=bueno*1");
+    expect(conApp(c, "https://x.es/hoy.apk")).toBe("intent://carrito?l=bueno*1#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=https%3A%2F%2Fx.es%2Fhoy.apk;end");
   });
   it("al llegar, todo a la despensa y fuera de la lista", () => {
     const c = cesta({}, "mercadona", [cosa("arroz", 1500), { clave: "m:z", id: "z", n: "Café", mano: true }], { "a:arroz": [p("1", "Arroz", 1, { g: 1000 })], "m:z": [p("2", "Café molido", 3)] });

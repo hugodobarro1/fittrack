@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Contador, di, Hoja } from "../ui/comun.jsx";
-import { busquedas, cesta, claveEleccion, conFirefox, cpBueno, enlace, pedidoDe, TIENDAS } from "../lib/super.js";
+import { busquedas, cesta, claveEleccion, conApp, cpBueno, enlace, pedidoDe, TIENDAS } from "../lib/super.js";
 import { escribe, useLocal } from "../lib/store.js";
 import { api } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
@@ -11,7 +11,7 @@ const eur = (n) => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximum
 const talla = (p) => (p.paso ? "" : p.g ? (p.g >= 1000 ? `${(p.g / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${p.ml ? "l" : "kg"}` : `${Math.round(p.g)} ${p.ml ? "ml" : "g"}`) : p.ud > 1 ? `${p.ud} uds` : "");
 const FALLO = { "tienda-no-deja": "ahora no deja ver sus precios", "tienda-no-responde": "no contesta", "sin-reparto": "no reparte en tu código postal", "falta-almacen": "necesita el almacén de la app", "sin-servidor": "no tiene precios en la versión de ejemplo" };
 const ANDROID = /android/i.test(navigator.userAgent), AYUDANTE = location.origin + "/hoy-carrito.user.js", GESTOR = "https://addons.mozilla.org/firefox/addon/violentmonkey/";
-const enFirefox = (u) => (ANDROID && !/firefox/i.test(navigator.userAgent) ? conFirefox(u) : u);
+const APK = "/hoy.apk";
 
 // Lo que ya está pedido: un botón cuando llega y todo pasa a la despensa.
 export function Pedido({ R, hoy }) {
@@ -30,13 +30,16 @@ function Producto({ y, t, cerrar }) {
 function Prepara({ cerrar, listo }) {
   return <Hoja titulo="Preparar el carrito" cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => { listo(); cerrar(); }}>Ya está hecho</button>}>
     <p>Solo se hace una vez. Después, un toque llena el carrito de tu cuenta.</p>
-    <ol className="pasos2">
-      {ANDROID && <li><a href="https://play.google.com/store/apps/details?id=org.mozilla.firefox" target="_blank" rel="noreferrer">Instala Firefox</a>. Brave todavía no deja hacer esto en el móvil.</li>}
-      <li><a href={enFirefox(GESTOR)} target="_blank" rel="noreferrer">Añade Violentmonkey</a>, la extensión que lo hace posible.</li>
-      <li><a href={enFirefox(AYUDANTE)} target="_blank" rel="noreferrer">Instala el ayudante de Hoy</a> y pulsa «Instalar».</li>
-      <li><a href={enFirefox("https://tienda.mercadona.es/")} target="_blank" rel="noreferrer">Entra en tu cuenta de Mercadona</a> ahí mismo.</li>
-    </ol>
-    <p className="flojo">El ayudante solo funciona en la web de Mercadona. No ve tu contraseña, no paga y no quita lo que ya tengas en el carrito.</p></Hoja>;
+    {ANDROID ? <ol className="pasos2">
+      <li><a href={APK} download="hoy.apk">Descarga la app de Hoy</a> y ábrela para instalarla. Android te pedirá permiso para instalar apps de este navegador.</li>
+      <li>Vuelve aquí y pulsa «Ya está hecho» y «Llenar mi carrito».</li>
+      <li>Entra en tu cuenta de Mercadona cuando te la pida. Se queda guardada en la app.</li>
+    </ol> : <ol className="pasos2">
+      <li><a href={GESTOR} target="_blank" rel="noreferrer">Añade Violentmonkey a Firefox</a>, la extensión que lo hace posible.</li>
+      <li><a href={AYUDANTE} target="_blank" rel="noreferrer">Instala el ayudante de Hoy</a> y pulsa «Instalar».</li>
+      <li><a href="https://tienda.mercadona.es/" target="_blank" rel="noreferrer">Entra en tu cuenta de Mercadona</a> ahí mismo.</li>
+    </ol>}
+    <p className="flojo">Solo actúa en la web de Mercadona: no ve tu contraseña, no paga y no quita lo que ya tengas en el carrito.</p></Hoja>;
 }
 
 export default function Super({ R, l, hoy, cerrar }) {
@@ -48,7 +51,7 @@ export default function Super({ R, l, hoy, cerrar }) {
     <p>Los precios y el reparto cambian según dónde vives.</p><label>Tu código postal<input id="cp" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={cp} onChange={(e) => ponCp(e.target.value.replace(/\D/g, ""))} /></label></Hoja>;
   const de = (id) => (res[id]?.res ? cesta(R, id, l, res[id].res, n[id]) : null), c = de(t), T = TIENDAS[t], e = res[t]?.error;
   const van = c?.lineas.filter((y) => y.n > 0) || [];
-  const llena = () => { if (!T.carrito) return; if (!C.listo) return ponPrep(true); ponIdo(true); const u = enFirefox(enlace(c)); if (u.startsWith("intent:")) location.href = u; else window.open(u, "_blank", "noopener"); };
+  const llena = () => { if (!T.carrito) return; if (!C.listo) return ponPrep(true); ponIdo(true); if (ANDROID) location.href = conApp(c, location.origin + APK); else window.open(enlace(c), "_blank", "noopener"); };
   if (ve) return <Producto y={ve} t={t} cerrar={() => ponVe(null)} />;
   if (prep) return <Prepara cerrar={() => ponPrep(false)} listo={() => cfg({ listo: 1 })} />;
   return <Hoja entera titulo="Pedir online" cerrar={cerrar} pie={c && van.length > 0 && (ido ? <><button type="button" className="sec" onClick={llena}>Llenar otra vez</button><button type="button" className="pri" onClick={() => { di("Pedido apuntado", escribe(pedidoDe(c, hoy))); cerrar(); }}>Ya lo he pagado</button></>

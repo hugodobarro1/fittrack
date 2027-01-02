@@ -17,6 +17,7 @@ La app de cada día de una sola persona: qué toca hoy, comida, congelador, coci
 - `api/spotify.js`: el mando de Spotify (OAuth con PKCE; las fichas, solo en Redis). La música suena en Spotify. Sus normas no permiten usarlo con asistentes de IA, por voz ni en juegos: no lo conectes a las herramientas de Claude ni al personaje.
 - `api/copia.js`: los datos, para la copia diaria (`src/lib/copia-github.js`).
 - `api/super.js`: precios del súper online. `src/lib/super.js` decide qué producto y cuántos envases; `public/hoy-carrito.user.js` es el ayudante que, dentro de la web de la tienda y con la sesión de su dueño, mete la lista en el carrito. Nunca paga, y por el servidor no pasa ninguna cuenta del súper.
+- `android/`: la app instalable. Abre esta misma web a pantalla completa con el motor de Chrome (Trusted Web Activity), así que los cambios de la web llegan solos; lo propio de Android es la pantalla de la tienda, con el ayudante dentro. Se compila con `gradle assembleRelease` en `android/` (`HOY_LLAVE` y `HOY_CLAVE`, los ficheros de firma, fuera del repositorio) y el resultado se copia a `public/hoy.apk`. Al cambiar `android/` o el ayudante hay que subir `versionCode` y volver a instalarla.
 - `src/tele/`: la página `/tv`, en JavaScript antiguo para que abra en televisiones de hace diez años.
 
 ## Desarrollo

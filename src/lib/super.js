@@ -147,7 +147,8 @@ export function deCarrefour(d) {
 // La lista viaja en la dirección: solo números de producto y cantidades. El ayudante (public/hoy-carrito.user.js) la lee y la borra.
 export const pase = (c) => c.lineas.filter((y) => y.n > 0).map((y) => `${y.p.id}*${y.n}`).join("_");
 export const enlace = (c) => `https://tienda.mercadona.es/?hoy=${encodeURIComponent(pase(c))}`;
-export const conFirefox = (u) => `intent://${u.replace(/^https:\/\//, "")}#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url=${encodeURIComponent("https://play.google.com/store/apps/details?id=org.mozilla.firefox")};end`;
+// En Android la abre la app instalada (android/), que lleva el ayudante dentro. Si no está puesta, el navegador va a «si no».
+export const conApp = (c, sino) => `intent://carrito?l=${encodeURIComponent(pase(c))}#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=${encodeURIComponent(sino)};end`;
 
 // ── El pedido hecho ─────────────────────────────────────────────────────────
 export const pedidoDe = (c, fecha) => ({ "super/pedido": { t: c.t, fecha, total: c.total, l: c.lineas.filter((y) => y.n > 0).map((y) => ({ k: y.x.clave, n: y.x.n, g: Math.round((gramos(y.x, y.p) || 0) * y.n) })) } });
