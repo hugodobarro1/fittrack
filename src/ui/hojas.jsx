@@ -4,17 +4,19 @@ import { Chips, Contador, di, Hoja, Icono, ir } from "./comun.jsx";
 import Dibujo, { cual } from "./Dibujo.jsx";
 import { Extra } from "./Extra.jsx";
 import { useR, escribe, ponLocal, useLocal } from "../lib/store.js";
-import { interpreta } from "../lib/captura.js";
+import { cuandoCae, guardados, interpreta, repite } from "../lib/captura.js";
 import { seAcaba } from "../lib/despensa.js";
 import { nuevoId, val } from "../lib/registros.js";
 import { cantidad, pesoActual, pesos } from "../lib/nutricion.js";
 import { bajo, despensa, gustos, comidos, menu, opciones, porCocinar, prever, quedan, raciones, recetas, sinRepetir } from "../lib/motor.js";
 import * as A from "../lib/acciones.js";
 import { dichoComer, FUERA, sobraMedia } from "../lib/hacer.js";
-import { aMin, cuando, DIAS, difDias, dow, iso, largo, lunes, masDias } from "../lib/fecha.js";
+import { aMin, cuando, deIso, DIAS, difDias, dow, iso, largo, lunes, masDias } from "../lib/fecha.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 
 const REP = [[null, "Una vez"], ["dia", "Cada día"], ["laborable", "Lun a vie"], ["semana", "Cada semana"], ["mes", "Cada mes"], ["año", "Cada año"]];
+// «Cada 2 días» o «Hasta el 12»: solo sale si es lo que tiene.
+const conSuyo = (x) => (x.cada || x.hasta ? [["suyo", x.cada ? repite(x).replace("c", "C") : `Hasta el ${deIso(x.hasta).getDate()}`], ...REP] : REP);
 const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // ── Apuntar cualquier cosa ──────────────────────────────────────────────────
@@ -25,16 +27,22 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
     if (!t.trim()) return null;
     const fin = seAcaba(t);
     if (fin && (cambio.destino || "compra") === "compra") return { destino: "compra", cosas: fin, fin: true };
-    const i = interpreta(t), destino = cambio.destino || i.destino;
+    const i = interpreta(t, new Date(), fecha), destino = cambio.destino || i.destino;
     if (destino === "compra") return { destino, cosas: i.cosas || [i.n] };
-    return { destino, n: i.n || t.trim(), fecha: i.fecha && i.fecha !== hoy ? i.fecha : fecha || i.fecha || hoy, hora: destino === "evento" ? i.hora || "12:00" : i.hora || null, rep: i.rep || null, ...cambio };
+    // Lo que se toca a mano manda, y quita lo que se había entendido de más.
+    const { cosas, ...x } = { n: t.trim(), fecha: fecha || hoy, hora: null, fin: null, rep: null, ...i, ...cambio, destino };
+    if (cambio.fecha) delete x.dias;
+    if ("rep" in cambio || (x.cada && destino === "evento")) { if (x.cada && !("rep" in cambio)) x.rep = null; delete x.cada; delete x.hasta; }
+    if (x.hasta && x.hasta <= x.fecha) { delete x.hasta; x.rep = null; }
+    if ("hora" in cambio) x.fin = null;
+    return x;
   }, [t, cambio]);
   const pon = (k) => (v) => ponCambio((c) => ({ ...c, [k]: v }));
   function guarda(e) {
     e?.preventDefault();
     if (!x) return;
     if (x.destino === "compra") di(x.cosas.length > 1 ? `${x.cosas.length} cosas a la compra` : `${x.cosas[0]}, a la compra`, A.apuntaCompra(x.cosas, x.fin));
-    else di(`${x.n}, ${cuando(x.fecha, hoy)}${x.hora ? ` a las ${x.hora}` : ""}`, escribe({ [`${x.destino}/${nuevoId()}`]: { n: x.n, fecha: x.fecha, hora: x.hora, rep: x.rep } }));
+    else di(`${x.n}, ${cuandoCae(x, hoy)}`, escribe(guardados(x)));
     cerrar();
   }
   function dicta() {
@@ -50,28 +58,38 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
       {!x ? <ul className="ejemplos">{["Leche, huevos y café", "Fisio cada miércoles a las 19:00", "Pagar el alquiler el 3"].map((e) => <li key={e}><button type="button" onClick={() => ponT(e)}>{e}</button></li>)}<li><button type="button" onClick={() => { cerrar(); ir("charla"); }}>Hablar con Claude o mandarle una foto</button></li></ul> : <>
         <Chips label="Dónde va" v={x.destino} pon={pon("destino")} ops={[["evento", "Agenda"], ["tarea", "Tarea"], ["compra", "Compra"]]} />
         {x.destino === "compra" ? <ul className="previa">{x.cosas.map((c) => <li key={c}>{c}</li>)}</ul> : <>
-          <p className="grande">{x.n}</p>
+          <p className="grande">{x.n}</p><p className="flojo">{cuandoCae(x, hoy).replace(/^./, (c) => c.toUpperCase())}</p>
           <div className="dos"><label>Día<input id="ap-dia" type="date" value={x.fecha} onChange={(e) => e.target.value && pon("fecha")(e.target.value)} /></label>
             <label>Hora<input id="ap-hora" type="time" value={x.hora || ""} onChange={(e) => pon("hora")(e.target.value || null)} /></label></div>
-          <Chips label="Se repite" v={x.rep} pon={pon("rep")} ops={REP} /></>}
+          <Chips label="Se repite" v={x.cada || x.hasta ? "suyo" : x.rep} pon={(k) => k !== "suyo" && pon("rep")(k)} ops={conSuyo(x)} /></>}
       </>}
     </Hoja>
   );
 }
 
 export function Evento({ e, cerrar }) {
-  const google = e.tipo === "google", tipo = e.tipo === "tarea" ? "tarea" : "evento", R = useR();
-  const [v, pon] = useState({ n: e.n, fecha: val(R, `${tipo}/${e.id}`, e).fecha, hora: e.hora || "", rep: e.rep || null });
-  const c = (k) => (x) => pon({ ...v, [k]: x.target ? x.target.value : x });
-  const orig = val(R, `${tipo}/${e.id}`, {});
-  if (google) return <DeGoogle e={e} cerrar={cerrar} />;
+  const tipo = e.tipo === "tarea" ? "tarea" : "evento", R = useR(), k = `${tipo}/${e.id}`, orig = val(R, k, e), serie = !!orig.rep, dia = e.dia || orig.fecha;
+  const [todos, ponT] = useState(!!orig.hasta), [v, pon] = useState({ n: e.n, fecha: orig.fecha, dia, hora: orig.hora || "", fin: orig.fin || "", hasta: orig.hasta || "", rep: orig.rep || null, cada: orig.cada });
+  const c = (q) => (x) => pon({ ...v, [q]: x.target ? x.target.value : x }), uno = serie && !todos, cual = uno ? "dia" : "fecha";
+  if (e.tipo === "google") return <DeGoogle e={e} cerrar={cerrar} />;
+  const horas = { hora: v.hora || null, fin: (v.hora && v.fin) || undefined }, sinDia = { [k]: { ...orig, saltos: [...(orig.saltos || []), dia] } }; // la serie se queda sin este día
+  const borra = () => { di(uno ? "Borrado solo este día" : serie ? "Borrados todos" : "Borrado", escribe(uno ? sinDia : { [k]: null })); cerrar(); };
+  const guarda = () => {
+    const { saltos, rep, cada, hasta, hechas, ...resto } = orig, igual = uno && v.n === orig.n && v.dia === dia && v.hora === (orig.hora || "") && v.fin === (orig.fin || "");
+    if (!igual) di(uno ? "Guardado solo este día" : "Guardado", escribe(uno ? { ...sinDia, [`${tipo}/${nuevoId()}`]: { ...resto, n: v.n, fecha: v.dia, rep: null, ...horas, ...(hechas?.[dia] ? { hechas: { [v.dia]: 1 } } : {}) } }
+      : { [k]: { ...orig, n: v.n, fecha: v.fecha, rep: v.rep, cada: v.cada, hasta: v.hasta || undefined, ...horas } }));
+    cerrar();
+  };
   return (
     <Hoja titulo={tipo === "tarea" ? "Tarea" : "Evento"} cerrar={cerrar} pie={<>
-      <button type="button" className="sec peligro" onClick={() => { di("Borrado", escribe({ [`${tipo}/${e.id}`]: null })); cerrar(); }}><Trash2 size={18} />Borrar</button>
-      <button type="button" className="pri" disabled={!v.n.trim() || !v.fecha} onClick={() => { di("Guardado", escribe({ [`${tipo}/${e.id}`]: { ...orig, ...v, hora: v.hora || null } })); cerrar(); }}>Guardar</button></>}>
+      <button type="button" className="sec peligro" onClick={borra}><Trash2 size={18} />Borrar{serie && todos ? " todos" : ""}</button>
+      <button type="button" className="pri" disabled={!v.n.trim() || !v[cual] || (!!v.hasta && v.hasta < v.fecha)} onClick={guarda}>Guardar</button></>}>
       <label>Qué<input id="ev-n" value={v.n} onChange={c("n")} /></label>
-      <div className="dos"><label>Día<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><label>Hora<input id="ev-hora" type="time" value={v.hora} onChange={c("hora")} /></label></div>
-      <Chips label="Se repite" v={v.rep} pon={c("rep")} ops={REP} />
+      {serie && <Chips label="Qué cambias" v={todos} pon={ponT} ops={[[false, "Solo este día"], [true, "Todos"]]} />}
+      {!uno && v.hasta ? <div className="dos"><label>Empieza el<input id="ev-dia" type="date" value={v.fecha} onChange={c("fecha")} /></label><label>Acaba el<input id="ev-hasta" type="date" min={v.fecha} value={v.hasta} onChange={(x) => x.target.value && c("hasta")(x)} /></label></div>
+        : <label>{serie && todos ? "Desde el día" : "Día"}<input id="ev-dia" type="date" value={v[cual]} onChange={c(cual)} /></label>}
+      <div className="dos"><label>{tipo === "tarea" ? "Hora" : "Empieza"}<input id="ev-hora" type="time" value={v.hora} onChange={(x) => pon({ ...v, hora: x.target.value, fin: v.fin && v.hora ? mueveFin(v, x.target.value) : v.fin })} /></label>{tipo === "evento" && <label>Acaba<input id="ev-fin" type="time" value={v.fin} onChange={c("fin")} /></label>}</div>
+      {!uno && !v.hasta && <Chips label="Se repite" v={v.cada ? "suyo" : v.rep} pon={(x) => x !== "suyo" && pon({ ...v, rep: x, cada: undefined })} ops={conSuyo(v)} />}
     </Hoja>
   );
 }

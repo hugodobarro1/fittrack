@@ -59,7 +59,7 @@ export async function habla(t, { fotos = [], mini, modo, con } = {}) {
   const l = mensajes(estado()), u = l.at(-1), reciente = u?.de === "claude" && Date.now() - u.m < SIGUE ? u : null;
   modo ||= modoDe(l);
   // Lo que la app sabe hacer sola no gasta nada. Si le habían preguntado algo, puede ser la respuesta: eso va al equipo.
-  const a = !DEMO && !fotos.length && !modo && !con && !reciente?.t.trim().endsWith("?") ? atajo(t, estado(), new Date(), estadoLocal().google?.eventos || []) : null;
+  const a = !DEMO && !fotos.length && !modo && !con && !reciente?.t.trim().endsWith("?") ? atajo(t, estado(), new Date(), estadoLocal().google || (val(estado(), "cfg/google") ? null : [])) : null;
   const cuenta = !a && !DEMO && conCuenta(estado());
   guarda({ de: "yo", t, ...(modo ? { modo } : {}), ...(mini ? { mini } : {}), ...(a || cuenta ? { solo: true } : {}) });
   if (a) {
