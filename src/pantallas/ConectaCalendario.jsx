@@ -31,13 +31,13 @@ export function UnToque({ texto = "Conectar Google Calendar" }) {
 export function InvitaCalendario() {
   const L = useLocal(), v = useVersion();
   if (DEMO || !L.casa || v === undefined) return null;
-  return v >= CALENDARIO ? <section><p className="flojo">Mira aquí tu Google Calendar junto con lo demás.</p><UnToque /></section> : <a className="aviso" href="#ajustes">Conecta tu Google Calendar para verlo aquí junto con lo demás.</a>;
+  return v >= CALENDARIO ? <section><p className="flojo">Mira aquí tu Google Calendar junto con lo demás.</p><UnToque /></section> : <a className="aviso" href="#ajustes-conexiones-google">Conecta tu Google Calendar para verlo aquí junto con lo demás.</a>;
 }
 
 export function Google({ R }) {
   const L = useLocal(), cfg = val(R, "cfg/google", {}), v = useVersion(), puede = v >= CALENDARIO, cs = L.calendarios || [];
   if (DEMO) return <p className="flojo">En tu app, lo que pongas aquí aparece en Google Calendar, y al revés, sin que tengas que confirmar nada. Los eventos de Google que ves ahora son de ejemplo.</p>;
-  if (!L.casa) return <p className="flojo">Primero crea tu casa, aquí arriba.</p>;
+  if (!L.casa) return <p className="flojo">Primero crea <a href="#ajustes-conexiones-teles">tu casa</a>.</p>;
   if (v === undefined) return null;
   if (cfg.movil || cfg.clave) return <><p className={L.googleError ? "ojo" : "bien"}>{L.googleError ? dice(L.googleError) : <><CircleCheck size={18} /> Conectado en los dos sentidos</>}</p>
     {L.googleError && puede && <div style={{ margin: "12px 0" }}><UnToque texto="Conectar con un toque" /></div>}
@@ -45,7 +45,7 @@ export function Google({ R }) {
     {cfg.movil && !puede && <p className="flojo">Lo lleva tu móvil, con la app de Hoy. Lo que apuntes aquí llega a Google en un cuarto de hora como mucho.</p>}
     <div className="dos"><button type="button" className="sec" onClick={() => leeGoogle(true).then(() => di("Calendario actualizado"), fallo)}><RefreshCw size={18} />Actualizar</button><button type="button" className="sec" onClick={quitaGoogle}>Quitar</button></div></>;
   if (puede) return <><p className="flojo">Un toque y el permiso de tu móvil. Lo que pongas aquí sale en Google Calendar, y al revés.</p><UnToque /></>;
-  return <><p>{EN_APP ? <>Con la última versión de la app se conecta con un toque. <a href="#ajustes" onClick={() => document.getElementById("app")?.scrollIntoView()}>Actualízala</a> y vuelve aquí.</> : /android/i.test(navigator.userAgent) ? <>Con la app de Hoy en tu móvil se conecta con un toque. <a href="#ajustes" onClick={() => document.getElementById("app")?.scrollIntoView()}>Ponla en tu móvil</a> y tócalo allí.</> : "Ábrela en la app de Hoy de tu móvil Android y se conecta con un toque. También saldrá aquí."}</p>
+  return <><p>{EN_APP ? <>Con la última versión de la app se conecta con un toque. <a href="#ajustes-app">Actualízala</a> y vuelve aquí.</> : /android/i.test(navigator.userAgent) ? <>Con la app de Hoy en tu móvil se conecta con un toque. <a href="#ajustes-app">Ponla en tu móvil</a> y tócalo allí.</> : "Ábrela en la app de Hoy de tu móvil Android y se conecta con un toque. También saldrá aquí."}</p>
     {!EN_APP && <details><summary>No tengo Android</summary><ConGuion /></details>}</>;
 }
 

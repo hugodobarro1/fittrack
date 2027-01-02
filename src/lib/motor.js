@@ -454,7 +454,7 @@ export function avisos(R, d, google = []) {
   for (const x of lista(R, "propuesta/")) pon(0, "propuesta-" + x.id, /^entrenador/.test(x.plan.de || "") ? "entreno" : "chef", x.plan.titulo, "Tu plan nuevo. Míralo y dime si lo pongo", { ir: "propuesta-" + x.id });
   for (const n of lista(R, "nota/").filter((n) => !n.vista)) pon(2, "nota-" + n.id, n.de === "entrenador" ? "entreno" : "chef", n.titulo, n.texto, { nota: n.id });
   if (faltan > 1 && lst.length) pon(1, "vuelta", "compra", `Compra para empezar ${cuando(vuelta(R), hoy)}`, lst.length === 1 ? "Falta una cosa para la primera semana" : `Faltan ${lst.length} cosas para la primera semana`, { ir: "compra" });
-  if (!val(R, "cfg/perfil")) pon(1, "perfil", "peso", "Pon tus datos", "Sin tu peso y tu altura, las raciones son genéricas", { ir: "ajustes" });
+  if (!val(R, "cfg/perfil")) pon(1, "perfil", "peso", "Pon tus datos", "Sin tu peso y tu altura, las raciones son genéricas", { ir: "ajustes-comida" });
   // Al acabar el día, un minuto para contar cómo ha ido. El domingo, la semana entera.
   const ch = lista(R, "charla/"), habla = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);
   if (!P && minDe(d) >= aMin(horario(R).dormir) - 120 && !val(R, "diario/" + hoy) && !habla("noche", hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un minuto: comida, entreno y cómo te encuentras", { ir: "charla-noche" });
@@ -474,9 +474,9 @@ export function avisos(R, d, google = []) {
   }
   for (const t of P ? [] : tandas(R).filter((t) => t.sitio === "nevera")) {
     const e = difDias(t.fecha, hoy), max = t.desc ? 2 : 3;
-    if (e >= max && rs[t.r]) pon(1, "nevera-" + t.id, "nevera", `${rs[t.r].n}: ${e >= max + 2 ? "mejor tíralo" : "cómelo hoy"}`, `Lleva ${e} días en la nevera`, t.desc || e >= max + 2 ? { ir: "comida" } : { congelar: t.id });
+    if (e >= max && rs[t.r]) pon(1, "nevera-" + t.id, "nevera", `${rs[t.r].n}: ${e >= max + 2 ? "mejor tíralo" : "cómelo hoy"}`, `Lleva ${e} días en la nevera`, t.desc || e >= max + 2 ? { ir: "comida-casa" } : { congelar: t.id });
   }
-  if (!P) for (const t of tandas(R).filter((t) => t.sitio === "congelador" && difDias(t.fecha, hoy) > 75)) if (rs[t.r]) pon(3, "viejo-" + t.id, "nevera", `Gasta pronto: ${bajo(rs[t.r].n)}`, "Lleva más de dos meses y medio congelado", { ir: "comida" });
+  if (!P) for (const t of tandas(R).filter((t) => t.sitio === "congelador" && difDias(t.fecha, hoy) > 75)) if (rs[t.r]) pon(3, "viejo-" + t.id, "nevera", `Gasta pronto: ${bajo(rs[t.r].n)}`, "Lleva más de dos meses y medio congelado", { ir: "comida-casa" });
   for (const e of eventos(R, man, google)) pon(2, "man-" + e.id, "calendario", `Mañana: ${e.n}`, e.hora ? `A las ${e.hora}` : "Todo el día", { ir: "agenda" });
   if (!P) for (const s of suplementosActivos(R)) if (s.stock !== null && s.stock <= 7) pon(3, "sup-" + s.id, "supl", s.stock ? `Te quedan ${s.stock} días de ${bajo(s.n)}` : `Se ha acabado: ${bajo(s.n)}`, "Ya está en la lista de la compra", { ir: "compra" });
   if (P) return out.sort((a, b) => a.p - b.p);
