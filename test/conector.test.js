@@ -12,12 +12,16 @@ import { apunta, contesta, manda as avisa, pasada, recoge, subValida } from "../
 import { botones } from "../src/lib/responde.js";
 import { delDia } from "../src/lib/recordatorios.js";
 import { copia } from "../api/copia.js";
+import { createSign, generateKeyPairSync } from "node:crypto";
+import { abreFoto, esSuCopia, estadoCopias, foto, sobran, vigila } from "../src/lib/servidor-copias.js";
+import { porRestaurar } from "../src/lib/registros.js";
+import { masDias } from "../src/lib/fecha.js";
 
 // Un Redis de mentira con lo justo, incluido el guion que guarda los cambios.
 function almacen() {
   const m = new Map(), h = (k) => (m.has(k) ? m : m.set(k, new Map())).get(k);
   return { m, get: async (k) => m.get(k) ?? null, set: async (k, v, o = {}) => (o.nx && m.has(k) ? null : (m.set(k, v), "OK")), del: async (k) => +m.delete(k), expire: async () => 1,
-    sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0, smembers: async (k) => [...(m.get(k) || [])], hgetall: async (k) => (m.has(k) ? Object.fromEntries(h(k)) : null), hdel: async (k, f) => +h(k).delete(f), hsetnx: async (k, f, v) => (h(k).has(f) ? 0 : (h(k).set(f, v), 1)), hset: async (k, o) => { for (const [f, v] of Object.entries(o)) h(k).set(f, v); return 1; }, hlen: async (k) => (m.has(k) ? h(k).size : 0),
+    sadd: async (k, v) => (m.has(k) ? m.get(k).add(v) : m.set(k, new Set([v])), 1), sismember: async (k, v) => +!!m.get(k)?.has(v), scard: async (k) => m.get(k)?.size || 0, smembers: async (k) => [...(m.get(k) || [])], hgetall: async (k) => (m.has(k) ? Object.fromEntries(h(k)) : null), hdel: async (k, ...f) => f.filter((x) => h(k).delete(x)).length, hsetnx: async (k, f, v) => (h(k).has(f) ? 0 : (h(k).set(f, v), 1)), hset: async (k, o) => { for (const [f, v] of Object.entries(o)) h(k).set(f, v); return 1; }, hexists: async (k, f) => +h(k).has(f), hget: async (k, f) => h(k).get(f) ?? null, hkeys: async (k) => [...h(k).keys()], hlen: async (k) => (m.has(k) ? h(k).size : 0),
     eval: async (_l, [kc, kr], a) => { const c = h(kc); let rev = +m.get(kr) || 0, cambia = false; for (let i = 2; i < a.length; i += 3) { const [t] = (c.get(a[i]) || "-1|").split("|"); if (+a[i + 1] > +t) { if (!cambia) { cambia = true; rev++; } c.set(a[i], `${a[i + 1]}|${rev}|${a[i + 2]}`); } } m.set(kr, String(rev)); return [rev, ...[...c].filter(([, v]) => +v.split("|")[1] > +a[0]).flat()]; } };
 }
 const O = "https://x.app", V = "https://claude.ai/api/mcp/auth_callback", ver = "v".repeat(50), reto = createHash("sha256").update(ver).digest("base64url");
@@ -146,6 +150,51 @@ describe("copia diaria", () => {
     expect((await pide({ casa })).ultima).toBe(null);
     expect((await pide({ llave: a })).s).toBe(200); expect((await pide({ casa })).ultima).toBeGreaterThan(0);
     expect((await pide({ llave: b })).s).toBe(200); expect((await pide({ llave: a })).s).toBe(404); expect((await pide({ llave: b })).s).toBe(200);
+  });
+});
+
+describe("copias que se hacen solas", () => {
+  const T = Date.parse("2027-03-10T08:00:00Z");
+  it("una al día, sin la conexión de Google, y se puede volver atrás del todo", async () => {
+    const r = almacen(), casa = (await atiende(r, { accion: "crear" })).body.casa, pon = (c, t) => atiende(r, { accion: "sync", casa, cambios: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { v, t }])) });
+    const bien = { "peso/2027-03-09": { kg: 74.2 }, "cfg/gustos": { no: ["atún"] }, "nota/ñ": "«Lentejas» y 100 %" };
+    await pon({ ...bien, "cfg/google": { clave: "secreta" }, "gcambio/a": { n: "x" } }, 1000);
+    expect(await foto(r, casa, T)).toBe(true); expect(await foto(r, casa, T + 36e5)).toBe(false);
+    await pon({ "peso/2027-03-09": null, "cfg/gustos": { no: [] }, "nota/ñ": null, "peso/2027-03-10": { kg: 75 } }, 2000);
+    const x = await abreFoto(r, casa, "2027-03-10"), R = await leeCasa(r, casa);
+    expect(JSON.stringify(x)).not.toContain("secreta"); expect(Object.keys(x)).not.toContain("gcambio/a");
+    expect(porRestaurar(R, x)).toEqual(bien); // todo lo perdido vuelve, y lo nuevo no se toca
+    expect(await abreFoto(r, casa, "2020-01-01")).toBe(null);
+    expect((await estadoCopias(r, casa)).dias).toEqual(["2027-03-10"]);
+  });
+  it("guarda 30 días y uno por mes durante dos años", () => {
+    const hoy = "2030-06-15"; let l = [];
+    for (let i = 1200; i >= 0; i--) { const d = masDias(hoy, -i); l.push(d); const f = sobran(l, d); l = l.filter((x) => !f.includes(x)); }
+    expect(l.slice(-30)).toEqual(Array.from({ length: 30 }, (_, i) => masDias(hoy, i - 29)));
+    expect(new Set(l.map((d) => d.slice(0, 7))).size).toBe(24); expect(l.length).toBeLessThan(56);
+  });
+  it("fuera, solo el repositorio privado del dueño, y cuenta cuando ya está guardada", async () => {
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), otra = generateKeyPairSync("rsa", { modulusLength: 2048 }), b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url"), s = Date.now() / 1000;
+    const bueno = { iss: "https://token.actions.githubusercontent.com", aud: "hoy-copia", exp: s + 300, nbf: s - 10, repository: "hugodobarro1/hoy-copia", repository_owner_id: "225819173", repository_visibility: "private", ref: "refs/heads/main" };
+    const firma = (x, k = privateKey, alg = "RS256") => { const a = b64({ alg, kid: "1" }) + "." + b64({ ...bueno, ...x }); return a + "." + createSign("RSA-SHA256").update(a).sign(k).toString("base64url"); };
+    const vale = (f) => esSuCopia(f, Date.now(), async (k) => (k === "1" ? publicKey.export({ format: "jwk" }) : null));
+    expect(await vale(firma())).toBe(true);
+    for (const x of [{ repository_visibility: "public" }, { repository_owner_id: "1" }, { repository: "otro/hoy-copia" }, { repository: "hugodobarro1/fittrack" }, { aud: "x" }, { iss: "https://malo" }, { exp: s - 999 }, { exp: undefined }, { ref: "refs/pull/1/merge" }]) expect(await vale(firma(x))).toBe(false);
+    expect(await vale(firma({}, otra.privateKey))).toBe(false); expect(await vale(firma({}, privateKey, "none"))).toBe(false); expect(await vale("x")).toBe(false); expect(await vale({})).toBe(false);
+    const r = almacen(), casa = (await atiende(r, { accion: "crear" })).body.casa;
+    await atiende(r, { accion: "sync", casa, cambios: { "cfg/gustos": { v: { no: [] }, t: 5 }, "cfg/google": { v: { clave: "secreta" }, t: 5 } } });
+    expect((await copia(r, { ficha: "x", que: "datos" }, null, vale)).status).toBe(403);
+    expect(await (await copia(r, { ficha: firma(), que: "datos" }, null, vale)).json()).toEqual({ "cfg/gustos": { v: { no: [] }, t: 5 } });
+    expect((await (await copia(r, { casa })).json()).ultima).toBe(null);
+    await copia(r, { ficha: firma(), que: "guardada" }, null, vale);
+    expect((await (await copia(r, { casa })).json()).ultima).toBeGreaterThan(0);
+  });
+  it("si la de fuera se para, avisa una vez por semana", async () => {
+    const r = almacen(), casa = "b".repeat(32), app = "a".repeat(32);
+    await apunta(r, casa, { app });
+    expect(await vigila(r, casa, T)).toBe(false);
+    await r.set("copia-ult:" + huellaDe(casa), String(T - 2 * 864e5)); expect(await vigila(r, casa, T)).toBe(false);
+    expect(await vigila(r, casa, T + 3 * 864e5)).toBe(true); expect(await vigila(r, casa, T + 3 * 864e5)).toBe(false);
   });
 });
 

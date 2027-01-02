@@ -10,9 +10,9 @@ import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, v
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api, creaCasa, entraEnCasa, leeGoogle, sincroniza } from "../lib/sync.js";
-import { lista, porRestaurar, val } from "../lib/registros.js";
+import { lista, val } from "../lib/registros.js";
 import { conCuenta } from "../lib/cuenta.js";
-import { enlaces } from "../lib/copia-github.js";
+import { Copias } from "./Copias.jsx";
 import { guion } from "../lib/guion-google.js";
 import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
 import { abre, aplica, cierra, apartados, informe, revisa, soloNuevo } from "../lib/plan.js";
@@ -86,7 +86,6 @@ function ConCuenta({ R }) {
   return <><div className="fila"><span><b>Hablar con mi cuenta de Claude</b><small>{on ? "Tu mensaje se abre en Claude, con tu plan. Lo que cambie llega aquí" : "Ahora contestan aquí dentro, con la clave, y cuesta céntimos"}</small></span><button type="button" role="switch" aria-checked={on} aria-label="Hablar con mi cuenta de Claude" className="inter" onClick={() => escribe({ "cfg/claude": { cuenta: !on } })} /></div>
     {on && lista === false && <p className="ojo">Falta conectar tu cuenta con la app: está al lado, en <a href="#ajustes-equipo-claude">Claude</a>.</p>}</>;
 }
-const ACCESO = "acceso-";
 function CuentaMercadona() { const si = useCuenta(); return <><Puesta si={si} /><a className="sec" href="#mercadona">{si === "si" ? "Ver o borrar mi cuenta" : "Poner mi cuenta"}</a></>; }
 // La app de Android: bajarla, pasarle tu casa de un toque y saber si hay que ponerla otra vez.
 const PASO = {
@@ -107,18 +106,6 @@ function AppMovil() {
     {PASO[va] && <p className="flojo" role="status">{PASO[va]}</p>}{va === "error" && baja}</>;
   if (!/android/i.test(navigator.userAgent)) return <p className="flojo">Abre esto desde tu móvil Android para instalarla.</p>;
   return <><p>Una app de verdad, sin navegador por debajo. Lleva tus mismos datos y llena el carrito del súper.</p><div className="dos">{baja}{L.casa && <button type="button" className="pri" onClick={() => { location.href = `intent://entra?casa=${L.casa}#Intent;scheme=hoy;package=app.hoy.movil;end`; }}>2. Pasar mi casa</button>}</div><p className="flojo chico">Cuando actives los avisos en la nueva, quítalos en esta para que no te lleguen dos veces.</p></>;
-}
-export function Copias() {
-  const L = useLocal(), [u, pon] = useState(undefined);
-  useEffect(() => { if (!DEMO && L.casa) api("copia", { casa: L.casa }).then((x) => pon(x.ultima), () => {}); }, [L.casa]);
-  if (DEMO || !L.casa) return null;
-  const copia = async (f, t) => { try { await navigator.clipboard.writeText(await f()); di(t); } catch (e) { e.codigo ? fallo(e) : di("No se ha podido copiar"); } };
-  const G = enlaces(location.origin), llave = <button type="button" className="enlace" onClick={() => copia(async () => (await api("copia", { casa: L.casa, que: "llave" })).llave, "Copiada. Ahora pégala en GitHub")}><Copy size={18} />Copia la llave</button>;
-  return <>
-    <p className={u ? "bien" : "flojo"}>{u ? <><CircleCheck size={18} /> Última copia en GitHub: {cuando(iso(new Date(u)), iso(new Date()))}</> : "Aún no se ha hecho ninguna copia en GitHub. Se prepara una vez:"}</p>
-    {u === null && <ol className="pasos"><li><a href={G.crear} target="_blank" rel="noreferrer">Crea el repositorio privado</a>. Marca "Add README" y pulsa Create.</li><li>{llave}</li><li><a href={G.secreto} target="_blank" rel="noreferrer">Guárdala en GitHub</a>. En Name escribe LLAVE, y en Secret pega lo copiado.</li><li><a href={G.tarea} target="_blank" rel="noreferrer">Añade la tarea diaria</a>. Ya viene escrita: solo pulsa Commit changes. La primera copia se hace en un minuto.</li></ol>}
-    <button type="button" className="enlace" onClick={() => copia(async () => `${location.origin}/#${ACCESO}${L.casa}`, "Copiado. Guárdalo donde tengas tus contraseñas")}><Copy size={18} />Copiar mi enlace de acceso</button>
-    <p className="flojo chico">Ese enlace abre tu casa en un móvil nuevo. Quien lo tenga puede verlo todo.</p></>;
 }
 export function Acceso({ llave }) {
   const L = useLocal(), ok = /^[a-f0-9]{32}$/.test(llave), cerrar = () => { history.replaceState(null, "", "#hoy"); location.reload(); };
@@ -196,7 +183,7 @@ let desdeAqui = false; // se entró al apartado desde el índice: volver es ir a
 export default function Ajustes({ ruta = "ajustes" }) {
   const [, pag, cual] = ruta.split("-"), nueva = useNueva();
   useEffect(() => () => { desdeAqui = false; }, []);
-  const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), dis = val(R, "cfg/discos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [copia, ponCo] = useState(null), [pl, ponPl] = useState(null);
+  const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), dis = val(R, "cfg/discos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [pl, ponPl] = useState(null);
   const P = (k) => (v) => escribe({ "cfg/perfil": { ...p, [k]: v } }), H = (k) => (v) => escribe({ "cfg/horario": { ...val(R, "cfg/horario", {}), [k]: v } });
   const as = aspecto(R), alt = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const dias = (k) => <Chips label={k} v={h[k]} pon={(d) => H(k)(alt(h[k], d).sort())} ops={DIAS.map((d, i) => [i, d.slice(0, 3)])} />;
@@ -247,7 +234,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
     mercadona: EN_APP && ["Tu cuenta de Mercadona", "Para llenar tu carrito", [["cuenta", "Cuenta", () => <CuentaMercadona />]]],
     app: [DEMO ? "Copia de seguridad" : "La app en tu móvil", DEMO ? "Tus datos, a salvo" : "Versión, puesta en marcha y copia de seguridad", [
       !DEMO && ["version", "La app", () => <><AppMovil /><a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a></>],
-      ["copia", "Copia de seguridad", () => <><Copias /><div className="dos"><button type="button" className="sec" onClick={() => navigator.clipboard.writeText(JSON.stringify(R)).then(() => di("Copiado. Pégalo en un sitio seguro"), () => di("No se ha podido copiar"))}><Copy size={18} />Copiar mis datos</button><button type="button" className="sec" onClick={() => ponCo("")}>Restaurar</button></div>
+      ["copia", "Copia de seguridad", () => <><Copias />
         <button type="button" className="enlace peligro" onClick={() => ponB(true)}>Borrar los datos de este aparato</button></>]]],
   };
   const pg = PAGINAS[pag], subs = pg && pg[2].filter(Boolean), sub = subs && (subs.find((x) => x[0] === cual) || subs[0]);
@@ -266,7 +253,6 @@ export default function Ajustes({ ruta = "ajustes" }) {
       {subs.length > 1 && <Pestanas label={pg[0]} v={sub[0]} pon={(x) => enSuSitio(`ajustes-${pag}-${x}`)} ops={subs} />}
       <section className="sub1" key={pag + sub[0]}>{sub[2]()}</section>
       {pl !== null && <Hoja titulo="Pegar un plan" cerrar={() => ponPl(null)} pie={<button type="button" className="pri" disabled={!pl.trim()} onClick={() => { const c = pl.trim().match(/#plan-([\w-]+)/)?.[1]; try { ir("plan-" + (c || cierra(JSON.parse(pl)))); } catch { di("Eso no parece un plan"); } }}>Ver qué cambia</button>}><textarea id="plan" rows={7} value={pl} onChange={(e) => ponPl(e.target.value)} aria-label="Pega aquí el enlace o el texto del plan" placeholder="Pega aquí el enlace o el texto" /></Hoja>}
-      {copia !== null && <Hoja titulo="Restaurar copia" cerrar={() => ponCo(null)} pie={<button type="button" className="pri" disabled={!copia.trim()} onClick={() => { try { const x = JSON.parse(copia); if (!Object.keys(x).length || !Object.values(x).every((r) => r && typeof r.t === "number" && "v" in r)) throw 0; const c = porRestaurar(estado(), x), n = Object.keys(c).length; if (!n) di("Ya lo tienes todo igual que en esa copia"); else di(n === 1 ? "Un dato restaurado" : `${n} datos restaurados`, escribe(c)); ponCo(null); } catch { di("Ese texto no es una copia de esta app"); } }}>Restaurar</button>}><p className="flojo">Todo lo que haya en la copia vuelve a como estaba. Lo que hayas apuntado después se queda.</p><textarea id="copia" rows={8} value={copia} onChange={(e) => ponCo(e.target.value)} aria-label="Pega aquí tu copia" placeholder="Pega aquí el texto copiado" /></Hoja>}
       {borra && <Hoja titulo="¿Borrar todo aquí?" cerrar={() => ponB(false)} pie={<><button type="button" className="sec" onClick={() => ponB(false)}>Cancelar</button><button type="button" className="pri peligro" onClick={() => { vacia(); ir("hoy"); location.reload(); }}>Borrar</button></>}><p>Se borra lo guardado en este aparato y se desconecta de la casa. {"Si no tienes otra pantalla unida ni una copia, no se puede recuperar."}</p></Hoja>}
     </>
   );
