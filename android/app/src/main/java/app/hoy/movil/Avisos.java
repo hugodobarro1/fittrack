@@ -88,7 +88,7 @@ public class Avisos extends BroadcastReceiver {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel(CANAL, "Avisos de Hoy", NotificationManager.IMPORTANCE_HIGH));
         Intent abre = new Intent(c, Inicio.class).putExtra("ir", ir).setData(Uri.parse("hoy://aviso/" + Uri.encode(ir))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.insignia).setContentTitle(titulo).setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(texto)).setAutoCancel(true)
+        return new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.insignia).setColor(0xFFEC2422).setContentTitle(titulo).setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(texto)).setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(c, 0, abre, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
 
