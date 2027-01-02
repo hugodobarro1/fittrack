@@ -31,7 +31,7 @@ export function datosTele(R0, d, google = []) {
   // En pausa se enseña cómo sería el día, avisando, y sin nada que marcar: así no se apunta comida que no toca.
   const pases = [paseHoy(R, d, hoy, google), paseDia(R, d, hoy, google), ...paseCompra(R, hoy), paseCalendario(R, hoy, google), curso ? paseCurso(curso) : paseEntreno(R, hoy)], u = val(R, "tele/ultimo");
   if (curso && pases[0].y?.hacer && /^(cinta|empezar)$/.test(pases[0].y.hacer.que)) Object.assign(pases[0].y, { hacer: { que: "abre" }, boton: "Seguir" });
-  if (parado) for (const p of pases) { delete p.hacer; (p.l || []).forEach((x) => delete x.hacer); if (p.y) { delete p.y.hacer; delete p.y.ver; } }
+  if (parado) for (const p of pases) { delete p.hacer; if (p.aviso) p.aviso = null; (p.l || []).forEach((x) => delete x.hacer); if (p.y) { delete p.y.hacer; delete p.y.ver; } }
   return { ...base, curso, modo: "pases", pausa: parado ? (vuelta(R0) ? `En pausa. Empiezas ${cuando(vuelta(R0), hoy)}` : "En pausa. Así sería un día normal") : null, ultimo: u && +d - u.t < 15000 ? u.n : null, pases };
 }
 
@@ -111,7 +111,7 @@ function vivoVa(R, v, ahora) {
   }
   if (a.si < 0) return { ...o, paso: "hecho", sub: `Hecho: ${e.series.map((s) => breve(s, L.bw)).join(", ")}`, antes: veci(a.ej - 1), despues: veci(a.ej + 1), falta: v.ejercicios.findIndex((x) => hechas(x) < x.series.length) };
   const u = E.laAnterior(R, e, a.si), tipo = TIPO_SERIE[e.series[a.si].t] === "Serie" ? "" : `, ${TIPO_SERIE[e.series[a.si].t].toLowerCase()}`, s = e.series[a.si];
-  return { ...o, paso: "serie", num: a.ej + 1, si: a.si, sub: `Serie ${a.si + 1} de ${e.series.length}${tipo}. ${u ? `La última vez, ${breve(u, L.bw)}${L.bw ? " repeticiones" : ""}` : E.queBusca(e.series[a.si].t, P)}`, por: g.por && s.kg === null && s.reps === null ? g.por : "", sube: !!g.sube, kg: a.bw ? null : a.kg, reps: a.reps, pesa: `kg ${comoSePesa(e.n)}`.trim(), unidad: enSegundos(e.n) ? "segundos" : "repes", truco: P.nota || L.cues[a.si % (L.cues.length || 1)] || "", antes: veci(a.ej - 1), despues: veci(a.ej + 1) };
+  return { ...o, paso: "serie", num: a.ej + 1, si: a.si, sub: `Serie ${a.si + 1} de ${e.series.length}${tipo}. ${u ? `La última vez, ${breve(u, L.bw)}${L.bw ? (enSegundos(e.n) ? " segundos" : " repeticiones") : ""}` : E.queBusca(e.series[a.si].t, P, e.n)}`, por: g.por && s.kg === null && s.reps === null ? g.por : "", sube: !!g.sube, kg: a.bw ? null : a.kg, reps: a.reps, pesa: `kg ${comoSePesa(e.n)}`.trim(), unidad: enSegundos(e.n) ? "segundos" : "repes", truco: P.nota || L.cues[a.si % (L.cues.length || 1)] || "", antes: veci(a.ej - 1), despues: veci(a.ej + 1) };
 }
 function cintaVa(c, ahora) {
   const x = tramoDe(c, ahora), T = c.tramos[x.i], s = c.tramos[x.i + 1], corre = T.t === "corre";
@@ -173,8 +173,8 @@ export function haceTele(R, h, ahora = Date.now()) {
   if (c && h.que === "pausa") return h.ya !== undefined && h.ya !== !!c.parado ? null : E.pausaCinta(R);
   if (c && h.que === "salta") return E.saltaTramo(R);
   if (c && h.que === "acabar") { const x = tramoDe(c, ahora); return x.fin || x.van > 300 ? E.acabaCinta(R) : conVuelta(R, { corriendo: null }, "Cinta descartada", ahora); } // menos de cinco minutos no cuentan, como en el móvil
-  if (t && h.que === "paso") return { "tele/cocina": { ...t, paso: Math.max(0, t.paso + (h.mas > 0 ? 1 : -1)) } };
-  if (t && h.que === "crono") return t.fin > ahora ? null : { "tele/cocina": { ...t, fin: ahora + h.min * 6e4 } };
+  if (t && h.que === "paso") return { "tele/cocina": { ...t, paso: Math.max(0, t.paso + (h.mas > 0 ? 1 : -1)), fin: t.fin > ahora ? t.fin : null } };
+  if (t && h.que === "crono") return t.fin > ahora || (h.ya !== undefined && h.ya !== !!t.fin) ? null : { "tele/cocina": { ...t, fin: ahora + h.min * 6e4 } };
   if (t && h.que === "quita") return { "tele/cocina": { ...t, fin: null } };
   if (t && h.que === "salir") return conVuelta(R, { "tele/cocina": null }, "Receta cerrada", ahora);
   if (t && h.que === "cocinado") return conVuelta(R, { ...cocinar(R, t.r, recetas(R)[t.r].base ? 0 : 1, (t.n || 1) - (recetas(R)[t.r].base ? 0 : 1)), "tele/cocina": null }, recetas(R)[t.r].base || recetas(R)[t.r].tanda ? `Guardado: ${bajo(recetas(R)[t.r].n)}` : "Receta cerrada", ahora);

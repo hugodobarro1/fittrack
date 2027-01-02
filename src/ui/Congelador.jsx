@@ -101,7 +101,7 @@ function Ficha({ t, l, rs, N, hoy, saca, cerrar }) {
   const iguales = l.filter((x) => x.r === t.r).length, ya = (f) => { cerrar(); fluido(f); };
   return <Hoja titulo={rs[t.r].n} cerrar={cerrar} pie={<><button type="button" className="sec" onClick={cerrar}>Listo</button><button type="button" className="pri" onClick={() => ya(() => saca(t, 1))}>Sacar una</button></>}>
     <p className="flojo">Congelado {cuando(t.fecha, hoy)}.</p>
-    <div className="fila"><b>Cuántas hay en esta pila</b><Contador label="raciones" v={t.quedan} pon={(n) => { A.cuentaTaper(t.id, n); if (!n) cerrar(); }} /></div>
+    <div className="fila"><b>Cuántas hay en esta pila</b><Contador label="raciones" v={t.quedan} pon={(n) => { const antes = A.cuentaTaper(t.id, n); if (!n) { di(`${rs[t.r].n}: no quedan más`, antes); cerrar(); } }} /></div>
     <h3>En qué cajón</h3><Chips label="Cajón" v={t.nivel} pon={(nivel) => fluido(() => A.mueveTaper(t.id, t.quedan, { nivel }))} ops={Array.from({ length: N }, (_, i) => [i, `Cajón ${i + 1}`])} />
     <div className="menu">{t.quedan > 1 && <button type="button" onClick={() => ya(() => A.separaTaper(t.id))}><b>Separar</b><small>Cada táper por su lado</small></button>}{iguales > 1 && <button type="button" onClick={() => ya(() => A.juntaTaper(t.id))}><b>Juntar</b><small>Todos los de {rs[t.r].n.toLowerCase()} en una pila, aquí</small></button>}</div></Hoja>;
 }

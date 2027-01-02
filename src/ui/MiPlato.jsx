@@ -6,6 +6,7 @@ import { macros, suma } from "../lib/nutricion.js";
 import { recetas } from "../lib/motor.js";
 import { numero } from "../lib/producto.js";
 import { nuevoId } from "../lib/registros.js";
+import { llano } from "../lib/busca.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
 import { escribe, useR } from "../lib/store.js";
@@ -21,9 +22,9 @@ export default function MiPlato({ id, cerrar }) {
   const R = useR(), o = id && recetas(R)[id];
   const [v, pon] = useState(() => o ? { ...o, id: undefined, tanda: o.tanda || 1, m: o.m, ing: por(o.ing, o.tanda || 1), pasos: o.pasos.join("\n") } : { n: "", slot: "Comida", min: 25, tanda: 1, tipo: [], ing: {}, pasos: "" }), [q, ponQ] = useState(""), [modo, ponM] = useState(o?.m || !o ? "kcal" : "ing"), [k, ponK] = useState(() => Object.fromEntries(MAC.map(([i]) => [i, o?.m ? (Number.isFinite(o.m[i]) ? String(Math.round(o.m[i])) : "") : ""])));
   const num = (x) => numero(x) ?? Math.max(0, parseFloat(String(x).replace(",", ".")) || 0), mano = !v.base && modo === "kcal";
-  const hay = Object.entries(ALIMENTOS).filter(([i, a]) => !(i in v.ing) && q && a.n.toLowerCase().includes(q.toLowerCase())).slice(0, 5);
+  const hay = Object.entries(ALIMENTOS).filter(([i, a]) => !(i in v.ing) && llano(q) && llano(a.n).includes(llano(q))).slice(0, 5);
   const dia = v.dia || {};
-  const gramos = (q) => <ul className="ings">{Object.entries(v[q]).map(([i, g]) => <li key={i}><span>{ALIMENTOS[i].n}</span><input id={`mp-${q === "dia" ? "dia-" : ""}${i}`} aria-label={`Gramos de ${ALIMENTOS[i].n}`} inputMode="numeric" value={g} onChange={(e) => pon({ ...v, [q]: { ...v[q], [i]: +e.target.value.replace(/\D/g, "") || 0 } })} />g<button type="button" className="redondo" aria-label={`Quitar ${ALIMENTOS[i].n}`} onClick={() => { const { [i]: _, ...queda } = v[q]; pon({ ...v, [q]: queda }); }}><Trash2 size={16} /></button></li>)}</ul>;
+  const gramos = (q) => <ul className="ings">{Object.entries(v[q]).map(([i, g]) => <li key={i}><span>{ALIMENTOS[i].n}</span><input id={`mp-${q === "dia" ? "dia-" : ""}${i}`} aria-label={`Gramos de ${ALIMENTOS[i].n}`} inputMode="decimal" defaultValue={String(g).replace(".", ",")} onChange={(e) => pon({ ...v, [q]: { ...v[q], [i]: num(e.target.value) } })} />g<button type="button" className="redondo" aria-label={`Quitar ${ALIMENTOS[i].n}`} onClick={() => { const { [i]: _, ...queda } = v[q]; pon({ ...v, [q]: queda }); }}><Trash2 size={16} /></button></li>)}</ul>;
   const listo = v.n.trim() && (mano ? num(k.kcal) > 0 : Object.keys(v.ing).length) && (!v.base || v.rinde > 0);
   return (
     <Hoja titulo={o ? `Tus medidas: ${o.n}` : "Un plato tuyo"} cerrar={cerrar} pie={<button type="button" className="pri" disabled={!listo} onClick={() => {

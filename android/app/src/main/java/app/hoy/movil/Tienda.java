@@ -43,12 +43,13 @@ public class Tienda extends Activity {
     private String ayudante, movil;
     private ScriptHandler puesto;
     private boolean alEmpezar;
-    static boolean abierta; // mientras lo está, la sesión la renueva su propia web
+    private static Tienda viva;
+    static boolean abierta() { return viva != null; } // mientras lo está, la sesión la renueva su propia web
     private static String llega; // sesión recién traída del navegador; vacía, hay que borrar la que haya. Solo en memoria: nunca en un intent nuestro
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        abierta = true;
+        viva = this;
         FrameLayout caja = new FrameLayout(this);
         web = Pantalla.monta(this, caja);
         Pantalla.color(this, caja, Color.BLACK);
@@ -167,8 +168,8 @@ public class Tienda extends Activity {
         web.loadUrl(tienda.web + tienda.entra + (l != null && tienda.lista.matcher(l).matches() ? "?hoy=" + Uri.encode(l) : ""));
     }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("t", tienda.name()); web.saveState(b); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("t", tienda.name()); Pantalla.guarda(web, b); }
     @Override protected void onPause() { apunta(); CookieManager.getInstance().flush(); super.onPause(); }
-    @Override protected void onDestroy() { abierta = false; if (aviso != null) aviso.dismiss(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (viva == this) viva = null; if (aviso != null) aviso.dismiss(); web.destroy(); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else { vuelve(); finish(); } }
 }
