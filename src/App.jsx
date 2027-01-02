@@ -26,6 +26,7 @@ import Guerrero from "./guerrero/Guerrero.jsx";
 import Tele from "./pantallas/Tele.jsx";
 
 const TABS = [["hoy", "Hoy", Sun], ["comida", "Comida", Utensils], ["compra", "Compra", ShoppingBasket], ["entreno", "Entreno", Dumbbell]];
+const pagina = (r) => r.split("-").slice(0, r.startsWith("ajustes") ? 2 : 1).join("-");
 const lee = () => location.hash.slice(1) || "hoy";
 
 export default function App() {
@@ -33,8 +34,8 @@ export default function App() {
   const [ruta, pon] = useState(lee), [apunta, ponA] = useState(null), [cocina, ponC] = useState(null), [mide, ponM] = useState(null);
   useEffect(() => {
     // Cada pantalla entra por el lado en el que está en el menú. Al entreno se entra, y se sale, de un brochazo.
-    let de = lee(); const sitio = (r) => { const i = TABS.findIndex((t) => t[0] === r); return i < 0 ? 0.5 : i; };
-    const f = () => { const a = lee(), antes = de; de = a; fluido(() => { pon(a); scrollTo(0, 0); }, (a === "entreno") !== (antes === "entreno") ? "brocha" : "pagina", sitio(a) < sitio(antes) ? "izquierda" : "derecha"); };
+    let de = lee(); const sitio = (r) => { const i = TABS.findIndex((t) => t[0] === pagina(r)); return i >= 0 ? i : r.startsWith("ajustes-") ? 0.6 : r === "memoria" ? 0.7 : 0.5; };
+    const f = () => { const a = lee(), antes = de; de = a; fluido(() => { pon(a); scrollTo(0, 0); }, pagina(a) === pagina(antes) ? "lista" : (a === "entreno") !== (antes === "entreno") ? "brocha" : "pagina", sitio(a) < sitio(antes) ? "izquierda" : "derecha"); };
     addEventListener("hashchange", f);
     const t = new URLSearchParams(location.search).get("texto"); // compartir desde otra app de Android
     if (t) { ponA(t); history.replaceState(null, "", location.pathname + location.hash); }
@@ -54,18 +55,18 @@ export default function App() {
     f(); q.addEventListener("change", f); return () => q.removeEventListener("change", f);
   }, [pelea, como]);
   if (ruta.startsWith("tele")) return <Tele />;
-  const p = { R, d, hoy, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
+  const p = { R, d, hoy, ruta, cocina: (rid, n) => ponC({ rid, n }), mide: ponM, apunta: (t = "") => ponA(t) };
   const faltan = compra(R, hoy).length;
   const charla = ruta === "charla" || ruta.startsWith("charla-"), enVivo = ruta === "entreno" && (val(R, "vivo") || val(R, "corriendo"));
   if (charla) return <div className="movil envivo"><main><Charla R={R} hoy={hoy} ruta={ruta} /></main><Red ruta={ruta} calla><Guerrero R={R} hoy={hoy} donde="charla" /></Red><Mensaje /></div>;
   return (
     <div className={"movil" + (enVivo ? " envivo" : "")}>
       <main ref={hoja}>
-        <Red ruta={ruta}>{ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : ruta === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta === "ajustes" ? <Ajustes {...p} /> : <Hoy {...p} />}</Red>
+        <Red ruta={ruta}>{ruta === "agenda" ? <Agenda {...p} apuntaDia={(f) => ponA({ fecha: f })} /> : pagina(ruta) === "comida" ? <Comida {...p} /> : ruta === "compra" ? <Compra {...p} /> : ruta === "entreno" ? <Entreno {...p} /> : ruta === "empezar" ? <Empezar {...p} /> : ruta === "memoria" ? <Memoria {...p} /> : ruta.startsWith("ajustes") ? <Ajustes {...p} /> : <Hoy {...p} />}</Red>
       </main>
       {!seGuarda() && <p className="nota alerta">Este navegador no deja guardar datos. Lo que apuntes se perderá al cerrar.</p>}
       {!enVivo && <nav aria-label="Secciones">{TABS.map(([id, n, I], i) => {
-        const on = ruta === id || (id === "hoy" && !TABS.some((t) => t[0] === ruta));
+        const on = pagina(ruta) === id || (id === "hoy" && !TABS.some((t) => t[0] === pagina(ruta)));
         return [i === 2 && <button type="button" key="mas" className="mas" aria-label="Apuntar algo" onClick={() => ponA("")}><Plus size={24} strokeWidth={1.8} /></button>,
           <a key={id} href={"#" + id} aria-current={on ? "page" : undefined}><span><I size={22} strokeWidth={1.7} aria-hidden="true" />{id === "compra" && faltan > 0 && <i>{faltan}</i>}{id === "entreno" && (val(R, "vivo") || val(R, "corriendo")) && <i className="punto" />}</span>{n}</a>];
       })}</nav>}

@@ -134,7 +134,7 @@ export async function deQuien(redis, req) {
 
 // ── La página del código ────────────────────────────────────────────────────
 // Android puede abrir esta página dentro de la app instalada. Ahí está la llave de la casa: basta un botón, y se termina en el navegador donde se empezó.
-const cuerpo = (c, secreto, pase) => `<h1>Conectar con Claude</h1><div id="n"><p>En tu app Hoy, en Ajustes, Tu cuenta de Claude, toca «Tengo un código» y escribe este:</p><p class="c">${c.slice(0, 3)} ${c.slice(3)}</p><a class="b" id="h" href="intent://entra#Intent;scheme=hoy;package=app.hoy.movil;S.ir=claude-${c};end" hidden>Autorizar en la app Hoy</a></div>
+const cuerpo = (c, secreto, pase) => `<h1>Conectar con Claude</h1><div id="n"><p>En tu app Hoy, en Ajustes, Tu equipo, Claude, toca «Tengo un código» y escribe este:</p><p class="c">${c.slice(0, 3)} ${c.slice(3)}</p><a class="b" id="h" href="intent://entra#Intent;scheme=hoy;package=app.hoy.movil;S.ir=claude-${c};end" hidden>Autorizar en la app Hoy</a></div>
 <div id="d" hidden><p>Tu cuenta de Claude quiere entrar en tu app. Autorízalo solo si acabas de pulsar Conectar.</p><button id="s">Autorizar</button></div>
 <div id="v" hidden><p>Autorizado. Falta terminar en el navegador donde pulsaste Conectar:</p><a class="b" id="vb">Terminar en Brave</a><a class="b o" id="vc">Terminar en Chrome</a></div>
 <p id="e"><b>Después vuelve a esta página</b>: termina sola en cuanto la mires.</p><p class="f">Podrá ver y cambiar tus comidas, entrenos, agenda y compra. Lo que cambie se puede deshacer, y puedes cortarlo cuando quieras. Si no lo has pedido tú, cierra esta página.</p>

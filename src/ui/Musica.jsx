@@ -2,7 +2,10 @@ import { Component, useEffect, useRef, useState } from "react";
 import { ChevronUp, CircleCheck, CirclePlus, List, ListEnd, MonitorSpeaker, Pause, Play, Search, SkipBack, SkipForward, Smartphone, Speaker, Tv, X } from "lucide-react";
 import { useR } from "../lib/store.js";
 import { val } from "../lib/registros.js";
-import { abre, escucha, hayMusica, manda, pide, useMusica, van } from "../lib/musica.js";
+import { abre, conecta, escucha, hayMusica, manda, mira, pide, useMusica, van, vuelto } from "../lib/musica.js";
+import { DEMO } from "../lib/store.js";
+import { sincroniza } from "../lib/sync.js";
+import { EN_APP } from "../lib/nativa.js";
 import { di } from "./comun.jsx";
 
 // El mando de Spotify: una pestaña arriba que crece al tocarla. Tres tamaños de la misma pieza: recogida, media y entera.
@@ -12,7 +15,7 @@ export const FALLOS_MUSICA = {
 };
 const falla = (e) => di(FALLOS_MUSICA[e?.codigo] || "No se ha podido. Prueba otra vez.");
 const android = /Android/.test(navigator.userAgent);
-const enSpotify = (u = "https://open.spotify.com/") => (android ? `intent://${u.replace(/^https:\/\//, "")}#Intent;scheme=https;package=com.spotify.music;S.browser_fallback_url=${encodeURIComponent(u)};end` : u);
+const enSpotify = (u = "https://open.spotify.com/") => (android && !EN_APP ? `intent://${u.replace(/^https:\/\//, "")}#Intent;scheme=https;package=com.spotify.music;S.browser_fallback_url=${encodeURIComponent(u)};end` : u);
 export const Logo = ({ t = 18 }) => <svg className="logo" viewBox="0 0 24 24" width={t} height={t} fill="currentColor" role="img" aria-label="Spotify"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>;
 const Tapa = ({ u, c = "" }) => <span className={"tapa " + c}>{u && <img src={u} alt="" />}</span>;
 const B = ({ l, on, c = "", children, ...p }) => <button type="button" className={"bm " + c} aria-label={l} onClick={on} {...p}>{children}</button>;
@@ -57,7 +60,7 @@ function Entera({ x, M, busca, sale }) {
   const [d, ponD] = useState(null), [ti, ponTi] = useState(null), lee = () => pide("todo").then(ponD, falla);
   useEffect(() => { lee(); }, [x.uri]);
   useEffect(() => { pide("parati").then(ponTi, () => {}); }, []);
-  const permiso = () => pide("entra").then((r) => location.assign(r.ir), falla);
+  const permiso = () => conecta().catch(falla);
   const suena = d?.listas.find((l) => l.uri === x.ctx), cual = d?.auto || suena || d?.listas[0];
   const auto = (l) => pide("auto", l ? { uri: l.uri, n: l.n } : {}).then((r) => ponD((a) => ({ ...a, auto: r.auto })), falla);
   return <><header><h2>Música</h2><B l="Hacer pequeño" on={sale}><ChevronUp size={24} strokeWidth={1.7} /></B></header>
@@ -95,7 +98,7 @@ function Isla() {
     <aside className={"isla" + (v ? (gran ? " todo" : hay ? " media" : " media baja") : asoma ? " asoma" : "")} aria-label="Música"
       onTouchStart={(ev) => { toque.current = ev.target.closest(".dentrom") ? 0 : ev.touches[0].clientY; }} onTouchEnd={(ev) => { if (!toque.current) return; const d = ev.changedTouches[0].clientY - toque.current; toque.current = 0; if (d < -40 && v) cambia(""); else if (d > 24 && !v) cambia("media"); }}>
       <button type="button" className="mini" aria-label={hay ? `Abrir la música. ${x.play ? "Suena" : "En pausa"} ${x.n}` : "Abrir la música"} aria-expanded={!!v} tabIndex={v ? -1 : 0} onClick={() => cambia("media")}>{hay && <><Tapa u={x.mini} /><b>{x.n}</b></>}{hay && !x.play ? <Pause size={17} fill="currentColor" /> : <Logo />}</button>
-      <div className="contm" ref={caja} tabIndex={-1}>{!v ? null : !hay ? <div className="panm"><div className="arrim"><span><b>{nota ? "Entra en Spotify" : e && e.codigo !== "spotify-dormido" ? "Spotify no contesta" : "No suena nada"}</b><small>{!e || e.codigo === "spotify-dormido" ? "Dale al play. Si no arranca, abre Spotify." : FALLOS_MUSICA[e.codigo] || FALLOS_MUSICA["sin-red"]}</small></span>{(!e || e.codigo === "spotify-dormido") && <B l="Poner música" on={() => ordena("sigue")}><Play {...lleno} /></B>}{nota ? <a className="pilm" href="#ajustes" onClick={() => cambia("")}>Conectar</a> : <a className="pilm" href={enSpotify()}>Abrir Spotify</a>}</div></div>
+      <div className="contm" ref={caja} tabIndex={-1}>{!v ? null : !hay ? <div className="panm"><div className="arrim"><span><b>{nota ? "Entra en Spotify" : e && e.codigo !== "spotify-dormido" ? "Spotify no contesta" : "No suena nada"}</b><small>{!e || e.codigo === "spotify-dormido" ? "Dale al play. Si no arranca, abre Spotify." : FALLOS_MUSICA[e.codigo] || FALLOS_MUSICA["sin-red"]}</small></span>{(!e || e.codigo === "spotify-dormido") && <B l="Poner música" on={() => ordena("sigue")}><Play {...lleno} /></B>}{nota ? <button type="button" className="pilm" onClick={() => conecta().catch((er) => { if (er?.codigo !== "spotify-id") return falla(er); cambia(""); location.hash = "ajustes"; })}>Conectar</button> : <a className="pilm" href={enSpotify()}>Abrir Spotify</a>}</div></div>
         : v === "busca" ? <Busca x={x} sale={() => cambia("media")} /> : v === "todo" ? <Entera x={x} M={M} busca={() => cambia("busca")} sale={() => cambia("media")} />
           : <div className="panm"><div className="arrim"><Tapa u={x.img} /><span><b>{x.n}</b><small>{x.a}</small></span><Gusta x={x} /></div><Avance M={M} /><div className="film"><Mandos x={x}>{[<B key="b" l="Buscar una canción" on={() => cambia("busca")}><Search size={24} strokeWidth={1.7} /></B>, <B key="l" l="Listas y dónde suena" on={() => cambia("todo")}><List size={24} strokeWidth={1.7} /></B>]}</Mandos></div></div>}</div>
       {v && <button type="button" className="asa" aria-label="Recoger la música" onClick={() => cambia("")} />}
@@ -107,5 +110,11 @@ class Aparte extends Component { state = { e: false }; static getDerivedStateFro
 export default function Musica() {
   const R = useR(), [ruta, pon] = useState(location.hash.slice(1));
   useEffect(() => { const f = () => pon(location.hash.slice(1)); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => {
+    if (DEMO) return;
+    const f = () => document.visibilityState === "visible" && vuelto().then(async (si) => { if (!si) return; await sincroniza(); mira(); di("Spotify conectado"); }).catch(() => {});
+    f(); document.addEventListener("visibilitychange", f); addEventListener("hashchange", f);
+    return () => { document.removeEventListener("visibilitychange", f); removeEventListener("hashchange", f); };
+  }, []);
   return hayMusica(R) && !ruta.startsWith("tele") ? <Aparte><Isla /></Aparte> : null;
 }

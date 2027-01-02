@@ -46,10 +46,10 @@ function Conectar({ d, esperando }) {
   const L = useLocal(), [esp, ponE] = useState(false), [otra, ponO] = useState(false);
   const abre = (ya) => async () => { ponE(true); await abreClaude(L.casa, ya); ponE(false); };
   return <>
-    <button type="button" className="pri" disabled={esp || !d} onClick={abre(d?.ya)}>{esp ? "Abriendo…" : esperando ? "Abrir Claude otra vez" : "Conectar con Claude"}</button>
-    <p className={esperando ? "ojo" : "flojo"}>{d?.ya ? "En Claude, toca Hoy y pulsa Conectar." : "Claude se abre con todo relleno: pulsa Añadir y, si te lo pide, Conectar y Autorizar."}{esperando && " Cuando acabes, esto se marca solo."}</p>
+    <button type="button" className="pri" style={{ margin: "14px 0" }} disabled={esp || !d} onClick={abre(d?.ya)}>{esp ? "Abriendo…" : esperando ? "Abrir Claude otra vez" : "Conectar con Claude"}</button>
+    <p className="flojo">{d?.ya ? "En Claude, toca Hoy y pulsa Conectar." : "Claude se abre con todo relleno: pulsa Añadir y, si te lo pide, Conectar y Autorizar."}{esperando && " Cuando acabes, esto se marca solo."}</p>
     <p className="flojo chico">Podrá ver y cambiar tus comidas, entrenos, agenda y compra, pero no la conexión con Google ni tu enlace de acceso. Lo que cambie se puede deshacer.</p>
-    <button type="button" className="enlace" aria-expanded={otra} onClick={() => ponO(!otra)}>¿Algo no sale, o tienes un código?</button>
+    <button type="button" className="enlace" aria-expanded={otra} onClick={() => ponO(!otra)}>Tengo un código, o algo no sale</button>
     {otra && <>{d?.ya ? <p>Si borraste Hoy de Claude, <button type="button" className="enlace" onClick={abre(false)}>añádelo de nuevo</button></p> : <p>Si Hoy ya está en tu lista de Claude, <button type="button" className="enlace" onClick={abre(true)}>ábrela</button> y pulsa Conectar.</p>}
       <p>Si Claude no trae la dirección puesta, <button type="button" className="enlace" onClick={() => copia(location.origin + "/api/mcp")}><Copy size={18} />cópiala</button> y pégala allí.</p>
       <p>Si te sale un código, escríbelo aquí. Solo si acabas de pedirlo tú.</p><Codigo /></>}
@@ -77,7 +77,7 @@ export function ConCuenta({ R }) {
 
 // Llega desde la página del permiso («Autorizar en la app Hoy»). El botón solo sale si acabas de empezar tú desde aquí: un enlace ajeno no basta.
 export function AutorizaClaude({ codigo }) {
-  const L = useLocal(), [hecho, ponH] = useState(false), [mia] = useState(() => !!L.claudeDesde && Date.now() - L.claudeDesde < RATO), cerrar = () => ir("ajustes");
+  const L = useLocal(), [hecho, ponH] = useState(false), [mia] = useState(() => !!L.claudeDesde && Date.now() - L.claudeDesde < RATO), cerrar = () => ir("ajustes-equipo-claude");
   const si = () => api("permiso/acepta", { casa: L.casa, codigo }).then(() => ponH(true), fallo);
   if (!L.casa) return <Hoja titulo="Tu cuenta de Claude" cerrar={cerrar}><SinCasa /></Hoja>;
   if (hecho) return <Hoja titulo="Autorizado" cerrar={cerrar}><p className="bien"><CircleCheck size={18} /> Ya está</p><p>Vuelve a la página de Claude: termina sola.</p></Hoja>;
