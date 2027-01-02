@@ -1,0 +1,4 @@
+/* Unir teles y móviles. El dibujo va siempre en negro sobre blanco: así lo leen todas las cámaras. */
+.numero{text-align:center;margin:18px 0 10px;white-space:nowrap}
+.paraCamara{background:#fff;width:min(100%,300px);aspect-ratio:1;margin:14px auto;border-radius:6px}.paraCamara svg{display:block;width:100%;height:100%;fill:#000;shape-rendering:crispEdges}
+.hoja .enlace{margin-top:6px}
