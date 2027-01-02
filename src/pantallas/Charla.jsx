@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Camera, Mic, Square, X } from "lucide-react";
+import { ArrowUp, Camera, Eye, Mic, Square, X } from "lucide-react";
 import { reduce } from "../ui/Objeto.jsx";
-import { di } from "../ui/comun.jsx";
-import { abreNoche, abreSemana, deshazRespuesta, faltaSemana, habla, mensajes, puedeDeshacer, reintenta, useVivo } from "../lib/charla.js";
+import { di, Hoja, ir } from "../ui/comun.jsx";
+import { abreNoche, deshazRespuesta, habla, mensajes, para, puedeDeshacer, reintenta, useVivo } from "../lib/charla.js";
 import { AGENTES, DUENOS, ELEGIBLES, NOMBRES } from "../lib/agentes.js";
 import { conCuenta } from "../lib/cuenta.js";
-import { DEMO, escribe } from "../lib/store.js";
+import { DEMO, escribe, estadoLocal } from "../lib/store.js";
 import { cuando } from "../lib/fecha.js";
+import { ideas } from "../lib/nota-dia.js";
+import { contexto } from "../lib/claude-casa.js";
+import { suelto } from "../lib/hacer.js";
+import { Extra } from "../ui/Extra.jsx";
 
 const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
-const IDEAS = [["nutricion", "He comido una hamburguesa con patatas"], ["entreno", "Estoy cansado, ¿entreno igual?"], ["dia", "Me falta yogur griego y kiwis"]];
 const cts = (usd) => (usd < 0.0005 ? "menos de 0,1" : (usd * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 }));
 
 function dice(t, luego) {
@@ -23,12 +26,22 @@ function dice(t, luego) {
 const Cambios = ({ l, id, m }) => l?.length > 0 && <div className={"cambios" + (m?.deshecho ? " nada" : "")}><ul>{l.map((x, i) => <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path pathLength="1" d="M4 12.5 9.5 18 20 6.5" /></svg><span>{x}</span></li>)}</ul>
   {m?.deshecho ? <small>Deshecho</small> : id && puedeDeshacer(id) && <button type="button" className="enlace" onClick={() => deshazRespuesta(id)}>Deshacer</button>}</div>;
 
+// Lo que Claude ha calculado a ojo, con su ración a mano para corregirla: ya está guardado, y tocarlo no gasta nada.
+const Raciones = ({ R, l, abre }) => { const v = l.map((k) => suelto(R, k)).filter(Boolean); return v.length > 0 && <div className="raciones"><small>¿Era más o menos eso?</small>{v.map((x) => <button type="button" key={x.k} onClick={() => abre(x)}><span><b>{x.n}</b><small>{x.gr ? `${x.gr} ${x.ml ? "ml" : "g"}, ` : ""}{Math.round(x.kcal)} kcal{Number.isFinite(x.p) ? `, ${Math.round(x.p)} g de proteína` : ""}</small></span><em>Ajustar</em></button>)}</div>; };
+
+// Los datos que lee el equipo, tal cual, sin los códigos internos.
+function LoQueVen({ R, cerrar }) {
+  const l = contexto(R, new Date(), estadoLocal().google || []).split(/^## /m).filter(Boolean).map((x) => { const [n, ...t] = x.trim().split("\n"); return [n, t.map((y) => y.replace(/ ?\[[^\]]*\]/g, "").replace(/^- /, "").replace(/[{}"]/g, "").replace(/,(?=\w+:)/g, ", "))]; });
+  return <Hoja titulo="Qué ve tu equipo" cerrar={cerrar}><p className="flojo">Cada uno lee solo lo que le hace falta, y solo cuando le escribes.</p>
+    <div className="loqueven">{l.map(([n, t]) => <details key={n}><summary>{n}</summary>{t.map((x, i) => <p key={i}>{x}</p>)}</details>)}</div>
+    <button type="button" className="enlace" onClick={() => ir("memoria")}>Corregir lo que saben de ti</button></Hoja>;
+}
+
 export default function Charla({ R, hoy, ruta }) {
   const l = mensajes(R).slice(-60), v = useVivo(), [t, pon] = useState(""), [fotos, ponF] = useState([]), [oye, ponO] = useState(false), [voz, ponV] = useState(false), fin = useRef(null), oido = useRef(null), sigue = useRef(false), [con, ponC] = useState(null), caja = useRef(null);
-  const ocupado = v && !v.error, cuenta = !DEMO && conCuenta(R), [semana, ponS] = useState(false);
+  const ocupado = v && !v.error, cuenta = !DEMO && conCuenta(R), [ve, ponVe] = useState(false), [aj, ponAj] = useState(null);
   useEffect(() => {
     if (ruta === "charla-noche") abreNoche();
-    if (ruta === "charla-semana") { ponS(true); abreSemana(); }
     if (ruta === "charla-voz") escucha();
     if (ruta !== "charla") history.replaceState(null, "", "#charla"); // al recargar no se repite
   }, [ruta]);
@@ -70,19 +83,22 @@ export default function Charla({ R, hoy, ruta }) {
     try { ponF(await Promise.all(a.map(async (x) => ({ d: await reduce(x, 1400, 9e5, false), mini: await reduce(x, 200, 9000) })))); caja.current?.focus(); } catch { di("No he podido abrir esa foto"); }
   }
   let dia = null;
+  // Tocar una idea solo la escribe: enviarla es cosa tuya. El repaso lo hace la app.
+  const sugiere = <><button type="button" onClick={() => ir("repaso")}>Ver cómo va mi semana<small>Sin gastar</small></button>{ideas(R, new Date()).map((x) => <button type="button" key={x} onClick={() => { pon(x); caja.current?.focus(); }}>{x}</button>)}</>;
   return (
     <div className="charla">
-      <header className="cab plano"><h1><span className="pluma">Tu equipo</span></h1><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
+      <header className="cab plano"><h1><span className="pluma">Tu equipo</span></h1><button type="button" className="redondo" aria-label="Qué ve tu equipo" onClick={() => ponVe(true)}><Eye size={20} strokeWidth={1.5} /></button><a href="#hoy" className="redondo cierra" aria-label="Cerrar"><X size={20} /></a></header>
       <div className="hilo1" aria-live="polite">
-        {!l.length && !v && <div className="saluda"><p>Aquí están tu nutricionista, tu entrenador y quien cuida de la app. Escribe y contesta quien toque.</p>{IDEAS.map(([k, x]) => <button type="button" key={k} onClick={() => manda(x)}>{x}</button>)}</div>}
+        {!l.length && !v && <div className="saluda"><p>Aquí están tu nutricionista, tu entrenador y quien cuida de la app. Escribe y contesta quien toque.</p>{sugiere}</div>}
         {l.map((m, i) => { const nuevo = m.fecha !== dia; dia = m.fecha; return [nuevo && <time key={"d" + m.id}>{cuando(m.fecha, hoy)}</time>,
           m.de === "yo" ? <div className="yo" key={m.id}>{m.mini && <img src={m.mini} alt="Foto que has mandado" />}{m.t && <p>{m.t}</p>}</div>
-            : <div className="claude" key={m.id}>{NOMBRES[m.con] && l[i - 2]?.con !== m.con && <h2>{NOMBRES[m.con]}</h2>}{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} />{(m.solo || m.usd > 0) && <small className="coste">{m.solo ? "Sin gastar" : `${cts(m.usd)} céntimos de dólar`}{!DEMO && !cuenta && !v && i === l.length - 1 && AGENTES[m.con] && !AGENTES[m.con].serio && m.con !== "taller" && !m.hecho && !m.modo && <button type="button" className="enlace" onClick={() => habla("Dale otra vuelta, con más detalle.", { con: "plan" })}>Piénsalo mejor</button>}</small>}</div>]; })}
+            : <div className="claude" key={m.id}>{NOMBRES[m.con] && l[i - 2]?.con !== m.con && <h2>{NOMBRES[m.con]}</h2>}{m.t.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={m.hecho} id={m.id} m={m} />{m.comida && !m.deshecho && <Raciones R={R} l={m.comida} abre={ponAj} />}{(m.solo || m.usd > 0) && <small className="coste">{m.solo ? "Sin gastar" : `${cts(m.usd)} céntimos de dólar`}{!DEMO && !cuenta && !v && i === l.length - 1 && AGENTES[m.con] && !AGENTES[m.con].serio && m.con !== "taller" && !m.hecho && !m.modo && <button type="button" className="enlace" onClick={() => habla("Dale otra vuelta, con más detalle.", { con: "plan" })}>Piénsalo mejor</button>}</small>}</div>]; })}
         {ocupado && <div className="claude">{NOMBRES[v.con] && <h2>{NOMBRES[v.con]}</h2>}{v.t.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}<Cambios l={v.hecho} /><svg className="piensa" viewBox="0 0 120 20" width="120" height="20" role="img" aria-label="Pensando"><path d="M2 10q7-12 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" /></svg></div>}
         {v?.error && <div className="claude"><p className="ojo">{v.error}</p><button type="button" className="enlace" onClick={reintenta}>Probar otra vez</button></div>}
-        {cuenta && semana && faltaSemana(R) && <div className="saluda"><button type="button" onClick={() => { ponS(false); habla("Vamos a repasar mi semana.", { modo: "semana" }); }}>Repasar mi semana en Claude</button></div>}
+        {l.length > 0 && l.at(-1).fecha !== hoy && !v && !t && <div className="saluda otra1">{sugiere}</div>}
         <i ref={fin} />
       </div>
+      {aj && <Extra f={aj.f} edita={aj.k} cerrar={() => ponAj(null)} />}
       <form className="escribe" onSubmit={(e) => { e.preventDefault(); manda(); }}>
         {fotos.length > 0 && <div className="mias">{fotos.map((f, i) => <button type="button" key={i} aria-label="Quitar foto" onClick={() => ponF(fotos.filter((_, j) => j !== i))}><img src={f.mini} alt="" /><X size={14} /></button>)}</div>}
         {!voz && !DEMO && <p className="gasta">{cuenta ? "Se abre Claude y usa tu plan. " : "Aquí cada respuesta cuesta unos céntimos. "}<button type="button" onClick={() => escribe({ "cfg/claude": { cuenta: !cuenta } })}>{cuenta ? "Contestar aquí, con la clave" : "Usar mi cuenta de Claude"}</button></p>}
@@ -90,8 +106,9 @@ export default function Charla({ R, hoy, ruta }) {
         {voz ? <div className="oyendo"><span className={oye ? "on" : ""} aria-hidden="true"><i /><i /><i /><i /><i /></span><p>{oye ? t || "Te escucho" : ocupado ? "Un momento" : "Contestando"}</p><button type="button" className="redondo cierra" aria-label="Terminar de hablar" onClick={calla}><Square size={16} fill="currentColor" /></button></div> : <>
           <label className="redondo" aria-label="Mandar una foto"><Camera size={21} strokeWidth={1.5} /><input type="file" accept="image/*" multiple hidden onChange={conFotos} /></label>
           <textarea id="charla" ref={caja} rows={1} value={t} onChange={(e) => pon(e.target.value)} placeholder="Cuéntame o pregunta" aria-label="Mensaje" enterKeyHint="send" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); manda(); } }} />
-          {t.trim() || fotos.length || !Oido ? <button type="submit" className="redondo cierra" aria-label="Enviar" disabled={ocupado}><ArrowUp size={21} /></button> : <button type="button" className="redondo cierra" aria-label="Hablar" disabled={ocupado} onClick={escucha}><Mic size={20} strokeWidth={1.7} /></button>}</>}
+          {ocupado && !DEMO ? <button type="button" className="redondo cierra" aria-label="Parar" onClick={para}><Square size={16} fill="currentColor" /></button> : t.trim() || fotos.length || !Oido ? <button type="submit" className="redondo cierra" aria-label="Enviar" disabled={ocupado}><ArrowUp size={21} /></button> : <button type="button" className="redondo cierra" aria-label="Hablar" disabled={ocupado} onClick={escucha}><Mic size={20} strokeWidth={1.7} /></button>}</>}
       </form>
+      {ve && <LoQueVen R={R} cerrar={() => ponVe(false)} />}
     </div>
   );
 }

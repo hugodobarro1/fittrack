@@ -24,6 +24,8 @@ import { Mejoras } from "./Memoria.jsx";
 import { Pantallas } from "./Unir.jsx";
 import { SLOTS } from "../data/recetas.js";
 import MusicaAjustes from "../ui/MusicaAjustes.jsx";
+import Vacias from "../ui/Vacias.jsx";
+import { useCatalogo } from "../ui/Figura.jsx";
 import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
 
 export const FALLOS = {
@@ -86,10 +88,11 @@ function AppMovil() {
 }
 // Lo que propone un asesor: se lee entero antes de aceptar.
 export function PlanNuevo({ codigo, id }) {
-  const R = useR(), L = useLocal(), rs = recetas(R);
+  const R = useR(), L = useLocal(), rs = recetas(R), cat = useCatalogo(); // un plan puede traer ejercicios de la biblioteca
   let p, mal = [];
   try { p = id ? val(R, "propuesta/" + id)?.plan : abre(codigo); if (id && !p) throw 0; mal = revisa(p, Object.keys(rs)); } catch { mal = [id ? "Ya no está pendiente: o lo pusiste, o lo descartaste." : "El enlace está cortado o no es un plan."]; }
   const cerrar = () => ir("hoy");
+  if (mal.length && cat === false && p?.entreno) return null;
   if (mal.length) return <Hoja titulo="Este plan no se puede abrir" cerrar={cerrar}><ul className="cues">{mal.map((m) => <li key={m}>{m}</li>)}</ul></Hoja>;
   p = soloNuevo(p, R);
   const ap = apartados(p).map((x) => (x[0] === "Lo que recordará tu equipo" ? [x[0], x[1].filter((t) => !lista(R, "memoria/").some((m) => m.fijo && t.endsWith(": " + m.t)))] : x)).filter((x) => x[1].length);
@@ -146,7 +149,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
     entreno: ["Tu entreno", "Tus discos y tu guerrero", [
       ["discos", "Discos", () => <><p>Dime cuántos tienes de cada uno y subo el peso lo justo. Mientras no lo sepa, subo de 2 en 2 kg.</p>
         {[0.5, 1, 1.25, 2, 2.5, 5].map((k) => <div className="fila" key={k}><span><b>{k.toLocaleString("es-ES")} kg</b></span><Contador label={`discos de ${k} kg`} v={dis.d?.[k] || 0} max={20} pon={(n) => escribe({ "cfg/discos": { ...dis, d: { ...dis.d, [k]: n } } })} /></div>)}
-        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div></>],
+        <div className="dos"><Num id="d-mano" n="Tope mancuerna (kg)" v={dis.maxMano || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxMano: n || null } })} /><Num id="d-barra" n="Tope barra (kg)" v={dis.maxBarra || ""} pon={(n) => escribe({ "cfg/discos": { ...dis, maxBarra: n || null } })} /></div><Vacias dis={dis} /></>],
       ["guerrero", "Guerrero", () => <Ficha R={R} />]]],
     avisos: ["Avisos y aspecto", "Qué te aviso, y claro u oscuro", [
       ["avisos", "Avisos", () => <Avisos R={R} />],
@@ -163,7 +166,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
       ["spotify", "Spotify", () => <MusicaAjustes />],
       ["google", "Calendario", () => <Google R={R} />]]],
     mercadona: EN_APP && ["Tu cuenta de Mercadona", "Para llenar tu carrito", [["cuenta", "Cuenta", () => <CuentaMercadona />]]],
-    app: [DEMO ? "Copia de seguridad" : "La app en tu móvil", DEMO ? "Tus datos, a salvo" : "Versión, puesta en marcha y copia de seguridad", [
+    app: [DEMO ? "Copia de seguridad" : "La app en tu móvil", DEMO ? "Tus datos, a salvo" : "Versión, copia de seguridad y traer datos de otra app", [
       !DEMO && ["version", "La app", () => <><AppMovil /><a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a></>],
       ["copia", "Copia de seguridad", () => <><Copias />
         <button type="button" className="enlace peligro" onClick={() => ponB(true)}>Borrar los datos de este aparato</button></>]]],

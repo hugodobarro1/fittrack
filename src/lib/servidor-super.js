@@ -1,6 +1,7 @@
 // Pregunta a las tiendas por los productos y sus precios. Solo lee y solo para quien tiene la llave de la casa; los carritos no pasan por aquí.
 import { createHash } from "node:crypto";
 import { CARREFOURS } from "../data/carrefour.js";
+import { codigo, deOFF } from "./producto.js";
 import { cpBueno, deCarrefour, deMercadona, TIENDAS } from "./super.js";
 
 const fallo = (codigo, estado = 502) => Object.assign(new Error(codigo), { codigo, estado });
@@ -64,4 +65,26 @@ export async function precios(r, b) {
   for (const x of bus) (de[x.k] ||= []).push(g.de[x.q.trim()] || []);
   const mezcla = (ls) => [...new Map(Array.from({ length: Math.max(...ls.map((l) => l.length)) }, (_, i) => ls.map((l) => l[i]).filter(Boolean)).flat().map((p) => [p.id, p])).values()];
   return { cuando: g.cuando, sitio: T.sitio?.(z), res: Object.fromEntries(Object.entries(de).map(([k, ls]) => [k, mezcla(ls)])) };
+}
+
+// Un producto por su código de barras. Open Food Facts lo rellena la gente: lo que llega se limpia antes de guardarlo.
+const OFF = "https://world.openfoodfacts.org/api/v2/product/", CAMPOS = "code,product_name,product_name_es,generic_name,generic_name_es,brands,quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,nutriments";
+export async function producto(r, b) {
+  const ean = typeof b.codigo === "string" && codigo(b.codigo);
+  if (!ean) throw fallo("codigo-no-valido", 400);
+  const k = "super:producto:" + ean, ya = JSON.parse(await r.get(k) || "null");
+  if (ya) return { producto: ya };
+  let res, d;
+  try {
+    res = await fetch(`${OFF}${ean}.json?fields=${CAMPOS}`, { headers: { "user-agent": "Hoy/2", accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+    if (res.status === 404) throw fallo("producto-no-esta", 404);
+    if (!res.ok) { console.error("producto", res.status); throw fallo("productos-no-responde"); }
+    const t = await res.text();
+    if (t.length > 3e5) throw fallo("productos-no-responde");
+    d = JSON.parse(t);
+  } catch (e) { throw e.codigo ? e : fallo("productos-no-responde"); }
+  const p = deOFF(d, ean);
+  if (!p) throw fallo("producto-no-esta", 404);
+  await r.set(k, JSON.stringify(p), { ex: 30 * DIA });
+  return { producto: p };
 }

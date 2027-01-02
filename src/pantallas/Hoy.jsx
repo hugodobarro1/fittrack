@@ -11,6 +11,8 @@ import { useLocal } from "../lib/store.js";
 import { agenda, ahora, arranque, avisos, extras, llevas, metaDia, planEntreno, subidas } from "../lib/motor.js";
 import { aMin, deIso, DIAS, dow, MESES, minDe } from "../lib/fecha.js";
 import * as A from "../lib/acciones.js";
+import { notaDia } from "../lib/nota-dia.js";
+import { responde } from "../lib/responde.js";
 import { DEMO, escribe, estado } from "../lib/store.js";
 import { val } from "../lib/registros.js";
 
@@ -69,7 +71,8 @@ function Fase({ id, cerrar }) {
 export default function Hoy({ R, d, hoy, cocina, mide }) {
   const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), todosAv = avisos(R, d, g), av = todosAv.filter((a) => !a.k.startsWith("propuesta-")), nuevos = todosAv.filter((a) => a.k.startsWith("propuesta-"));
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
-  const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length;
+  const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length, nota = notaDia(R, d, items, av);
+  const segunPlan = () => { const x = responde(R, "noche", "hecho", hoy, g || []); if (x.cambios) fluido(() => di(x.dicho, escribe(x.cambios))); };
   const haz = (a) => a.remojo ? di("En remojo. Mañana, a la olla", A.preparado(hoy, a.remojo)) : a.nota || a.fase ? ponO(a) : a.ir ? ir(a.ir) : a.cocinar ? cocina(a.cocinar) : a.pesar ? ponO("peso") : a.congelar ? di("Al congelador", A.congela(a.congelar)) : a.ajustar && di("Calorías ajustadas", A.ajustar(a.ajustar));
   const ver = todos ? av : av.slice(0, 3), ex = extras(R, hoy), eventosHoy = items.filter((i) => ["evento", "google"].includes(i.tipo)).length;
   // Comer fuera: primero la comida que toca. La del mediodía deja de salir la primera a las cinco.
@@ -80,9 +83,10 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
       <header className="cab hoy1"><h1><b>{DIAS[dow(hoy)]}</b> {deIso(hoy).getDate()} de {MESES[deIso(hoy).getMonth()]}</h1>
         <a href="#agenda" className="icono" aria-label={`Agenda, ${eventosHoy} eventos hoy`}><CalendarDays size={23} strokeWidth={1.35} aria-hidden="true" />{eventosHoy > 0 && <i>{eventosHoy}</i>}</a><a href="#ajustes" className="icono" aria-label="Ajustes"><Settings2 size={23} strokeWidth={1.35} /></a></header>
       {nuevos.map((a) => <section className="plannuevo" key={a.k}><b>{a.n}</b><p>Tu plan nuevo está listo. Míralo y pulsa Aplicar.</p><button type="button" className="pri" onClick={() => haz(a.accion)}>Ver el plan</button></section>)}
-      {P ? <EnPausa R={R} /> : <div className="escalera"><section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b></p><p>de {Math.round(o.kcal).toLocaleString("es-ES", { useGrouping: "always" })} kcal</p><p>{Math.round(ll.p)} g de proteína</p></section>
+      {P ? <EnPausa R={R} /> : <div className="escalera"><section className="llevas" aria-label="Lo que llevas comido"><p><b><Cuenta v={ll.kcal} /></b></p><p>de {Math.round(o.kcal).toLocaleString("es-ES", { useGrouping: "always" })} kcal</p><p>{Math.round(ll.p)} de {Math.round(o.prot)} g proteína</p></section>
       <Dia R={R} items={items} d={d} meta={o.kcal} extra={ex.reduce((s, e) => s + e.kcal, 0)} alTocar={abre} /></div>}
       {AR && <section><p className="flojo chico">Semana {AR.n} de tu arranque. {AR.dicho}</p></section>}
+      {nota && <section className="notadia"><p>{nota}</p></section>}
       {(!P || y) && <section className="ahora" aria-label="Lo que toca ahora">
         {y ? <div key={y.k}>
           <button type="button" className="que" onClick={() => abre(y)}>
@@ -98,7 +102,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
       <Demo />
       {!DEMO && !L.listo && <a className="sec empieza" href="#empezar">{L.casa ? "Seguir preparando la app" : "Preparar la app, paso a paso"}<ChevronRight size={18} /></a>}
       {av.length > 0 && <section><h2>Que no se te pase</h2>
-        <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p} style={vt("av" + a.k)}><button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul>
+        <ul className="avisos">{ver.map((a) => <li key={a.k} className={"p" + a.p} style={vt("av" + a.k)}><button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button>{a.k === "noche" && <button type="button" className="sec plan1" onClick={segunPlan}>Todo según el plan</button>}</li>)}</ul>
         {av.length > 3 && <button type="button" className="enlace" onClick={() => fluido(() => ponT(!todos))}>{todos ? "Ver menos" : `Ver ${av.length - 3} más`}</button>}</section>}
       {items.length > 0 && <section><h2>Tu día</h2><Linea items={items} f={hoy} d={d} abre={abre} cocina={cocina} /></section>}
       {!P && <section><Interruptor R={R} hoy={hoy} /></section>}

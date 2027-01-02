@@ -1,8 +1,10 @@
 // Cuánto peso y cuántas repeticiones tocan. Las reglas son del entrenador (29 dic 2026): si un caso no encaja, se habla con él antes de tocarlas.
-import { comoSePesa } from "../data/ejercicios.js";
-import { lista, val } from "./registros.js";
+import { comoSePesa, enSegundos } from "../data/ejercicios.js";
+import { lista, suya, val } from "./registros.js";
 import { ejercicio, pauta } from "./motor.js";
 import { difDias } from "./fecha.js";
+import { parteDe } from "./discos.js";
+import { cuenta, puntua } from "./tipos.js";
 
 // Qué hacer según las repeticiones que sobraban (0, 1, 2, 3 o más de 3). B baja, S sube, el resto son repeticiones.
 const TABLA = { vuelta: ["B", "B", -1, 0, "S"], construir: [-1, 0, 0, 1, "S"], dura: [-1, 0, 1, "S", "S"] }, SOBRAN = { vuelta: 3, construir: 1, dura: 1, tope: 0 };
@@ -49,16 +51,16 @@ export function siguiente(R, ej, s, P, primera) {
   return q > 0 ? mas(q) : q < 0 ? { kg, reps: s.reps + q, por: `${dice}: ahora ${s.reps + q}, con el mismo peso.` } : { kg, reps: s.reps, por: "Vas perfecto: repite igual." };
 }
 
-// Las veces anteriores que ha hecho un ejercicio, la última primero, sin las de aproximación.
-const veces = (R, ej) => lista(R, "sesion/").filter((x) => x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))
-  .map((x) => ({ fecha: x.fecha, u: x.ejercicios.find((e) => e.n === ej).series.filter((s) => s.t !== "aprox") })).filter((x) => x.u.length);
+// Las veces anteriores que ha hecho un ejercicio, la última primero, solo con las series que tocaban. Lo traído de otra app no cuenta: otras repeticiones y a saber de cuándo.
+const veces = (R, ej) => lista(R, "sesion/").filter((x) => suya(x) && x.ejercicios.some((e) => e.n === ej)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))
+  .map((x) => ({ fecha: x.fecha, u: x.ejercicios.find((e) => e.n === ej).series.filter(cuenta) })).filter((x) => x.u.length);
 
 // El próximo día, para la serie de trabajo número i.
 export function otroDia(R, ej, i, P, hoy) {
   const V = veces(R, ej); if (!V.length) return null;
   const { u, fecha } = V[0], s = u[Math.min(i, u.length - 1)], ult = u.at(-1), [min, max] = P.reps, st = salto(R, ej), C = (x) => col(P.fase, x.t), sobra = (x) => x.rir === undefined || x.rir >= SOBRAN[C(x)];
   if (P.fijo) return { kg: ult.kg || 0, reps: min };
-  if (ej === "Plancha") return { kg: 0, reps: Math.min(Math.max(60, s.reps), s.reps + 5) };
+  if (enSegundos(ej) && ejercicio(R, ej).bw) return { kg: 0, reps: Math.min(Math.max(60, s.reps), s.reps + 5) };
   if (ejercicio(R, ej).bw) {
     if (ej !== "Dominadas") return { kg: 0, reps: s.reps + 1 };
     const menos = Math.min(...u.map((x) => x.reps)), suma = u.every(sobra) && menos < 12 && u.findIndex((x) => x.reps === menos) === i;
@@ -77,10 +79,14 @@ export function otroDia(R, ej, i, P, hoy) {
 // Lo que propone la app para la serie i de un ejercicio.
 export function sugiere(R, ej, i, sesion = val(R, "vivo")?.nombre, hoy = new Date().toLocaleDateString("sv")) {
   const bw = ejercicio(R, ej).bw, P = pauta(R, sesion, ej), min = P.reps[0], v = val(R, "vivo"), hoyS = v?.nombre === sesion ? v.ejercicios.find((e) => e.n === ej)?.series : null;
-  const t = hoyS?.[i]?.t || P.series[i] || P.series.at(-1), tipos = hoyS ? hoyS.map((s) => s.t) : P.series, w = tipos.slice(0, i).filter((x) => x !== "aprox").length;
+  const t = hoyS?.[i]?.t || P.series[i] || P.series.at(-1), tipos = hoyS ? hoyS.map((s) => s.t) : P.series, w = tipos.slice(0, i).filter((t) => cuenta({ t })).length;
   const antes = otroDia(R, ej, t === "aprox" ? 0 : w, P, hoy), a = bw ? 0 : val(R, "cfg/entreno", {}).arranque?.[ej] ?? null, base = antes || { kg: a, reps: min, ...(!bw && a !== null ? { primera: true } : {}) };
-  if (t === "aprox") return { kg: bw ? 0 : base.kg && Math.round(base.kg * 0.6), reps: 6, ...(base.sube ? { sube: true } : {}), ...(base.primera ? { primera: true } : {}) };
-  const ya = hoyS?.slice(0, i).filter((s) => s.ok && s.t !== "aprox").at(-1);
+  if (t === "aprox") return { kg: bw ? 0 : base.kg && parteDe(R, ej, base.kg, 0.6), reps: 6, ...(base.sube ? { sube: true } : {}), ...(base.primera ? { primera: true } : {}) };
+  if (t === "baja") { // seguir con menos peso: un quinto menos que en la que acaba de hacer
+    const u = hoyS?.slice(0, i).filter((s) => s.ok && s.t !== "aprox").at(-1); if (!u || bw || !u.kg) return base;
+    const x = parteDe(R, ej, u.kg, 0.8), kg = x < u.kg ? x : Math.max(0, u.kg - salto(R, ej)); return { kg, reps: u.reps, por: `Baja a ${kilos(kg)} y sigue sin descansar.` };
+  }
+  const ya = hoyS?.slice(0, i).filter((s) => s.ok && puntua(s)).at(-1);
   if (!ya || P.fijo) return base;
   return { ...siguiente(R, ej, ya, P, !antes && !bw), ...(!antes && !bw ? { primera: true } : {}) };
 }

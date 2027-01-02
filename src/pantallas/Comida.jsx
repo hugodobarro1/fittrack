@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
 import { enPausa } from "../lib/pausa.js";
-import { ChevronRight, CookingPot, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, CookingPot, Plus } from "lucide-react";
 import { Contador, Corre, di, enSuSitio, fluido, Hoja, Pestanas, Titulo, vt } from "../ui/comun.jsx";
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Congelador from "../ui/Congelador.jsx";
-import { Comida as HojaComida } from "../ui/hojas.jsx";
-import { generaSemana, menu, porCocinar, prever, raciones, recetas, repaso, tandas, comidos } from "../lib/motor.js";
+import { Comida as HojaComida, Extra } from "../ui/hojas.jsx";
+import { generaSemana, menu, porCocinar, prever, raciones, recetas, repaso, tandas, comidos, extras, llevas, metaDia } from "../lib/motor.js";
 import { macros, suma } from "../lib/nutricion.js";
-import { cuando, deIso, DIAS, difDias, dow, lunes, masDias } from "../lib/fecha.js";
+import { cuando, deIso, DIAS, difDias, dow, lunes, masDias, MESES } from "../lib/fecha.js";
 import { SLOTS } from "../data/recetas.js";
-import { lista } from "../lib/registros.js";
+import { lista, val } from "../lib/registros.js";
 import { escribe } from "../lib/store.js";
 import * as A from "../lib/acciones.js";
 
@@ -47,22 +47,35 @@ function Balance({ rep, cerrar }) {
         <p className="flojo chico">Contado en comidas y cenas. El ideal es el de la <a href="https://www.consumer.es/alimentacion/recomendaciones-dieteticas-cesta-basica-alimentos-saludables" target="_blank" rel="noreferrer">AESAN</a>; nos iremos acercando.</p></Hoja>;
 }
 
+const apuntado = (R, f) => Object.keys(comidos(R, f)).length > 0 || extras(R, f).length > 0;
+const miles = (x) => Math.round(x).toLocaleString("es-ES", { useGrouping: "always" });
+// Hidratos, grasa y lo que queda del día. Sin nada apuntado no se compara: sin marcar no quiere decir que no comiera.
+function Resto({ R, f, hoy, t, sin }) { // sin: de algo no se saben los hidratos o la grasa, así que es un mínimo
+  const o = metaDia(R, f), ll = Math.round(llevas(R, f).kcal), q = Math.round(o.kcal) - ll, para = enPausa(R, f);
+  return <p className="resto">{t.c + t.g > 0 && <>{sin ? "Al menos " : ""}{Math.round(t.c)} g de hidratos y {Math.round(t.g)} g de grasa. </>}
+    {f > hoy || para || !apuntado(R, f) ? null : f < hoy ? <>Apuntaste <b>{miles(ll)}</b> de {miles(o.kcal)} kcal.</> : q > 0 ? <>Llevas {miles(ll)}, te quedan <b>{miles(q)} kcal</b>.</> : <>Ya llevas {miles(ll)} de {miles(o.kcal)} kcal.</>}</p>;
+}
+
 export default function Comida({ R, hoy, ruta, cocina, mide }) {
   const ve = ruta.slice(7) || "menu", [bal, ponB] = useState(false);
-  const [sem, ponS] = useState(0), l = masDias(lunes(hoy), sem * 7), [f, ponF] = useState(hoy), [ab, ponAb] = useState(null), [caja, ponCaja] = useState(null), [otra, ponO] = useState(false), [toda, ponT] = useState(false);
-  const rs = recetas(R), rac = raciones(R, f), ya = comidos(R, f), t = suma(SLOTS.map((s) => (ya[s] && !ya[s].r ? ya[s] : rac[s])?.m).filter(Boolean));
+  const [ex, ponEx] = useState(null), [sem, ponS] = useState(0), l = masDias(lunes(hoy), sem * 7), [f, ponF] = useState(hoy), [ab, ponAb] = useState(null), [caja, ponCaja] = useState(null), [otra, ponO] = useState(false), [toda, ponT] = useState(false);
+  const rs = recetas(R), rac = raciones(R, f), ya = comidos(R, f), mas = extras(R, f), sin = f < hoy && !val(R, "menu/" + f), t = suma([...SLOTS.map((s) => (ya[s] || (!sin && rac[s]))?.m).filter(Boolean), ...mas]);
   const prev = prever(R, hoy, 14), pc = porCocinar(R, hoy, prev), rep = repaso(R, l), mios = lista(R, "receta/").filter((r) => rs[r.id].n && !r.base);
+  const mueve = (n) => fluido(() => { ponS(sem + n); ponF(sem + n ? masDias(f, n * 7) : hoy); }, "paso", n < 0 ? "izquierda" : "derecha");
   const pc1 = pc.filter((c) => difDias(hoy, c.dia) <= 7).slice(0, 4);
   return (
     <>
       <header className="cab plano"><Titulo sub={enPausa(R, hoy) && "En pausa"}>Comida</Titulo><span className="viva"><Dibujo de="olla" size={62} grueso={1.5} vivo /></span></header>
       <Pestanas label="Ver" v={ve} pon={(x) => enSuSitio(x === "menu" ? "comida" : "comida-" + x)} ops={[["menu", "Menú"], ["casa", "En casa"], ["cocinar", "Cocinar", , pc1.some((c) => difDias(hoy, c.dia) < 1)]]} />
-      {ve === "menu" && <><div className="cualsem"><b>{sem ? "La semana que viene" : "Esta semana"}</b><button type="button" className="enlace" onClick={() => fluido(() => { ponS(1 - sem); ponF(sem ? hoy : masDias(lunes(hoy), 7)); })}>{sem ? "Volver a esta" : "La que viene"}</button></div>
-      <div className="semana">{Array.from({ length: 7 }, (_, i) => masDias(l, i)).map((x) => <button type="button" key={x} aria-pressed={x === f} aria-label={`${DIAS[dow(x)]} ${deIso(x).getDate()}`} className={(x < hoy ? "pasado " : "") + (x === hoy ? "hoy" : "")} onClick={() => fluido(() => ponF(x), "paso", x < f ? "izquierda" : "derecha")}><span>{DIAS[dow(x)][0]}</span><b>{deIso(x).getDate()}</b></button>)}</div>
-      <section className="junto dia1"><p className="total"><b><Corre v={Math.round(t.kcal)} /></b> kcal<span><b><Corre v={Math.round(t.p)} /></b> g de proteína</span></p>
-        <ul className="platos">{SLOTS.map((s) => { const x = rac[s], de = prev.plan[f]?.[s]?.de; return (
+      {ve === "menu" && <><div className="cualsem"><b>{sem === 0 ? "Esta semana" : sem === 1 ? "La semana que viene" : `Del ${deIso(l).getDate()} al ${deIso(masDias(l, 6)).getDate()} de ${MESES[deIso(masDias(l, 6)).getMonth()]}`}</b><span className="lados"><button type="button" className="redondo" aria-label="Semana anterior" disabled={sem <= -52} onClick={() => mueve(-1)}><ChevronLeft size={20} strokeWidth={1.5} /></button><button type="button" className="redondo" aria-label="Semana siguiente" disabled={sem >= 1} onClick={() => mueve(1)}><ChevronRight size={20} strokeWidth={1.5} /></button></span></div>
+      <div className="semana">{Array.from({ length: 7 }, (_, i) => masDias(l, i)).map((x) => <button type="button" key={x} aria-pressed={x === f} aria-label={`${DIAS[dow(x)]} ${deIso(x).getDate()}${apuntado(R, x) ? ", con comida apuntada" : ""}`} className={(x < hoy ? "pasado " : "") + (x === hoy ? "hoy " : "") + (apuntado(R, x) ? "con" : "")} onClick={() => fluido(() => ponF(x), "paso", x < f ? "izquierda" : "derecha")}><span>{DIAS[dow(x)][0]}</span><b>{deIso(x).getDate()}</b></button>)}</div>
+      <section className="junto dia1">{sin && !apuntado(R, f) ? <p className="flojo">De este día no hay nada guardado.</p> : <><p className="total"><b><Corre v={Math.round(t.kcal)} /></b> kcal{t.p > 0 && <span><b><Corre v={Math.round(t.p)} /></b> g de proteína</span>}</p>
+        <Resto R={R} f={f} hoy={hoy} t={t} sin={[...Object.values(ya).map((x) => x.m), ...mas].some((x) => !Number.isFinite(x.c) || !Number.isFinite(x.g))} /></>}
+        <ul className="platos">{SLOTS.filter((s) => !sin || ya[s]).map((s) => { const x = rac[s], de = prev.plan[f]?.[s]?.de; return (
         <li key={s}><button type="button" onClick={() => ponAb(s)} className={ya[s] ? "hecho" : ""}><Dibujo key={x?.id} de={cual(x?.r)} size={54} grueso={1.8} /><span><small>{s}</small><b>{ya[s] && !ya[s].r ? ya[s].n : x ? x.r.n : "Sin plato"}</b>{x && <small className={de === "cocinar" ? "ojo" : ""}>{Math.round((ya[s]?.m || x.m).kcal)} kcal{de === "congelador" ? ", en el congelador" : de === "nevera" ? ", en la nevera" : de === "cocinar" ? ", por cocinar" : ""}</small>}</span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>); })}</ul>
-        <div className="menu"><button type="button" onClick={() => ponT(true)}><b>Ver la semana entera</b><small>Todos los días en una lista</small></button><button type="button" onClick={() => ponO(true)}><b>Ver otro menú</b><small>Para {sem ? "la semana que viene" : "esta semana"}. No cambia nada hasta que lo elijas</small></button><button type="button" onClick={() => ponB(true)}><b>Cómo va la semana</b><small>{rep.filter((m) => m.ok).length} de {rep.length} metas: legumbre, pescado, carne…</small></button></div></section></>}
+        {mas.length > 0 && <ul className="ademas" aria-label="Además del menú">{mas.map((e) => { const k = `extra/${f}/${e.id}`; return <li key={e.id}><button type="button" className="que" onClick={() => ponEx(k)}><b>{e.n}</b><small>{Math.round(e.kcal)} kcal{Number.isFinite(e.p) ? `, ${Math.round(e.p)} g de proteína` : ""}</small></button><button type="button" className="quita" aria-label={`Quitar ${e.n}`} onClick={() => fluido(() => di("Quitado", escribe({ [k]: null })))}>Quitar</button></li>; })}</ul>}
+        {f <= hoy && <button type="button" className="enlace" onClick={() => ponEx("nuevo")}><Plus size={18} />Añadir otra cosa que {f === hoy ? "has comido" : "comiste"}</button>}
+        {val(R, "menu/" + l) && <div className="menu"><button type="button" onClick={() => ponT(true)}><b>Ver la semana entera</b><small>Todos los días en una lista</small></button>{sem >= 0 && <button type="button" onClick={() => ponO(true)}><b>Ver otro menú</b><small>Para {sem ? "la semana que viene" : "esta semana"}. No cambia nada hasta que lo elijas</small></button>}<button type="button" onClick={() => ponB(true)}><b>Cómo va la semana</b><small>{rep.filter((m) => m.ok).length} de {rep.length} metas: legumbre, pescado, carne…</small></button></div>}</section></>}
 
       {ve === "casa" && <><Congelador R={R} hoy={hoy} /><Nevera R={R} hoy={hoy} abre={ponCaja} /></>}
 
@@ -74,6 +87,7 @@ export default function Comida({ R, hoy, ruta, cocina, mide }) {
         <button type="button" className="enlace" onClick={() => mide("")}><Plus size={18} />Añadir un plato mío</button></section></>}
 
       {ab && <HojaComida f={f} slot={ab} cerrar={() => ponAb(null)} cocina={cocina} mide={mide} />}
+      {ex && <Extra key={ex} f={f} edita={ex === "nuevo" ? undefined : ex} cerrar={() => ponEx(null)} />}
       {caja !== null && <Caja R={R} id={caja} cerrar={() => ponCaja(null)} />}
       {toda && <Semana R={R} l={l} hoy={hoy} cerrar={() => ponT(false)} abre={(d) => { ponT(false); ponF(d); }} />}
       {bal && <Balance rep={rep} cerrar={() => ponB(false)} />}

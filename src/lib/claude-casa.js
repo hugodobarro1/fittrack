@@ -2,7 +2,10 @@
 // cada herramienta devuelve los cambios y es la app quien los guarda, así siempre se pueden deshacer.
 import { enPausa, pausa, reanuda, vuelta } from "./pausa.js";
 import * as H from "./hacer.js";
-import { agenda, arranque, avisos, biblioteca, cinta, comidos, compra, congelador, cajones, ejercicio, extras, gustos, horario, llevas, menu, metaDia, opciones, pauta, planEntreno, quedan, raciones, recetas, sesiones, siguienteSesion, tandas, tocaEntreno } from "./motor.js";
+import { agenda, arranque, avisos, biblioteca, cinta, comidos, compra, congelador, cajones, ejercicio, extras, gustos, horario, LIBRE, llevas, menu, metaDia, opciones, pauta, planEntreno, quedan, raciones, recetas, repasada, rutinas, sesiones, siguienteSesion, tandas, tocaEntreno } from "./motor.js";
+import { repasoSemana } from "./semana.js";
+import { catalogo as grande, delCatalogo, EQUIPO, guardable } from "./catalogo.js";
+import { busca, parecidos } from "./busca.js";
 import { macros, objetivos, perfil, pesos } from "./nutricion.js";
 import { aplica, informe, resumen, revisa } from "./plan.js";
 import { fusiona, lista, nuevoId, val } from "./registros.js";
@@ -10,15 +13,15 @@ import { mejor, records } from "./entreno.js";
 import { ALIMENTOS, PASILLOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
 import { AGENTES, DUENOS, llano } from "./agentes.js";
-import { aMin, cuando, iso, largo, lunes, masDias, minDe, aHora } from "./fecha.js";
+import { aMin, cuando, iso, largo, masDias, minDe, aHora } from "./fecha.js";
 
 const FECHA = { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "AAAA-MM-DD" }, HORA = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", description: "HH:MM" };
 const T = (description, x = {}) => ({ type: "string", description, ...x }), N = (minimum, maximum, description) => ({ type: "number", minimum, maximum, ...(description ? { description } : {}) }), S = { type: "string", enum: SLOTS };
 const h = (name, description, properties, required = []) => ({ name, description, input_schema: { type: "object", properties, required, additionalProperties: false } });
 
 export const HERRAMIENTAS = [
-  h("mira", "Lee datos que no estén ya en el contexto. dia: agenda y comidas de una fecha. plato: ingredientes, pasos y macros. alimentos: busca en la tabla de alimentos (devuelve sus id). platos: todos los platos con su id. compra: la lista entera. informe: peso, comidas, entrenos y cómo se ha encontrado en las últimas 4 semanas. entreno: el plan de entreno completo.", { que: T("Qué mirar", { enum: ["dia", "plato", "platos", "alimentos", "compra", "informe", "entreno"] }), fecha: FECHA, id: T("Id del plato"), busca: T("Texto a buscar") }, ["que"]),
-  h("apunta_comida", "Apunta algo que ha comido o bebido fuera del menú, con tu estimación de calorías y macros. Si sustituye a una comida del menú, di cuál en en_lugar_de.", { fecha: FECHA, nombre: T("Corto y claro, sin calorías"), kcal: N(0, 5000), p: N(0, 400, "g de proteína"), c: N(0, 800, "g de hidratos"), g: N(0, 400, "g de grasa"), en_lugar_de: S }, ["fecha", "nombre", "kcal", "p", "c", "g"]),
+  h("mira", "Lee datos que no estén ya en el contexto. dia: agenda y comidas de una fecha. plato: ingredientes, pasos y macros. alimentos: busca en la tabla de alimentos (devuelve sus id). platos: todos los platos con su id. compra: la lista entera. informe: peso, comidas, entrenos y cómo se ha encontrado en las últimas 4 semanas. entreno: el plan de entreno completo. ejercicios: busca en la biblioteca por nombre, músculo o material (devuelve nombres exactos).", { que: T("Qué mirar", { enum: ["dia", "plato", "platos", "alimentos", "compra", "informe", "entreno", "ejercicios"] }), fecha: FECHA, id: T("Id del plato"), busca: T("Texto a buscar") }, ["que"]),
+  h("apunta_comida", "Apunta algo que ha comido o bebido fuera del menú, con tu estimación de calorías y macros. Si sustituye a una comida del menú, di cuál en en_lugar_de.", { fecha: FECHA, nombre: T("Corto y claro, sin calorías"), kcal: N(0, 5000), p: N(0, 400, "g de proteína"), c: N(0, 800, "g de hidratos"), g: N(0, 400, "g de grasa"), gramos: N(1, 5000, "Lo que calculas que pesa todo, en g, si lo puedes estimar"), en_lugar_de: S }, ["fecha", "nombre", "kcal", "p", "c", "g"]),
   h("marca", "Marca o desmarca algo del día. id: para comida, el momento (Desayuno, Comida, Merienda, Cena); para tarea y suplemento, su id.", { que: T("Qué es", { enum: ["comida", "tarea", "suplemento"] }), fecha: FECHA, id: T("Id"), hecho: { type: "boolean" } }, ["que", "fecha", "id", "hecho"]),
   h("cambia_plato", "Cambia el plato de un momento del menú en una fecha. El plato es un id del catálogo y tiene que ser de ese momento.", { fecha: FECHA, momento: S, plato: T("Id del plato") }, ["fecha", "momento", "plato"]),
   h("agenda", "Crea, cambia o borra un evento (con hora, va a Google Calendar) o una tarea. Al cambiar, manda solo lo que cambia. todos: en una serie de Google, afecta a todos los días (solo nombre o borrar).", { accion: T("Qué hacer", { enum: ["crea", "cambia", "borra"] }), tipo: T("Al crear", { enum: ["evento", "tarea"] }), id: T("Al cambiar o borrar"), n: T("Título"), fecha: FECHA, hora: HORA, fin: HORA, rep: T("Si se repite", { enum: ["dia", "laborable", "semana", "mes", "año"] }), todos: { type: "boolean" } }, ["accion"]),
@@ -26,7 +29,7 @@ export const HERRAMIENTAS = [
   h("tapers", "Mete o saca raciones hechas de un plato en el congelador o la nevera. cajon: 1 es el de arriba. Comer una ración del menú ya la descuenta con marca: no la saques además.", { accion: T("Qué hacer", { enum: ["mete", "saca"] }), plato: T("Id del plato"), raciones: { type: "integer", minimum: 1, maximum: 20 }, sitio: T("Dónde", { enum: ["congelador", "nevera"] }), cajon: { type: "integer", minimum: 1, maximum: 5 } }, ["accion", "plato", "raciones", "sitio"]),
   h("peso", "Guarda su peso de hoy y, si lo dice, la cintura.", { kg: N(35, 250), cintura: N(50, 200, "cm") }, ["kg"]),
   h("diario", "Guarda cómo ha ido un día. Úsala cuando cuente cómo ha comido, entrenado, dormido o cómo se encuentra. Solo lo que haya dicho; lo demás se queda como estaba.", { fecha: FECHA, comida: T("Cómo ha ido la comida, en una frase"), entreno: T("Cómo ha ido el entreno, en una frase"), animo: { type: "integer", minimum: 1, maximum: 5, description: "Energía: 1 fatal, 5 genial" }, sueno: N(0, 16, "Horas dormidas"), molestias: T("Dolor o molestias"), texto: T("Otras cosas que importen") }, ["fecha"]),
-  h("entreno_hecho", "Apunta un entreno de fuerza ya hecho que no registró en la app. Nombres de ejercicio exactos de su plan. kg 0 si es con su peso.", { fecha: FECHA, sesion: T("Nombre de la sesión"), min: N(1, 300), ejercicios: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["n", "series"], properties: { n: T("Ejercicio"), series: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["kg", "reps"], properties: { kg: N(0, 500), reps: N(1, 300), fallo: { type: "boolean" } } } } } } } }, ["fecha", "sesion", "min", "ejercicios"]),
+  h("entreno_hecho", "Apunta un entreno de fuerza ya hecho que no registró en la app. Nombres de ejercicio de su plan o de la biblioteca. kg 0 si es con su peso.", { fecha: FECHA, sesion: T("Nombre de la sesión, de su rutina o «Entreno libre»"), min: N(1, 300), ejercicios: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["n", "series"], properties: { n: T("Ejercicio"), series: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, required: ["kg", "reps"], properties: { kg: N(0, 500), reps: N(1, 300), fallo: { type: "boolean" } } } } } } } }, ["fecha", "sesion", "min", "ejercicios"]),
   h("cinta_hecha", "Apunta una sesión de cinta ya hecha.", { fecha: FECHA, min: N(1, 300), entera: { type: "boolean", description: "Si hizo lo previsto" } }, ["fecha", "min", "entera"]),
   h("mueve_entreno", "Hoy u otro día no puede hacer fuerza: pasa la sesión al primer día sin fuerza.", { fecha: FECHA }, ["fecha"]),
   h("pausa", "Para todo el plan (comidas, entrenos, compra y avisos) o lo pone en marcha hoy. La agenda sigue. vuelve: primer día activo, si lo dice.", { on: { type: "boolean", description: "true para parar" }, vuelve: FECHA }, ["on"]),
@@ -51,15 +54,17 @@ export function comprueba(e, v, donde = "") {
   return typeof v !== "number" || !Number.isFinite(v) || (e.type === "integer" && !Number.isInteger(v)) || v < e.minimum || v > e.maximum ? mal(`tiene que ser un número entre ${e.minimum} y ${e.maximum}`) : [];
 }
 
-const r0 = (x) => Math.round(x), mac = (m) => `${r0(m.kcal)} kcal, ${r0(m.p)} g de proteína`, may = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const r0 = (x) => Math.round(x), mac = (m) => `${r0(m.kcal)} kcal, ${m.p === undefined ? "proteína sin saber" : `${r0(m.p)} g de proteína`}`, may = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const no = (texto) => ({ texto, error: true });
+const todos = (R) => [...grande(), ...biblioteca(R).filter((e) => !delCatalogo(e.name))]; // la biblioteca grande solo está cargada en el servidor
 const cuantos = (n, s) => `${n} ${s}${n === 1 ? "" : "es"}`;
 
 // → { texto: lo que lee Claude, cambios?, dicho?: lo que ve Hugo en la app, error? }
 const HAZ = {
   mira(R, x, { hoy, google }) {
     if (x.que === "informe") return { texto: informe(R, hoy) };
-    if (x.que === "entreno") return { texto: JSON.stringify({ ...val(R, "cfg/entreno", {}), sesiones: planEntreno(R).sesiones, fases: planEntreno(R).fases, disponibles: biblioteca(R).map((e) => e.name) }) };
+    if (x.que === "entreno") return { texto: JSON.stringify({ ...val(R, "cfg/entreno", {}), sesiones: planEntreno(R).sesiones, fases: planEntreno(R).fases, rutinas: rutinas(R).map((r) => ({ n: r.n, l: r.l })), disponibles: biblioteca(R).map((e) => e.name), masEjercicios: "Hay más de 200: búscalos con que: ejercicios" }) };
+    if (x.que === "ejercicios") return { texto: busca(todos(R), x.busca || "", {}).slice(0, x.busca ? 30 : 60).map((e) => `${e.name}: ${e.y || e.muscle}${e.eq?.length ? `; ${e.eq.map((k) => EQUIPO[k].toLowerCase()).join(", ")}` : ""}${e.lado ? "; cada lado por separado" : ""}`).join("\n") || "Nada con ese nombre." };
     if (x.que === "dia") return x.fecha ? { texto: textoDia(R, x.fecha, hoy, google) } : no("Falta la fecha.");
     if (x.que === "platos") return { texto: catalogo(R) };
     if (x.que === "compra") return { texto: textoCompra(R, hoy) || "Vacía." };
@@ -73,9 +78,8 @@ const HAZ = {
   },
   apunta_comida(R, x, { hoy }) {
     if (x.fecha > hoy) return no("Esa fecha aún no ha llegado.");
-    const m = { kcal: x.kcal, p: x.p, c: x.c, g: x.g, fib: 0 }, s = x.en_lugar_de;
-    if (s && val(R, `comido/${x.fecha}/${s}`)) return no(`${s} ya está marcada como comida. Desmárcala antes o apúntalo aparte.`);
-    const cambios = s ? { [`comido/${x.fecha}/${s}`]: { n: x.nombre, m } } : { [`extra/${x.fecha}/${nuevoId()}`]: { n: x.nombre, ...m } };
+    const s = x.en_lugar_de, cambios = H.otraCosa(R, x.fecha, { n: x.nombre, kcal: x.kcal, p: x.p, c: x.c, g: x.g, fib: 0, ...(x.gramos ? { gr: x.gramos } : {}) }, s);
+    if (!cambios) return no(`${s} ya está marcada como comida. Desmárcala antes o apúntalo aparte.`);
     return { cambios, dicho: `${x.nombre}, ${r0(x.kcal)} kcal${x.fecha === hoy ? "" : `, ${cuando(x.fecha, hoy)}`}`, texto: "Apuntado." };
   },
   marca(R, x, { hoy }) {
@@ -145,14 +149,14 @@ const HAZ = {
     return { cambios: { ["diario/" + fecha]: { ...val(R, "diario/" + fecha, {}), ...x } }, dicho: `Guardado cómo te fue ${cuando(fecha, hoy)}` };
   },
   entreno_hecho(R, x, { hoy }) {
-    const mal = x.ejercicios.filter((e) => !biblioteca(R).some((b) => b.name === e.n)).map((e) => e.n), S = Object.keys(planEntreno(R).sesiones);
-    if (mal.length) return no(`No conozco: ${mal.join(", ")}. Hay: ${biblioteca(R).map((e) => e.name).join(", ")}`);
+    const B = todos(R), igual = (n) => B.find((b) => b.name === n) || B.find((b) => llano(b.name) === llano(n)), mal = x.ejercicios.filter((e) => !igual(e.n)).map((e) => e.n), mias = rutinas(R), suya = x.sesion === LIBRE ? "libre" : mias.find((r) => r.n === x.sesion)?.id, S = [...Object.keys(planEntreno(R).sesiones), ...mias.map((r) => r.n), LIBRE];
+    if (mal.length) return no(`No conozco: ${mal.map((n) => `${n} (se parece a ${parecidos(B, n).map((e) => e.name).join(", ") || "nada"})`).join("; ")}. Busca el nombre con mira, que: ejercicios.`);
     if (!S.includes(x.sesion)) return no(`Las sesiones son: ${S.join("; ")}`);
     if (x.fecha > hoy) return no("Esa fecha aún no ha llegado.");
     if (sesiones(R).some((s) => s.fecha === x.fecha && s.nombre === x.sesion)) return no("Esa sesión ya está apuntada ese día.");
-    const rec = records(R), ejercicios = x.ejercicios.map((e) => ({ n: e.n, m: ejercicio(R, e.n).muscle, series: e.series.map((s) => ({ kg: s.kg, reps: s.reps, t: s.fallo ? "tope" : "normal" })) }));
+    const rec = records(R), ejercicios = x.ejercicios.map((e) => ({ ...e, n: igual(e.n).name })).map((e) => ({ n: e.n, m: ejercicio(R, e.n).muscle, series: e.series.map((s) => ({ kg: s.kg, reps: s.reps, t: s.fallo ? "tope" : "normal" })) }));
     const marcas = ejercicios.filter((e) => rec[e.n] && e.series.some((s) => mejor(s, rec[e.n]))).map((e) => e.n);
-    return { cambios: { ["sesion/" + nuevoId()]: { nombre: x.sesion, fecha: x.fecha, min: x.min, ejercicios, marcas } }, dicho: `Entreno apuntado: ${x.sesion}`, texto: marcas.length ? `Guardado. Marcas nuevas: ${marcas.join(", ")}` : "Guardado." };
+    return { cambios: { ...Object.assign({}, ...ejercicios.filter((e) => !val(R, "ejercicio/" + e.n)).map((e) => guardable(e.n))), ["sesion/" + nuevoId()]: { nombre: x.sesion, ...(suya ? { rutina: suya } : {}), fecha: x.fecha, min: x.min, ejercicios, marcas } }, dicho: `Entreno apuntado: ${x.sesion}`, texto: marcas.length ? `Guardado. Marcas nuevas: ${marcas.join(", ")}` : "Guardado." };
   },
   cinta_hecha(R, x, { hoy }) {
     if (x.fecha > hoy) return no("Esa fecha aún no ha llegado.");
@@ -231,7 +235,8 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
     cuerpo() {
       const o = metaDia(R, hoy), AR = arranque(R, hoy), g = gustos(R), pe = pesos(R);
       pon("Cuerpo y objetivo", [`${P.edad} años, ${P.altura} cm. Empezó en ${P.peso} kg y quiere llegar a ${P.meta} en ${P.semanas} semanas. ${pe.length ? `Últimos pesos: ${pe.slice(-4).map((x) => `${x.fecha} ${x.kg}${x.cintura ? ` (cintura ${x.cintura})` : ""}`).join(", ")}` : "Aún no se ha pesado."}`, ...(AR ? [`Está en la semana ${AR.n} de su arranque: ${AR.dicho} El objetivo de hoy ya va reducido; a ración entera son ${objetivos(R).kcal} kcal.`] : []), `Objetivo diario: ${o.kcal} kcal, ${o.prot} g de proteína, ${o.carb} g de hidratos, ${o.grasa} g de grasa.`,
-        `No come: ${[...g.no.map((i) => ALIMENTOS[i]?.n || i), ...g.vetadas.map((i) => rs[i]?.n || i)].join(", ") || "nada descartado"}. Alergias: ${g.alergias.join(", ") || "ninguna"}. Le encanta: ${g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"}.`]);
+        `No come: ${[...g.no.map((i) => ALIMENTOS[i]?.n || i), ...g.vetadas.map((i) => rs[i]?.n || i)].join(", ") || "nada descartado"}. Alergias: ${g.alergias.join(", ") || "ninguna"}. Le encanta: ${g.fav.map((i) => rs[i]?.n || i).join(", ") || "nada marcado"}.`,
+        ...repasoSemana(R, hoy).salud.map((a) => `Aviso de salud calculado por la app: ${a.n}. ${a.sub} Tenlo en cuenta en lo que aconsejes y no propongas comer menos.`)]);
     },
     hoy: () => pon("Hoy", textoDia(R, hoy, hoy, google)),
     ayer: () => pon("Ayer", `Comió ${mac(llevas(R, masDias(hoy, -1)))} (lo marcado).`),
@@ -243,7 +248,7 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
     entreno() {
       const PL = planEntreno(R), sig = siguienteSesion(R);
       pon("Entreno", [`Fase: ${PL.F.n}. ${PL.F.lema}`, `Siguiente sesión, ${sig}: ${PL.sesiones[sig].map((e) => { const p = pauta(R, sig, e.n || e); return `${p.n} ${p.series.length}×${p.reps.join("-")}`; }).join("; ")}`, `Cinta: ${cinta(R).sub}.`,
-        ...sesiones(R).slice(-3).map((s) => `- ${s.fecha} ${s.nombre}: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg || ""}${x.kg ? "x" : ""}${x.reps}`).join(" ")}`).join("; ")}`)]);
+        ...sesiones(R).slice(-3).map((s) => `- ${s.fecha} ${s.nombre}${s.rutina ? " (por su cuenta, aparte del plan)" : ""}: ${s.ejercicios.map((e) => `${e.n} ${e.series.map((x) => `${x.kg || ""}${x.kg ? "x" : ""}${x.reps}${{ aprox: " calentando", baja: " bajando peso", extra: " extra" }[x.t] || ""}`).join(", ")}${e.nota ? ` (apuntó: ${e.nota})` : ""}`).join("; ")}`)]);
     },
     diario: () => pon("Cómo se ha encontrado", lista(R, "diario/").sort((a, b) => a.id.localeCompare(b.id)).slice(-5).map(({ id, ...x }) => `- ${id}: ${JSON.stringify(x)}`)),
     platos: () => pon("Platos", catalogo(R)),
@@ -266,7 +271,7 @@ export function preguntaNoche(R, d) {
   const entreno = en.some((e) => e.hecho) ? `El entreno está hecho.` : en.length ? "Tocaba entrenar y no lo veo apuntado." : "";
   return `${comida} ${entreno} ¿Qué has comido al final, cómo te has encontrado y qué tal has dormido?`.replace(/ +/g, " ");
 }
-export const quedaRepaso = (R, hoy) => !lista(R, "charla/").some((m) => m.modo === "semana" && m.fecha >= lunes(hoy));
+export const quedaRepaso = (R, hoy) => !repasada(R, hoy);
 export { quedan };
 
 // ── Lo que ordena la memoria ────────────────────────────────────────────────

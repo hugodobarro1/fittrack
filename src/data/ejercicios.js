@@ -111,14 +111,18 @@ export const FASES = {
   heavy: { n: "Heavy duty", series: ["aprox", "dura", "dura"], reps: [8, 12], pausa: 120, min: 40, ultimo: { pausa: 90 },
     lema: "Una serie de aproximación y dos duras. En las que ponga al fallo, hasta que no salga otra. En el resto, guárdate una." },
 };
-export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura", tope: "Al fallo" };
+export const TIPO_SERIE = { normal: "Serie", aprox: "Aproximación", dura: "Dura", tope: "Al fallo", baja: "Bajando peso", extra: "Extra" };
 
 // Cinta: de trotar y andar a ratos a trotar seguido. `dura` = sesiones de cada escalón; tiempos en minutos.
 const MAS = "2 series de 3 dominadas fáciles y 2 planchas de 30 a 60 segundos";
 // Qué peso se apunta en cada ejercicio, para que un número nunca sea ambiguo.
 const MANO = ["Press mancuernas", "Press inclinado mancuernas", "Aperturas mancuerna", "Press militar", "Elevaciones laterales", "Curl mancuernas", "Press francés", "Sentadilla mancuernas", "Sentadilla búlgara", "Zancadas"];
 const BARRA = ["Press banca", "Remo con barra", "Peso muerto rumano", "Hip Thrust"], UNA = ["Sentadilla copa", "Pullover mancuerna", "Remo mancuerna"];
-export const comoSePesa = (n) => (MANO.includes(n) ? "por mano" : BARRA.includes(n) ? "contando la barra" : UNA.includes(n) ? "la mancuerna" : "");
+// Los de la biblioteca lo dicen en el nombre: «con mancuernas», «con mancuerna» o «con barra».
+export const comoSePesa = (n) => (MANO.includes(n) || / con mancuernas$/.test(n) ? "por mano" : BARRA.includes(n) || / con barra$/.test(n) ? "contando la barra" : UNA.includes(n) || / con mancuerna$/.test(n) ? "la mancuerna" : "");
+// Lo que se aguanta un tiempo: su número son segundos, no repeticiones.
+const SEGUNDOS = ["Plancha", "Plancha lateral", "Plancha de oso", "Posición hueca", "Colgarse de la barra", "Pino contra la pared", "Sentadilla en la pared", "Saltos de tijera", "Rodillas arriba", "Paseo del granjero con mancuernas"];
+export const enSegundos = (n) => SEGUNDOS.includes(n);
 
 export const CINTA = {
   calienta: 5, suave: 4, andar: 5.2, trotar: 7,

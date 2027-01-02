@@ -2,9 +2,11 @@
 import { agenda, ahora, avisos, cinta, cintas, compra, ejercicio, eventos, horario, llevas, metaDia, pauta, planEntreno, recetas, sesiones, siguienteSesion, suplementosActivos, tareas, tocaCinta, tocaEntreno, tramoDe } from "./motor.js";
 import { cantidad } from "./nutricion.js";
 import { ALIMENTOS } from "../data/alimentos.js";
-import { ASALTO, comoSePesa, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
+import { otroPeso } from "./discos.js";
+import { puntua } from "./tipos.js";
+import { ASALTO, comoSePesa, enSegundos, TIPO_SERIE, WARMUP_STEPS } from "../data/ejercicios.js";
 import { cual, D } from "./dibujos.js";
-import { cual as figura } from "./figuras.js";
+import { cual as deSerie } from "./figuras.js";
 import { enPausa, vuelta } from "./pausa.js";
 import { teleOscura } from "./aspecto.js";
 import { val } from "./registros.js";
@@ -13,6 +15,8 @@ import { cocinar, comer, comprado, descomer, preparado, supl, tarea } from "./ha
 import * as E from "./entreno.js";
 import { aMin, cuando, deIso, DIAS, dow, iso, largo, masDias, minDe } from "./fecha.js";
 
+// Los de la biblioteca grande llevan su dibujo apuntado; están en la carpeta mas/.
+const figura = (n, R) => deSerie(n) || (R && ejercicio(R, n).f ? "mas/" + ejercicio(R, n).f : null);
 const DIBUJO = { evento: "calendario", google: "calendario", cocinar: "olla", preparar: "remojo", descongelar: "taper", tarea: "lapiz" };
 const peso = (s, bw) => (bw ? `${s.reps} repes` : s.kg === null ? `${s.reps} repes` : `${String(s.kg).replace(".", ",")} kg × ${s.reps}`);
 const sub = (i) => (i.tipo === "comida" ? `${i.slot}, ${Math.round(i.rac.m.kcal)} kcal${{ congelador: ". Está en el congelador", nevera: ". Está en la nevera", cocinar: ". Hay que cocinarlo" }[i.de] || ""}` : i.tipo === "entreno" || i.tipo === "cocinar" ? i.sub || (i.min ? `${i.min} min` : "") : i.lugar || i.dosis || "");
@@ -71,7 +75,7 @@ function paseEntreno(R, hoy) {
   let f = hoy; if (hecho) f = masDias(f, 1);
   for (let i = 0; i < 14 && !tocaEntreno(R, f); i++) f = masDias(f, 1);
   const l = P.sesiones[S].map((x) => x.n || x);
-  return { t: "entreno", cuando: cuando(f, hoy).replace(/^./, (x) => x.toUpperCase()), hecho, n: S, sub: `Unos ${P.F.min} min. ${P.F.lema}`, fig: figura(l[0]), hacer: f === hoy ? { que: "empezar", n: S } : null, l: l.map((n) => ({ n, texto: `${pauta(R, S, n).series.length} series, ${peso(E.sugiere(R, n, 1, S), ejercicio(R, n).bw)}` })) };
+  return { t: "entreno", cuando: cuando(f, hoy).replace(/^./, (x) => x.toUpperCase()), hecho, n: S, sub: `Unos ${P.F.min} min. ${P.F.lema}`, fig: figura(l[0], R), hacer: f === hoy ? { que: "empezar", n: S } : null, l: l.map((n) => ({ n, texto: `${pauta(R, S, n).series.length} series, ${peso(E.sugiere(R, n, 1, S), ejercicio(R, n).bw)}` })) };
 }
 const paseCurso = (c) => ({ t: "entreno", cuando: "Entreno en curso", n: c.modo === "cinta" ? "Cinta" : c.sesion, sub: c.modo === "cinta" ? `${c.n}. ${c.total}` : c.voy, fig: c.fig || null, dib: c.dib, l: [], hacer: { que: "abre" }, boton: "Abrir" });
 function actual(R, v) {
@@ -86,22 +90,22 @@ const segs = (hasta, ahora) => Math.max(0, Math.ceil((hasta - ahora) / 1000)), m
 function vivoVa(R, v, ahora) {
   const a = actual(R, v), e = a.e, L = ejercicio(R, e.n), P = pauta(R, v.nombre, e.n), g = a.si < 0 ? {} : E.sugiere(R, e.n, a.si), alguna = v.ejercicios.some(hechas), fin = v.ejercicios.every((x) => hechas(x) === x.series.length);
   const veci = (i) => (v.ejercicios[i] ? { n: v.ejercicios[i].n, hacer: { que: "ej", a: i } } : null), nueva = ahora - v.ini < 5000 && !alguna && !v.cal;
-  const o = { sesion: v.nombre, nueva, avance: v.ejercicios.map((x, i) => ({ s: x.series.length, h: hechas(x), va: i === a.ej })), n: e.n, fig: figura(e.n), voy: a.si < 0 ? e.n : `${e.n}, serie ${a.si + 1} de ${e.series.length}` };
+  const o = { sesion: v.nombre, nueva, avance: v.ejercicios.map((x, i) => ({ s: x.series.length, h: hechas(x), va: i === a.ej })), n: e.n, fig: figura(e.n, R), voy: a.si < 0 ? e.n : `${e.n}, serie ${a.si + 1} de ${e.series.length}` };
   if (fin) {
     const kg = v.ejercicios.reduce((t, x) => t + x.series.reduce((b, s) => b + (s.kg || 0) * s.reps, 0), 0);
-    return { ...o, paso: "fin", voy: "Terminado, falta guardarlo", cifras: [[Math.max(1, Math.round((ahora - v.ini) / 6e4)), "min"], [v.ejercicios.reduce((t, x) => t + hechas(x), 0), "series"], ...(kg > 0 ? [[Math.round(kg), "kg movidos"]] : [])], l: v.ejercicios.map((x) => ({ n: x.n, fig: figura(x.n), texto: x.series.map((s) => breve(s, ejercicio(R, x.n).bw)).join(", ") })) };
+    return { ...o, paso: "fin", voy: "Terminado, falta guardarlo", cifras: [[Math.max(1, Math.round((ahora - v.ini) / 6e4)), "min"], [v.ejercicios.reduce((t, x) => t + hechas(x), 0), "series"], ...(kg > 0 ? [[Math.round(kg), "kg movidos"]] : [])], l: v.ejercicios.map((x) => ({ n: x.n, fig: figura(x.n, R), texto: x.series.map((s) => breve(s, ejercicio(R, x.n).bw)).join(", ") })) };
   }
   if (!v.cal && !alguna) {
     const i = v.asalto?.i ?? 0, p = WARMUP_STEPS[i], s = WARMUP_STEPS[i + 1];
     return { ...o, paso: "calienta", voy: "Calentando", i, de: WARMUP_STEPS.length, que: p.name, dura: p.duration, truco: p.cues[0], quedan: v.asalto ? segs(v.asalto.fin, ahora) : ASALTO[0], quieto: !v.asalto, luego: s ? `Luego, ${s.name.toLowerCase()}` : `Empiezas con ${v.ejercicios[0].n.toLowerCase()}`, ultimo: !s };
   }
   if (v.descanso > ahora && a.si >= 0) {
-    const h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], pide = h && h.t !== "aprox" && !pauta(R, v.nombre, v.ejercicios[v.hecha[0]].n).fijo, kg = e.series[a.si].kg ?? g.kg;
-    return { ...o, paso: "descansa", descansa: segs(v.descanso, ahora), total: Math.round((v.total || 90000) / 1000), pide, rir: h?.rir ?? null, corrige: !!h, luego: `Serie ${a.si + 1} de ${e.series.length}${kg ? `, ${String(kg).replace(".", ",")} kg` : ""}${g.reps ? ` × ${g.reps}` : ""}`, por: (h?.rir !== undefined && v.hecha[0] === a.ej && g.por) || "" };
+    const h = v.hecha && v.ejercicios[v.hecha[0]]?.series[v.hecha[1]], pide = h && puntua(h) && !pauta(R, v.nombre, v.ejercicios[v.hecha[0]].n).fijo, kg = e.series[a.si].kg ?? g.kg;
+    return { ...o, paso: "descansa", descansa: segs(v.descanso, ahora), total: Math.round((v.total || 90000) / 1000), pide, rir: h?.rir ?? null, corrige: !!h, luego: `Serie ${a.si + 1} de ${e.series.length}${kg ? `, ${String(kg).replace(".", ",")} kg` : ""}${e.series[a.si].reps ?? g.reps ? ` × ${e.series[a.si].reps ?? g.reps}` : ""}`, por: (h?.rir !== undefined && v.hecha[0] === a.ej && g.por) || "" };
   }
   if (a.si < 0) return { ...o, paso: "hecho", sub: `Hecho: ${e.series.map((s) => breve(s, L.bw)).join(", ")}`, antes: veci(a.ej - 1), despues: veci(a.ej + 1), falta: v.ejercicios.findIndex((x) => hechas(x) < x.series.length) };
-  const ult = E.ultimaVez(R, e.n), u = ult?.[Math.min(a.si, ult.length - 1)], tipo = TIPO_SERIE[e.series[a.si].t] === "Serie" ? "" : `, ${TIPO_SERIE[e.series[a.si].t].toLowerCase()}`, s = e.series[a.si];
-  return { ...o, paso: "serie", num: a.ej + 1, si: a.si, sub: `Serie ${a.si + 1} de ${e.series.length}${tipo}. ${u ? `La última vez, ${breve(u, L.bw)}${L.bw ? " repeticiones" : ""}` : `Busca entre ${P.reps[0]} y ${P.reps[1]} repeticiones`}`, por: g.por && s.kg === null && s.reps === null ? g.por : "", sube: !!g.sube, kg: a.bw ? null : a.kg, reps: a.reps, pesa: `kg ${comoSePesa(e.n)}`.trim(), unidad: e.n === "Plancha" ? "segundos" : "repes", truco: P.nota || L.cues[a.si % (L.cues.length || 1)] || "", antes: veci(a.ej - 1), despues: veci(a.ej + 1) };
+  const u = E.laAnterior(R, e, a.si), tipo = TIPO_SERIE[e.series[a.si].t] === "Serie" ? "" : `, ${TIPO_SERIE[e.series[a.si].t].toLowerCase()}`, s = e.series[a.si];
+  return { ...o, paso: "serie", num: a.ej + 1, si: a.si, sub: `Serie ${a.si + 1} de ${e.series.length}${tipo}. ${u ? `La última vez, ${breve(u, L.bw)}${L.bw ? " repeticiones" : ""}` : E.queBusca(e.series[a.si].t, P)}`, por: g.por && s.kg === null && s.reps === null ? g.por : "", sube: !!g.sube, kg: a.bw ? null : a.kg, reps: a.reps, pesa: `kg ${comoSePesa(e.n)}`.trim(), unidad: enSegundos(e.n) ? "segundos" : "repes", truco: P.nota || L.cues[a.si % (L.cues.length || 1)] || "", antes: veci(a.ej - 1), despues: veci(a.ej + 1) };
 }
 function cintaVa(c, ahora) {
   const x = tramoDe(c, ahora), T = c.tramos[x.i], s = c.tramos[x.i + 1], corre = T.t === "corre";
@@ -147,7 +151,7 @@ export function haceTele(R, h, ahora = Date.now()) {
     const a = actual(R, v);
     if (a.si < 0 || (h.si !== undefined && (h.si !== a.si || h.ej !== a.ej + 1))) return null; // otro aparato ya la marcó
     if (h.que === "hecha") return E.serie(R, a.ej, a.si, { ok: true, kg: a.kg, reps: a.reps });
-    const paso = h.que === "reps" && a.e.n === "Plancha" ? 5 : 1, x = Math.max(0, a[h.que] + (h.mas > 0 ? paso : -paso));
+    const paso = h.que === "reps" && enSegundos(a.e.n) ? 5 : 1, x = h.que === "kg" ? otroPeso(R, a.e.n, a.kg, h.mas > 0) : Math.max(0, a.reps + (h.mas > 0 ? paso : -paso));
     return E.serie(R, a.ej, a.si, { [h.que]: x });
   }
   if (c && h.que === "pausa") return E.pausaCinta(R);

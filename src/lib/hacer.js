@@ -4,7 +4,8 @@ import { lista, nuevoId, val } from "./registros.js";
 import { cajonLibre, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, sacaRacion, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { iso, masDias } from "./fecha.js";
-import { perfil } from "./nutricion.js";
+import { KCAL_MIN, perfil } from "./nutricion.js";
+import { llano } from "./agentes.js";
 
 const hoy = () => iso(new Date());
 const gasta = (R, ing, por = 1) => Object.fromEntries(Object.entries(ing).map(([i, g]) => ["despensa/" + i, { g: Math.max(0, despensa(R, i) - g * por) }]));
@@ -22,6 +23,24 @@ export const FUERA = {
   grande: { n: "Grande", dicho: "Dos platos y postre, pizza, hamburguesa", m: { kcal: 1300, p: 50, c: 135, g: 62, fib: 8 } },
 };
 export const fuera = (R, f, slot, tam) => ({ [`comido/${f}/${slot}`]: { n: `${slot} fuera`, fuera: tam, m: FUERA[tam].m } });
+// Algo que no estaba en el menú: suelto, o en el sitio de una comida si aún no está marcada. x: { n, kcal, p, c, g… }, solo con lo que se sabe.
+export function otraCosa(R, f, { n, ...m }, slot) {
+  if (!slot) return { [`extra/${f}/${nuevoId()}`]: { n, ...m } };
+  return val(R, `comido/${f}/${slot}`) ? null : { [`comido/${f}/${slot}`]: { n, m } };
+}
+// Lo mismo para leer las dos formas: { k, f, slot?, n, kcal, p… }, o null si es un plato del menú o una comida fuera a ojo.
+export function suelto(R, k) {
+  const v = val(R, k), [que, f, x] = k.split("/");
+  return !v || !["extra", "comido"].includes(que) || (que === "comido" && (v.r || v.fuera || !v.n || !v.m)) ? null : { ...(que === "extra" ? v : { ...v.m, n: v.n, slot: x }), k, f };
+}
+export const cambiaSuelto = (R, k, { n, ...m }) => ({ [k]: k.startsWith("extra/") ? { n, ...m } : { n, m } });
+// Lo de siempre: lo último que comió fuera del menú, sin repetir. Los ceros de antes eran casillas vacías: no se copian.
+export function deSiempre(R, max = 6) {
+  const ya = new Set(), nada = (x) => !x.kcal && ["p", "c", "g", "fib"].every((m) => x[m] === 0);
+  return Object.keys(R).filter((k) => /^(extra|comido)\//.test(k)).map((k) => suelto(R, k)).filter((x) => x && typeof x.n === "string" && Number.isFinite(x.kcal) && !nada(x))
+    .sort((a, b) => b.f.localeCompare(a.f) || R[b.k].t - R[a.k].t)
+    .filter((x) => { const n = llano(x.n.trim()).replace(/\s+/g, " "); return n && !ya.has(n) && ya.add(n); }).slice(0, max).map(({ k, f, slot, ...x }) => x);
+}
 export function descomer(R, f, slot) {
   const c = val(R, `comido/${f}/${slot}`);
   if (!c?.r) return { [`comido/${f}/${slot}`]: null }; // comió fuera u otra cosa: no hay nada que devolver
@@ -120,8 +139,12 @@ export function gusta(R, id, que) { // que: fav | vetadas
   const g = { fav: [], vetadas: [], ...val(R, "cfg/gustos", {}) }, otro = que === "fav" ? "vetadas" : "fav";
   return ({ "cfg/gustos": { ...g, [que]: g[que].includes(id) ? g[que].filter((x) => x !== id) : [...g[que], id], [otro]: g[otro].filter((x) => x !== id) } });
 }
-export const pesar = (R, kg, cintura) => ({ ["peso/" + hoy()]: { kg, ...(cintura ? { cintura } : {}) } });
-export const ajustar = (R, paso) => { const p = perfil(R); return ({ "cfg/perfil": { ...p, ajuste: p.ajuste + paso, ajusteFecha: hoy() } }); };
+// Sin decir nada de la cintura se queda la que ya hubiera ese día; con `null` se quita. `de`: el día que tenía, si se cambia de día.
+export function pesar(R, kg, cintura, f = hoy(), de = f) {
+  const c = cintura === undefined ? val(R, "peso/" + f, {}).cintura : cintura;
+  return { ...(de !== f ? { ["peso/" + de]: null } : {}), ["peso/" + f]: { kg, ...(c ? { cintura: c } : {}) } };
+}
+export const ajustar = (R, paso) => { const p = perfil(R), k = val(R, "cfg/nutricion", {}).kcal; return ({ "cfg/perfil": { ...p, ajuste: Math.max(p.ajuste, k ? KCAL_MIN - k : -Infinity) + paso, ajusteFecha: hoy() } }); };
 
 const plan = (R, x) => ({ "cfg/entreno": { ...val(R, "cfg/entreno", {}), ...x } });
 export const subeFase = (R, id) => plan(R, { oks: { ...val(R, "cfg/entreno", {}).oks, [id]: planEntreno(R).total } });

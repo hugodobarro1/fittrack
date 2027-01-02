@@ -1,7 +1,7 @@
 // La pausa: con `cfg/pausa` puesta no hay comidas, entrenos, compra ni avisos del plan. La agenda y las tareas siguen.
 //   { on, desde, hasta, cero, inicio, hist: [[desde, hasta]] }   `hasta` = primer día activo (o nada, sin fecha).
 // Todo se deduce de las fechas: al llegar `hasta` la app sigue sola, sin que nadie tenga que escribir nada.
-import { lista, val } from "./registros.js";
+import { lista, suya, val } from "./registros.js";
 import { difDias } from "./fecha.js";
 
 const lee = (R) => val(R, "cfg/pausa", {});
@@ -23,7 +23,7 @@ export function pausa(R, hoy, hasta = null) {
   if (hasta && hasta <= hoy) hasta = null;
   if (c.on && enPausa(R, hoy)) return { "cfg/pausa": { ...c, hasta } };
   if (c.on) c = cierra(c, c.hasta);
-  const hechos = [...lista(R, "sesion/"), ...lista(R, "cinta/")].filter((x) => x.fecha >= (c.inicio || "")).length;
+  const hechos = [...lista(R, "sesion/"), ...lista(R, "cinta/")].filter((x) => suya(x) && x.fecha >= (c.inicio || "")).length;
   return { "cfg/pausa": { on: true, desde: hoy, hasta, cero: hechos < 3, inicio: c.inicio || null, hist: c.hist || [] } };
 }
 export function reanuda(R, hoy) { const c = lee(R); return c.on ? { "cfg/pausa": cierra(c, enPausa(R, hoy) ? hoy : c.hasta) } : null; }

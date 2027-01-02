@@ -3,7 +3,7 @@
 import { SLOTS } from "../data/recetas.js";
 import { comidos, sesiones, cintas, horario, tocaCinta, tocaEntreno } from "./motor.js";
 import { enPausa, inicio } from "./pausa.js";
-import { lista, val } from "./registros.js";
+import { lista, suya, val } from "./registros.js";
 import { aMin, lunes, masDias, minDe } from "./fecha.js";
 
 // Marcas del entrenador (29 dic 2026): seguidas y completas, o 5 con lastre.
@@ -14,7 +14,7 @@ export const NIVELES = [
   { n: "Maestro", semanas: 32, dom: 15, lastre: 20 },
   { n: "Leyenda", semanas: 48, dom: 20, lastre: 35 },
 ];
-const hechosDe = (R) => new Set([...sesiones(R), ...cintas(R)].map((x) => x.fecha));
+const hechosDe = (R) => new Set([...sesiones(R).filter(suya), ...cintas(R)].map((x) => x.fecha));
 const comidas = (R, f) => Object.keys(comidos(R, f)).length;
 
 // Una semana cuenta con casi todo el entreno (5 de 6) y 8 de cada 10 comidas. Con pausa por medio, solo se miran los días activos;
@@ -37,7 +37,7 @@ export const semanas = (R) => lista(R, CLAVE).length;
 
 export function dominadas(R) { // la mejor serie, sin lastre y con él
   let sin = 0; const con = [];
-  for (const s of sesiones(R)) for (const e of s.ejercicios || []) if (e.n === "Dominadas") for (const x of e.series) { if (x.kg > 0) { if (x.reps >= 5) con.push(x.kg); } else sin = Math.max(sin, x.reps || 0); }
+  for (const s of sesiones(R)) if (suya(s)) for (const e of s.ejercicios || []) if (e.n === "Dominadas") for (const x of e.series) { if (x.kg > 0) { if (x.reps >= 5) con.push(x.kg); } else sin = Math.max(sin, x.reps || 0); }
   return { sin, lastre: Math.max(0, ...con) };
 }
 const cumple = (N, w, d) => w >= N.semanas && (!N.dom || d.sin >= N.dom || (N.lastre && d.lastre >= N.lastre));

@@ -243,3 +243,10 @@ html.oscuro:not(.pelea){color-scheme:dark;background:#0b0b0b;--fondo:#0b0b0b;--s
 .subs button i{position:absolute;top:10px;right:-9px;width:7px;height:7px;border-radius:50%;background:var(--ojo)}
 .cualsem{display:flex;justify-content:space-between;align-items:center;margin:14px 20px 0}.cualsem b{font-weight:550}.cualsem .enlace{margin:0}
 .dia1 .menu{margin-top:10px}.nueva1 .ancho{margin:4px 0 14px}.movil main>.creditos{margin:24px 20px 0}
+/* La frase del día va en el hueco que ya había bajo la escalera: la página no crece. */
+.movil main>section.notadia{margin-top:2px}.notadia p{font-size:14.5px;line-height:20px}.movil main>.notadia+.ahora{margin-top:12px}
+.movil .avisos li:has(.plan1){display:flex;align-items:center;gap:10px}.movil .avisos li:has(.plan1) .flecha{display:none}.movil .avisos .plan1{width:auto;flex:none;min-height:44px;padding:8px 14px;white-space:nowrap;border:1px solid var(--tinta);border-radius:99px;justify-content:center;font-size:15px}
+.sinenviar{margin:12px 20px -10px;font-size:13px;color:var(--flojo)}
+.saluda button small{float:right;color:var(--flojo);font-size:13px}.saluda.otra1{margin:0}
+.loqueven{margin:12px 0}.loqueven details{border-top:1px solid var(--borde);padding:12px 0}.loqueven summary{font-weight:500;min-height:24px;cursor:pointer}.loqueven p{font-size:14px;line-height:1.45;margin-top:8px;overflow-wrap:anywhere}
+.charla .cab .redondo+.cierra{margin-left:0}

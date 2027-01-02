@@ -4,6 +4,7 @@ import { createMcpHandler, fromJsonSchema, McpServer } from "@modelcontextprotoc
 import { readFileSync } from "node:fs";
 import { casaDe, escribeCasa, leeCasa } from "./servidor-casa.js";
 import { contexto, HERRAMIENTAS, usa } from "./claude-casa.js";
+import "../data/catalogo.js"; // la biblioteca grande de ejercicios
 import { eventosDe, pendientesGoogle } from "./servidor-google.js";
 import { deshace, hechos } from "./hecho.js";
 import { propon } from "./servidor-plan.js";

@@ -11,6 +11,8 @@ export const reanuda = con(P.reanuda);
 export const comer = con(H.comer);
 export const descomer = con(H.descomer);
 export const fuera = con(H.fuera);
+export const otraCosa = con(H.otraCosa); // undefined si esa comida ya está marcada
+export const cambiaSuelto = con(H.cambiaSuelto);
 export const cocinar = con(H.cocinar);
 export const descongela = con(H.descongela);
 export const congela = con(H.congela);
@@ -36,10 +38,22 @@ export const fasePronto = con(H.fasePronto);
 export const mueveEntreno = (f) => { const { d, c } = H.mueveEntreno(estado(), f); return { d, antes: escribe(c) }; };
 
 // ── Entreno en vivo: un solo registro que comparten el móvil y la tele ──────
-export { conPlanos, mejor, records, reta, sugiere, ultimaVez } from "./entreno.js";
+export { bate, calentar, conPlanos, grupo, laAnterior, luegoDe, marcas, mejor, notaAnterior, queBusca, records, reta, sugiere, ultimaVez } from "./entreno.js";
 export const nuevoEjercicio = (n, sesion) => E.nuevoEjercicio(estado(), n, sesion);
+export const empiezaRutina = con(E.empiezaRutina);
+export const empiezaLibre = con(E.empiezaLibre);
+export const anade = con(E.anade);
 export const empieza = (nombre) => escribe(E.empieza(estado(), nombre));
 export const vivo = (fn) => escribe({ vivo: fn(structuredClone(val(estado(), "vivo"))) });
+export const corrige = con(E.corrige);
+export const quitaSerie = con(E.quitaSerie);
+export const bajaPeso = con(E.bajaPeso);
+export const otraSerie = con(E.otraSerie);
+export const ponCalentar = con(E.ponCalentar);
+export const junta = con(E.junta);
+export const anota = con(E.anota);
+export const ponPausa = con(E.ponPausa);
+export const alarga = con(E.alarga);
 export const serie = (ei, si, dato) => escribe(E.serie(estado(), ei, si, dato));
 export const empiezaCinta = () => escribe(E.empiezaCinta(estado()));
 export const pausaCinta = () => escribe(E.pausaCinta(estado()));
