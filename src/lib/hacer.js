@@ -1,14 +1,16 @@
 // Lo que se puede hacer en la casa. Cada función recibe los registros y devuelve lo que cambia, con todo lo que arrastra.
 // Las usan la app (acciones.js) y el servidor, que es donde trabaja Claude.
 import { lista, nuevoId, val } from "./registros.js";
-import { cajonLibre, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, sacaRacion, suplementosActivos, tandas, menu } from "./motor.js";
+import { cajonLibre, compra, congelador, despensa, planEntreno, prever, tocaEntreno, raciones, recetas, sacaRacion, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { iso, masDias } from "./fecha.js";
-import { KCAL_MIN, perfil } from "./nutricion.js";
+import { cantidad, KCAL_MIN, perfil } from "./nutricion.js";
 import { llano } from "./agentes.js";
+import { alimentoDe, seAcaba } from "./despensa.js";
 
 const hoy = () => iso(new Date());
-const gasta = (R, ing, por = 1) => Object.fromEntries(Object.entries(ing).map(([i, g]) => ["despensa/" + i, { g: Math.max(0, despensa(R, i) - g * por) }]));
+const hay = (R, i, g) => ({ ["despensa/" + i]: { ...val(R, "despensa/" + i), g: Math.max(0, g) } }); // conserva el día que se compró
+const gasta = (R, ing, por = 1) => Object.assign({}, ...Object.entries(ing).map(([i, g]) => hay(R, i, despensa(R, i) - g * por)));
 
 export function comer(R, f, slot) {
   const x = raciones(R, f)[slot], de = prever(R, hoy()).plan[f]?.[slot];
@@ -47,7 +49,7 @@ export function descomer(R, f, slot) {
   const r = recetas(R)[c.r];
   const out = { [`comido/${f}/${slot}`]: null };
   const x = raciones(R, f)[slot];
-  if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) out["despensa/" + i] = { g: despensa(R, i) + g };
+  if (x?.id === c.r) for (const [i, g] of Object.entries(x.dia)) Object.assign(out, hay(R, i, despensa(R, i) + g));
   if (r?.tanda) { const t = lista(R, "tanda/").find((t) => t.r === c.r); if (t) { const { id, ...v } = t; out["tanda/" + id] = !x?.media ? { ...v, quedan: v.quedan + 1 } : v.medio ? { ...v, medio: undefined } : { ...v, quedan: v.quedan + 1, medio: true }; } }
   return out;
 }
@@ -106,10 +108,27 @@ export function ajustaTanda(R, rid, sitio, n) {
   const t = tandas(R).find((t) => t.r === rid && t.sitio === sitio);
   if (t) { const { id, ...v } = t; return ({ ["tanda/" + id]: { ...v, quedan: v.quedan + n } }); }
 }
-export function comprado(R, x) {
-  if (x.mano) { const { id, ...v } = lista(R, "compra/").find((c) => c.id === x.id); return ({ ["compra/" + id]: { ...v, ok: hoy() } }); }
-  if (x.clave.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === x.id); return ({ "cfg/suplementos": { ...val(R, "cfg/suplementos", {}), [x.id]: { on: true, stock: (s.stock || 0) + s.env } } }); }
-  return ({ ["despensa/" + x.id]: { g: despensa(R, x.id) + x.env * ALIMENTOS[x.id].env.g } });
+// Lo marcado hoy en la compra se queda apuntado en `cesta`, para poder devolverlo a la lista. g: lo que sumó.
+const enCesta = (R, x, g, texto) => { const c = val(R, "cesta"); return { cesta: { f: hoy(), l: [...(c?.f === hoy() ? c.l : []), { k: x.clave, id: x.id, n: x.n, g, ...(texto ? { texto } : {}), ...(x.mano ? { mano: true } : {}) }] } }; };
+export const cesta = (R) => { const c = val(R, "cesta"); return c?.f === hoy() ? c.l : []; };
+// `g`: lo que trae de verdad, si no es el envase de siempre.
+export function comprado(R, x, g = x.env * ALIMENTOS[x.id]?.env.g) {
+  if (x.mano) { const { id, ...v } = lista(R, "compra/").find((c) => c.id === x.id); return { ["compra/" + id]: { ...v, ok: hoy() }, ...enCesta(R, x, 0) }; }
+  if (x.clave.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === x.id); return { "cfg/suplementos": { ...val(R, "cfg/suplementos", {}), [x.id]: { on: true, stock: (s.stock || 0) + s.env } }, ...enCesta(R, x, s.env) }; }
+  return { ["despensa/" + x.id]: { g: despensa(R, x.id) + g, f: hoy() }, ...enCesta(R, x, g, cantidad(x.id, g)) };
+}
+// Ya lo había en casa: lo que pide el menú, en envases enteros, para que no vuelva a salir a los dos días.
+export function yaTengo(R, x) {
+  const e = ALIMENTOS[x.id].env.g, antes = despensa(R, x.id), g = Math.max(antes, Math.ceil(x.g / e) * e);
+  return { ["despensa/" + x.id]: { g }, ...enCesta(R, x, g - antes, "ya lo tenías") };
+}
+export function devuelve(R, i) {
+  const l = cesta(R), y = l[i], c = { cesta: { f: hoy(), l: l.filter((_, k) => k !== i) } };
+  if (!y) return null;
+  if (y.mano) { const v = val(R, "compra/" + y.id); if (v) c["compra/" + y.id] = { ...v, ok: undefined }; }
+  else if (y.k.startsWith("s:")) { const o = val(R, "cfg/suplementos", {}); c["cfg/suplementos"] = { ...o, [y.id]: { on: true, stock: Math.max(0, (o[y.id]?.stock || 0) - y.g) } }; }
+  else Object.assign(c, hay(R, y.id, despensa(R, y.id) - y.g));
+  return c;
 }
 // Ha llegado el pedido del súper: cada cosa a la despensa con los gramos que se pidieron, y fuera de la lista.
 export function llega(R) {
@@ -118,11 +137,20 @@ export function llega(R) {
     const id = k.slice(2);
     if (k.startsWith("m:")) { const v = val(R, "compra/" + id); if (v) c["compra/" + id] = { ...v, ok: hoy() }; }
     else if (k.startsWith("s:")) { const s = suplementosActivos(R).find((s) => s.id === id); if (s) c["cfg/suplementos"] = { ...(c["cfg/suplementos"] || val(R, "cfg/suplementos", {})), [id]: { on: true, stock: (s.stock || 0) + s.env } }; }
-    else if (ALIMENTOS[id]) c["despensa/" + id] = { g: despensa(R, id) + (g || ALIMENTOS[id].env.g) };
+    else if (ALIMENTOS[id]) c["despensa/" + id] = { g: despensa(R, id) + (g || ALIMENTOS[id].env.g), f: hoy() };
   }
   return c;
 }
-export const apuntaCompra = (R, cosas) => (Object.fromEntries(cosas.map((n) => ["compra/" + nuevoId(), { n }])));
+// Apunta cosas en la lista. Lo que dice que se ha acabado pone a cero lo que hay en casa; lo que ya está en la lista no se repite.
+export function apuntaCompra(R, cosas, acabado = false) {
+  const c = {}, S = () => ({ ...R, ...Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { v, t: Date.now() }])) });
+  for (const t of cosas) for (const n of seAcaba(t) || [t]) {
+    const id = alimentoDe(n);
+    if (id && (acabado || seAcaba(t)) && despensa(R, id)) c["despensa/" + id] = { g: 0 };
+    if (!compra(S(), hoy()).some((x) => llano(x.n) === llano(n) || (!x.mano && x.id === id && !/\d/.test(n)))) c["compra/" + nuevoId()] = { n };
+  }
+  return Object.keys(c).length ? c : null;
+}
 export function supl(R, f, id) {
   const k = `supl/${f}/${id}`, ya = val(R, k), s = suplementosActivos(R).find((s) => s.id === id), c = { [k]: ya ? null : { ok: 1 } };
   if (s?.stock !== null && s) c["cfg/suplementos"] = { ...val(R, "cfg/suplementos", {}), [id]: { on: true, stock: Math.max(0, s.stock + (ya ? 1 : -1)) } };

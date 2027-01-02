@@ -1,5 +1,5 @@
 // Qué avisos tocan hoy y a qué hora. Función pura: el servidor la mira cada cuarto de hora y manda lo que falte.
-import { agenda, bajo, compra, horario, repasada } from "./motor.js";
+import { agenda, bajo, compra, horario, repasada, sacarFresco } from "./motor.js";
 import { enPausa, faltaVolver, vuelta } from "./pausa.js";
 import { lista, val } from "./registros.js";
 import { aHora, aMin, cuando, dow, iso, masDias, minDe } from "./fecha.js";
@@ -26,6 +26,8 @@ export function delDia(R, d, google = []) {
   if (en && aMin(en.hora) - aMin(h.despertar) > 90) pon("entreno", "entreno", aMin(en.hora) - 15, `En 15 minutos, ${bajo(en.n)}`, corto(en), "entreno");
   for (const c of it.filter((i) => i.tipo === "cocinar")) pon("cocina", c.k, aMin(c.hora) - 15, c.n, `${c.c.base ? "" : `${c.c.raciones} raciones, `}${c.min} min`, "comida");
   for (const c of it.filter((i) => ["descongelar", "preparar"].includes(i.tipo) && !i.hecho)) pon("cocina", c.k, aMin(c.hora), c.n, "Para mañana", "hoy");
+  const saca = sacarFresco(R, hoy);
+  if (saca.length) pon("cocina", "sacar", 21 * 60, `Saca del congelador: ${varios(saca)}`, "A la nevera esta noche, para mañana", "hoy");
   const man = lst.filter((x) => x.para === masDias(hoy, 1));
   if (man.length && !(faltan > 1)) pon("compra", "compra", 18 * 60, man.length === 1 ? `Te falta ${bajo(man[0].n)} para mañana` : `Te faltan ${man.length} cosas para mañana`, varios(man.map((x) => x.n), 5), "compra");
   const ch = lista(R, "charla/"), ya = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);

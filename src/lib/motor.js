@@ -7,6 +7,7 @@ import { CINTA, enSegundos, EXERCISE_LIBRARY, FASES, WORKOUT_TEMPLATES } from ".
 import { puntua } from "./tipos.js";
 import { delCatalogo } from "./catalogo.js";
 import { val, lista, suya } from "./registros.js";
+import { aSacar, congelar, envases, pasilloDe } from "./despensa.js";
 import { dichoQuiere, dichoReal, macros, suma, objetivos, tendencia, pesos } from "./nutricion.js";
 import { enPausa, faltaVolver, finPausa, inicio, mayor, vuelta } from "./pausa.js";
 import { masDias, difDias, dow, lunes, aMin, minDe, iso, cuando, deIso } from "./fecha.js";
@@ -229,8 +230,9 @@ export function necesidades(R, hoy, n = 7) {
   if (enPausa(R, hoy)) { const d = faltaVolver(R, hoy); if (d === null || d > 3) return { [BASES]: [] }; n += d; }
   const rs = recetas(R), { plan, cocinar } = prever(R, hoy, n + 3), need = {};
   const pide = (id, g, para, uso) => {
-    const x = (need[id] ||= { id, g: 0, para, usos: [] });
+    const x = (need[id] ||= { id, g: 0, para, usos: [], l: [] });
     x.g += g;
+    x.l.push([para, g, uso]);
     if (para < x.para) x.para = para;
     if (!x.usos.includes(uso)) x.usos.push(uso);
   };
@@ -260,17 +262,25 @@ const BASES = Symbol("bases");
 // Todo lo que toca cocinar: tandas que faltan y las bases caseras que necesitan.
 export const porCocinar = (R, hoy, prev = prever(R, hoy)) => [...necesidades(R, hoy)[BASES], ...prev.cocinar].sort((a, b) => a.dia.localeCompare(b.dia));
 
+// Lo pedido en el súper online cuenta como si ya estuviera: ni sale en la lista ni se avisa de que falta.
 export function compra(R, hoy) {
+  const pedido = new Map((val(R, "super/pedido")?.l || []).map((y) => [y.k, y.g || Infinity]));
   const auto = Object.values(necesidades(R, hoy)).map((x) => {
-    const a = ALIMENTOS[x.id], falta = x.g - despensa(R, x.id);
-    if (falta < Math.max(Math.min(8, x.g / 2), x.g * 0.06)) return null; // unos gramos no son un viaje al súper, salvo una especia que se ha acabado
-    const env = Math.ceil(falta / a.env.g);
-    return { ...x, clave: "a:" + x.id, n: a.n, pasillo: a.pasillo, falta, env, texto: env > 1 ? `${env} × ${a.env.n}` : a.env.n, euros: env * val(R, "precio/" + x.id, a.precio), color: a.color };
+    const a = ALIMENTOS[x.id], clave = "a:" + x.id, viene = pedido.get(clave) || 0, hay = despensa(R, x.id) + viene, falta = x.g - hay;
+    if (falta < Math.max(Math.min(8, x.g / 2), x.g * (viene ? 0.1 : 0.06))) return null; // unos gramos no son un viaje al súper, salvo una especia que se ha acabado
+    // `para` es el día en que lo que hay deja de llegar, no el primero en que se usa.
+    const l = x.l.sort((m, n) => m[0].localeCompare(n[0])), env = Math.ceil(falta / a.env.g);
+    let q = hay * 1.06, i = l.findIndex(([, g]) => (q -= g) < 0);
+    if (i < 0) i = l.length - 1;
+    const usos = [...new Set([...l.slice(i), ...l].map((y) => y[2]))], frio = congelar(x.id, [...new Set(l.slice(i).map((y) => y[0]))], hoy);
+    return { ...x, usos, para: l[i][0], clave, n: a.n, pasillo: a.pasillo, falta, env, frio, texto: envases(x.id, env), euros: env * val(R, "precio/" + x.id, a.precio), color: a.color };
   }).filter(Boolean);
-  const sup = enPausa(R, hoy) && !auto.length ? [] : suplementosActivos(R).filter((s) => s.stock !== null && s.stock <= 7).map((s) => ({ clave: "s:" + s.id, id: s.id, n: s.n, pasillo: "Suplementos", texto: s.stock ? `quedan ${s.stock} tomas` : "se ha acabado", para: masDias(hoy, Math.max(0, s.stock)), usos: [], euros: 0, color: "#cfd6dd" }));
-  const mano = lista(R, "compra/").filter((x) => !x.ok).map((x) => ({ ...x, clave: "m:" + x.id, pasillo: x.pasillo || "Otros", texto: x.cant || "", usos: [], euros: 0, color: "#c9cdd3", mano: true }));
+  const P = enPausa(R, hoy), sup = P && !auto.length ? [] : suplementosActivos(R).filter((s) => s.stock !== null && s.stock <= 7 && !pedido.has("s:" + s.id)).map((s) => ({ clave: "s:" + s.id, id: s.id, n: s.n, pasillo: "Suplementos", texto: s.stock ? `quedan ${s.stock} tomas` : "no te queda", para: masDias(P ? vuelta(R) || hoy : hoy, Math.max(0, s.stock)), usos: [], euros: 0, color: "#cfd6dd" }));
+  const mano = lista(R, "compra/").filter((x) => !x.ok && !pedido.has("m:" + x.id)).map((x) => ({ ...x, clave: "m:" + x.id, pasillo: x.pasillo || pasilloDe(x.n), texto: x.cant || "", usos: [], euros: 0, color: "#c9cdd3", mano: true }));
   return [...mano, ...auto, ...sup];
 }
+// Lo que esta noche hay que pasar del congelador a la nevera para mañana, de lo que se compró fresco.
+export const sacarFresco = (R, hoy) => (enPausa(R, masDias(hoy, 1)) ? [] : aSacar(R, necesidades(R, hoy, 2), masDias(hoy, 1)));
 
 // ── Suplementos ─────────────────────────────────────────────────────────────
 export function suplementosActivos(R) {
@@ -478,6 +488,7 @@ export function avisos(R, d, google = []) {
     pon(1, "falta", "compra", urge.length === 1 ? `Te falta ${bajo(urge[0].n)}` : `Te faltan ${urge.length} cosas para ${urge.some((x) => x.para === hoy) ? "hoy" : "mañana"}`,
       urge.length === 1 ? `Para ${bajo(usos[0] || "tu rutina")}` : urge.slice(0, 3).map((x) => x.n).join(", ") + (urge.length > 3 ? "…" : ""), { ir: "compra" });
   }
+  if (minDe(d) >= 19 * 60) for (const n of sacarFresco(R, hoy)) pon(1, "sacar-" + n, "descongelar", `Saca del congelador: ${n}`, "A la nevera esta noche, para mañana", { ir: "comida" });
   for (const c of pc.filter((c) => c.dia === man && rs[c.r].remojo && !val(R, `prep/${hoy}/${c.r}`)))
     pon(1, "remojo-" + c.r, "remojo", `Esta noche: ${bajo(rs[c.r].remojo)}`, `Mañana cocinas ${bajo(rs[c.r].n)}. Tócalo cuando estén en agua`, { remojo: c.r });
   for (const c of pc.filter((c) => difDias(hoy, c.dia) <= 2)) {

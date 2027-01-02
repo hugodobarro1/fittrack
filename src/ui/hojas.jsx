@@ -5,6 +5,7 @@ import Dibujo, { cual } from "./Dibujo.jsx";
 import { Extra } from "./Extra.jsx";
 import { useR, escribe, useLocal } from "../lib/store.js";
 import { interpreta } from "../lib/captura.js";
+import { seAcaba } from "../lib/despensa.js";
 import { nuevoId, val } from "../lib/registros.js";
 import { cantidad, pesoActual, pesos } from "../lib/nutricion.js";
 import { bajo, despensa, gustos, opciones, prever, quedan, raciones, recetas } from "../lib/motor.js";
@@ -22,6 +23,8 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
   const hoy = iso(new Date());
   const x = useMemo(() => {
     if (!t.trim()) return null;
+    const fin = seAcaba(t);
+    if (fin && (cambio.destino || "compra") === "compra") return { destino: "compra", cosas: fin, fin: true };
     const i = interpreta(t), destino = cambio.destino || i.destino;
     if (destino === "compra") return { destino, cosas: i.cosas || [i.n] };
     return { destino, n: i.n || t.trim(), fecha: i.fecha && i.fecha !== hoy ? i.fecha : fecha || i.fecha || hoy, hora: destino === "evento" ? i.hora || "12:00" : i.hora || null, rep: i.rep || null, ...cambio };
@@ -30,7 +33,7 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
   function guarda(e) {
     e?.preventDefault();
     if (!x) return;
-    if (x.destino === "compra") di(x.cosas.length > 1 ? `${x.cosas.length} cosas a la compra` : `${x.cosas[0]}, a la compra`, A.apuntaCompra(x.cosas));
+    if (x.destino === "compra") di(x.cosas.length > 1 ? `${x.cosas.length} cosas a la compra` : `${x.cosas[0]}, a la compra`, A.apuntaCompra(x.cosas, x.fin));
     else di(`${x.n}, ${cuando(x.fecha, hoy)}${x.hora ? ` a las ${x.hora}` : ""}`, escribe({ [`${x.destino}/${nuevoId()}`]: { n: x.n, fecha: x.fecha, hora: x.hora, rep: x.rep } }));
     cerrar();
   }

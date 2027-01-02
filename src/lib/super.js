@@ -184,4 +184,4 @@ export const enlace = (c) => `https://tienda.mercadona.es/?hoy=${encodeURICompon
 export const conApp = (c, sino) => `intent://carrito?t=${c.t}&l=${encodeURIComponent(pase(c))}#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=${encodeURIComponent(sino)};end`;
 
 // ── El pedido hecho ─────────────────────────────────────────────────────────
-export const pedidoDe = (c, fecha) => ({ "super/pedido": { t: c.t, fecha, total: c.total, l: c.lineas.filter((y) => y.n > 0).map((y) => ({ k: y.x.clave, n: y.x.n, g: Math.round((gramos(y.x, y.p) || 0) * y.n) })) } });
+export const pedidoDe = (c, fecha) => ({ "super/pedido": { t: c.t, fecha, total: c.total, l: c.lineas.filter((y) => y.n > 0).map((y) => ({ k: y.x.clave, n: y.x.n, g: Math.round((gramos(y.x, y.p) || ALIMENTOS[y.x.id]?.env.g || 0) * y.n) })) } });
