@@ -57,7 +57,7 @@
     // Lo que más escucha y lo último: lo más parecido a sus recomendaciones que Spotify deja ver
     function paraTi() {
       if (ti.mal) return '<p class="mg">Spotify no contesta ahora mismo.</p>';
-      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Spotify, y pulsa Entrar otra vez.</p>';
+      if (ti.falta) return '<p class="mg">Aquí saldrá lo que más escuchas y lo último que has puesto. Falta un permiso: en el móvil, entra en Ajustes, Spotify, y pulsa Dar permiso.</p>';
       if (!ti.mas.length && !ti.ultimo.length) return '<p class="mg">Spotify aún no tiene bastante historial tuyo.</p>';
       return (ti.mas.length ? '<div class="mf">' + b({ m: "pon", de: "mas", i: 0 }, tapa(ti.mas[0].img) + "<b>Lo que más escuchas</b><small>" + ti.mas.length + " canciones del último mes</small>", "f") + "</div>" : "") +
         mapa(ti.grupos.slice(0, 3), function (y, i) { return '<div class="mf">' + b({ m: "grupo", i: i }, tapa(y.img) + "<b" + (y.uri === x.ctx ? ' class="es"' : "") + ">" + e(y.n) + "</b><small>De lo que más escuchas</small>", "f") + "</div>"; }) +

@@ -14,14 +14,14 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
 export const VUELTA = "/api/spotify";
 
 // ── Entrar ──────────────────────────────────────────────────────────────────
-export async function entra(redis, id, cliente, o) {
+export async function entra(redis, id, cliente, o, app) {
   const k = "spot:" + id, a = await lee(redis, k), c = cliente || a?.c;
   if (!CLIENTE.test(c || "")) throw fallo("spotify-id");
   const estado = randomBytes(24).toString("hex"), ver = randomBytes(48).toString("base64url");
-  await redis.set("spot-e:" + h(estado), JSON.stringify({ id, ver, c, red: o + VUELTA }), { ex: 900 });
+  await redis.set("spot-e:" + h(estado), JSON.stringify({ id, ver, c, red: o + VUELTA, app: !!app }), { ex: 900 });
   const u = new URL(CUENTA + "/authorize");
   for (const [n, v] of Object.entries({ client_id: c, response_type: "code", redirect_uri: o + VUELTA, scope: PERMISOS, state: estado, code_challenge_method: "S256", code_challenge: createHash("sha256").update(ver).digest("base64url") })) u.searchParams.set(n, v);
-  return u.href;
+  return { ir: u.href, antes: a?.desde || 0 };
 }
 async function pideFicha(x) {
   let r;
@@ -34,18 +34,20 @@ async function pideFicha(x) {
 export async function vuelta(redis, q) {
   const k = "spot-e:" + h(q.get("state") || ""), e = await lee(redis, k);
   if (!e || !(await redis.del(k))) return pagina("Este enlace ya no vale", "Vuelve a la app y pulsa Conectar otra vez.", 400);
-  if (!q.get("code")) return pagina("No se ha conectado", "Le has dicho que no a Spotify, o ha fallado. Vuelve a la app y prueba otra vez.", 400);
+  const a1 = e.app ? "hoy://entra" : "/#hoy";
+  if (!q.get("code")) return pagina("No se ha conectado", "Le has dicho que no a Spotify, o ha fallado. Vuelve a la app y prueba otra vez.", 400, a1);
   let f;
-  try { f = await pideFicha({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: e.red, client_id: e.c, code_verifier: e.ver }); } catch (x) { console.error(x); return pagina("No se ha conectado", "Spotify no ha aceptado la entrada. Vuelve a la app y prueba otra vez.", 502); }
+  try { f = await pideFicha({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: e.red, client_id: e.c, code_verifier: e.ver }); } catch (x) { console.error(x); return pagina("No se ha conectado", "Spotify no ha aceptado la entrada. Vuelve a la app y prueba otra vez.", 502, a1); }
   const a = await lee(redis, "spot:" + e.id), casa = casaDe(e.id);
   await redis.set("spot:" + e.id, JSON.stringify({ auto: a?.auto || null, c: e.c, desde: Date.now(), ti: /user-top-read/.test(f.scope || ""), ...guardable(f) }));
   olvida(e.id);
   const R = await leeCasa(redis, casa);
   if (R) await escribeCasa(redis, casa, { "cfg/spotify": { si: true } }, R); // así lo saben todas tus pantallas
-  return pagina("Spotify conectado", "Ya puedes cerrar esto y volver a tu app.");
+  // De vuelta a la app sin tocar nada más. En Android se sale del navegador por hoy://; si no lo deja hacer solo, queda el botón.
+  return e.app ? pagina("Spotify conectado", "Volviendo a tu app…", 200, a1, true) : new Response(null, { status: 302, headers: { location: a1, "cache-control": "no-store" } });
 }
 const guardable = (f) => ({ a: f.access_token, hasta: Date.now() + (f.expires_in || 3600) * 1000, r: f.refresh_token });
-const pagina = (t, p, status = 200) => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;padding:24px;font:18px/1.45 system-ui,sans-serif;color:#0b0b0b;background:#fff}h1{font-size:34px;line-height:1.05;letter-spacing:-.03em;margin:0 0 8px}a{display:block;margin-top:24px;background:#0b0b0b;color:#fff;border-radius:99px;padding:16px;text-align:center;text-decoration:none;font-weight:600}</style><h1>${t}</h1><p>${p}</p><a href="/#hoy">Volver a Hoy</a></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
+const pagina = (t, p, status = 200, a = "/#hoy", sola = false) => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${sola ? `<meta http-equiv="refresh" content="0;url=${a}">` : ""}<title>${t}</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;padding:24px;font:18px/1.45 system-ui,sans-serif;color:#0b0b0b;background:#fff}h1{font-size:34px;line-height:1.05;letter-spacing:-.03em;margin:0 0 8px}a{display:block;margin-top:24px;background:#0b0b0b;color:#fff;border-radius:99px;padding:16px;text-align:center;text-decoration:none;font-weight:600}</style><h1>${t}</h1><p>${p}</p><a href="${a}">Volver a Hoy</a></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
 
 // ── La ficha: dura una hora y se renueva sola. Solo la renueva uno a la vez, porque la vieja deja de valer. ──
 const vivas = new Map(); // id → { ficha, suena, listas, gusta }: ahorra viajes mientras la función sigue viva
@@ -161,9 +163,9 @@ const ORDENES = {
 export async function musica(redis, b, o) {
   if (!b.casa || !(await leeCasa(redis, b.casa))) throw fallo("casa-no-existe", { estado: 404 });
   const id = huellaDe(b.casa), k = "spot:" + id;
-  if (b.que === "entra") return { ir: await entra(redis, id, b.cliente, o) };
-  if (b.que === "conexion") { const a = await lee(redis, k); return { cliente: !!a?.c, si: !!a?.r, hasta: a?.r ? a.desde + MEDIO : null, auto: a?.auto || null, ti: !!a?.ti }; }
-  if (b.que === "quita") { await redis.del(k); olvida(id); const R = await leeCasa(redis, b.casa); await escribeCasa(redis, b.casa, { "cfg/spotify": null }, R); return { ok: true }; }
+  if (b.que === "entra") return entra(redis, id, b.cliente, o, b.app);
+  if (b.que === "conexion") { const a = await lee(redis, k); return { cliente: !!a?.c, si: !!a?.r, desde: a?.desde || 0, hasta: a?.r ? a.desde + MEDIO : null, auto: a?.auto || null, ti: !!a?.ti }; }
+  if (b.que === "quita") { const a = await lee(redis, k); if (a?.c) await redis.set(k, JSON.stringify({ c: a.c })); else await redis.del(k); olvida(id); /* el Client ID se queda: volver a conectar es un toque */ const R = await leeCasa(redis, b.casa); await escribeCasa(redis, b.casa, { "cfg/spotify": null }, R); return { ok: true }; }
   if (b.que === "suena") { const x = await suena(redis, id); return b.gusta ? { ...x, gusta: await gusta(redis, id, x.uri) } : x; }
   if (b.que === "todo") {
     const cola = pide(redis, id, "GET", "/me/player/queue").then((x) => (x?.queue || []).slice(0, 10).map(cancion), (e) => { if (e.codigo === "spotify-dormido") return []; throw e; });
