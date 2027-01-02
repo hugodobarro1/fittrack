@@ -1,7 +1,7 @@
 // Buscar ejercicios: sin tildes, por nombre, músculo, material u otros nombres, y perdonando alguna letra.
 import { EQUIPO } from "./catalogo.js";
 
-const llano = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const llano = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const NADA = new Set("a al con de del el en la las los para por sin un una y".split(" "));
 const raiz = (w) => (w.length > 4 ? w.replace(/(?:es|s)$/, "") : w); // flexiones y flexion, curls y curl
 const trozos = (s) => llano(s).split(" ").filter((w) => w && !NADA.has(w)).map(raiz);

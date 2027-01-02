@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Interruptor } from "../ui/Pausa.jsx";
 import { Ficha } from "../guerrero/Ficha.jsx";
 import { ArrowLeft, ChevronRight, CircleCheck, Copy, RefreshCw, X } from "lucide-react";
+import { llano } from "../lib/busca.js";
 import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
 import { Chips, Contador, di, enSuSitio, fluido, Hoja, ir, leeNumero, Pestanas } from "../ui/comun.jsx";
 import { ACTUALIZA, actualiza, EN_APP, pideVersion, ULTIMA } from "../lib/nativa.js";
@@ -140,7 +141,8 @@ export default function Ajustes({ ruta = "ajustes" }) {
       ["no", "No como", () => <><h3>Alergias o intolerancias</h3><Chips label="Alergias" v={g.alergias} pon={(a) => di("Menú rehecho", guardaGustos(R, { alergias: alt(g.alergias, a) }))} ops={ALERGENOS.map((a) => [a, a[0].toUpperCase() + a.slice(1)])} />
         <h3>No me gusta</h3><Chips label="No me gusta" v={g.no} pon={(i) => di("Menú rehecho", guardaGustos(R, { no: alt(g.no, i) }))} ops={g.no.map((i) => [i, ALIMENTOS[i].n])} />
         <input id="no-gusta" value={q} onChange={(e) => ponQ(e.target.value)} placeholder="Busca un alimento" aria-label="Busca un alimento que no te guste" autoComplete="off" />
-        {q && <div className="chips">{Object.entries(ALIMENTOS).filter(([i, a]) => !g.no.includes(i) && a.n.toLowerCase().includes(q.toLowerCase())).slice(0, 6).map(([i, a]) => <button type="button" key={i} onClick={() => { di("Menú rehecho", guardaGustos(R, { no: [...g.no, i] })); ponQ(""); }}>{a.n}</button>)}</div>}
+        {llano(q) && !Object.entries(ALIMENTOS).some(([i, a]) => !g.no.includes(i) && llano(a.n).includes(llano(q))) && <p className="flojo">No hay ninguno con ese nombre en tus platos.</p>}
+        {llano(q) && <div className="chips">{Object.entries(ALIMENTOS).filter(([i, a]) => !g.no.includes(i) && llano(a.n).includes(llano(q))).slice(0, 6).map(([i, a]) => <button type="button" key={i} onClick={() => { di("Menú rehecho", guardaGustos(R, { no: [...g.no, i] })); ponQ(""); }}>{a.n}</button>)}</div>}
         {g.vetadas.length > 0 && <button type="button" className="enlace" onClick={() => escribe({ "cfg/gustos": { ...g, vetadas: [] } })}>Recuperar {g.vetadas.length} platos descartados</button>}
         <p className="flojo chico">Si tienes una alergia seria, revisa siempre las etiquetas: aquí no se controlan las trazas.</p></>],
       ["suplementos", "Suplementos", () => <>{Object.entries(SUPLEMENTOS).map(([id, s]) => { const on = act.find((a) => a.id === id); return (
