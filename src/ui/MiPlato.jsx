@@ -4,6 +4,7 @@ import { Chips, Contador, di, Hoja } from "./comun.jsx";
 import { Macros } from "./hojas.jsx";
 import { macros } from "../lib/nutricion.js";
 import { recetas } from "../lib/motor.js";
+import { numero } from "../lib/producto.js";
 import { nuevoId } from "../lib/registros.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
@@ -17,13 +18,13 @@ const MAC = [["kcal", "Calorías (kcal)"], ["p", "Proteína (g)"], ["c", "Hidrat
 export default function MiPlato({ id, cerrar }) {
   const R = useR(), o = id && recetas(R)[id];
   const [v, pon] = useState(() => o ? { ...o, id: undefined, tanda: o.tanda || 1, m: o.m, ing: por(o.ing, o.tanda || 1), pasos: o.pasos.join("\n") } : { n: "", slot: "Comida", min: 25, tanda: 1, tipo: [], ing: {}, pasos: "" }), [q, ponQ] = useState(""), [modo, ponM] = useState(o?.m || !o ? "kcal" : "ing"), [k, ponK] = useState(() => Object.fromEntries(MAC.map(([i]) => [i, o?.m ? String(Math.round(o.m[i] || 0)) : ""])));
-  const num = (x) => Math.max(0, parseFloat(String(x).replace(",", ".")) || 0), mano = !v.base && modo === "kcal";
+  const num = (x) => numero(x) ?? Math.max(0, parseFloat(String(x).replace(",", ".")) || 0), mano = !v.base && modo === "kcal";
   const hay = Object.entries(ALIMENTOS).filter(([i, a]) => !(i in v.ing) && q && a.n.toLowerCase().includes(q.toLowerCase())).slice(0, 5);
   const listo = v.n.trim() && (mano ? num(k.kcal) > 0 : Object.keys(v.ing).length) && (!v.base || v.rinde > 0);
   return (
     <Hoja titulo={o ? `Tus medidas: ${o.n}` : "Un plato tuyo"} cerrar={cerrar} pie={<button type="button" className="pri" disabled={!listo} onClick={() => {
       const { pasos, tanda, id: _, propia, ...x } = v;
-      di(o ? "Medidas guardadas" : "Plato añadido", escribe({ ["receta/" + (id || nuevoId())]: { ...x, m: mano ? Object.fromEntries(MAC.map(([i]) => [i, num(k[i])])) : undefined, ing: mano ? {} : por(v.ing, 1 / tanda), ...(mano ? { dia: {} } : {}), n: v.n.trim(), pasos: pasos.split("\n").filter((p) => p.trim()), tanda: tanda > 1 ? tanda : undefined } })); cerrar();
+      di(o ? "Medidas guardadas" : "Plato añadido", escribe({ ["receta/" + (id || nuevoId())]: { ...x, m: mano ? Object.fromEntries(MAC.map(([i]) => [i, num(k[i])])) : undefined, ing: mano ? {} : por(v.ing, 1 / tanda), ...(mano ? { dia: {} } : {}), n: v.n.trim(), pasos: pasos.split("\n").filter((p) => p.trim()), tanda: tanda > 1 ? tanda : null } })); cerrar();
     }}>Guardar plato</button>}>
       <label>Nombre<input id="mp-n" value={v.n} onChange={(e) => pon({ ...v, n: e.target.value })} placeholder="Arroz con pollo de mi madre" /></label>
       {!v.base && <Chips label="Cuándo" v={v.slot} pon={(slot) => pon({ ...v, slot })} ops={SLOTS.map((s) => [s, s])} />}

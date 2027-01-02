@@ -28,7 +28,7 @@ export function Copias() {
   if (!DEMO && !L.casa) return <><p className="flojo">Empiezan solas cuando crees tu casa.</p><Traer /></>;
   const G = enlaces(location.origin);
   const vuelve = (x) => { const c = porRestaurar(estado(), x), n = Object.keys(c).length; ponD(null); ponP(null); ponV(false); n ? di(n === 1 ? "Un dato recuperado" : `${n} datos recuperados`, escribe(c)) : di("Ya lo tienes todo igual que en esa copia"); };
-  const abre = (d) => { ponD({ d }); (DEMO ? Promise.resolve({ datos: estado() }) : api("copia", { casa: L.casa, que: "dia", dia: d })).then((x) => ponD({ d, x: x.datos }), () => { ponD(null); di("No se ha podido abrir. Prueba otra vez."); }); };
+  const abre = (d) => { ponD({ d }); (DEMO ? Promise.resolve({ datos: estado() }) : api("copia", { casa: L.casa, que: "dia", dia: d })).then((x) => ponD((v) => (v?.d === d ? { d, x: x.datos } : v)), () => { ponD((v) => (v?.d === d ? null : v)); di("No se ha podido abrir. Prueba otra vez."); }); };
   const dePega = (t) => { try { const x = JSON.parse(t); if (esCopia(x)) return vuelve(x); } catch { /* no es una copia */ } di("Eso no es una copia de esta app"); };
   const deArchivo = (f) => { if (!f) return; f.size > 2e7 ? di("Eso no es una copia de esta app") : f.text().then(dePega, () => di("No se ha podido abrir ese archivo")); };
   const n = dia?.x ? Object.keys(porRestaurar(estado(), dia.x)).length : 0;

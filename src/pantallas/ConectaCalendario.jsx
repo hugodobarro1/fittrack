@@ -4,7 +4,7 @@ import { CircleCheck, Copy, RefreshCw } from "lucide-react";
 import { Chips, di } from "../ui/comun.jsx";
 import { guion } from "../lib/guion-google.js";
 import { CALENDARIO, EN_APP, manda, pideVersion } from "../lib/nativa.js";
-import { DEMO, escribe, ponLocal, useLocal } from "../lib/store.js";
+import { DEMO, escribe, pendientes, ponLocal, useLocal } from "../lib/store.js";
 import { conectaMovil, leeGoogle, quitaGoogle, sincroniza } from "../lib/sync.js";
 import { val } from "../lib/registros.js";
 
@@ -51,9 +51,14 @@ export function Google({ R }) {
 
 // Sin la app: un guion que se publica a mano en la cuenta de Google.
 function ConGuion() {
-  const [t, pon] = useState(""), [esp, ponE] = useState(false), clave = useRef(null);
+  const [t, pon] = useState(""), [esp, ponE] = useState(false), L = useLocal(), clave = useRef(L.claveGuion);
+  // Se recuerda al copiar: si el navegador recarga la página mientras estás en Google, el guion que has pegado sigue valiendo.
   clave.current ||= [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
-  return <><ol className="pasos"><li><button type="button" className="enlace" onClick={() => navigator.clipboard.writeText(guion(clave.current)).then(() => di("Copiado"), () => di("No se ha podido copiar"))}><Copy size={18} />Copia este texto</button></li><li>Abre <a href="https://script.google.com/create" target="_blank" rel="noreferrer">script.google.com</a>, borra lo que haya, pégalo y guarda.</li><li>Pulsa Implementar, Nueva implementación, tipo Aplicación web. En "Ejecutar como", tú. En "Quién tiene acceso", Cualquier usuario.</li><li>Acepta los permisos. Google dirá que no ha verificado la app: es la tuya, así que pulsa Configuración avanzada y continúa.</li><li>Pega aquí la dirección que te da, la que acaba en /exec.</li></ol>
-    <form className="apunta" onSubmit={async (e) => { e.preventDefault(); ponE(true); const antes = escribe({ "cfg/google": { url: t.trim(), clave: clave.current } }); try { await sincroniza(); await leeGoogle(true); di("Google Calendar conectado"); } catch (x) { escribe(antes); ponLocal({ googleError: null }); fallo(x); } ponE(false); }}><input id="guion" value={t} onChange={(e) => pon(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" aria-label="Dirección de tu guion de Google" autoComplete="off" /><button type="submit" className="pri" disabled={!t.trim() || esp}>{esp ? "Probando…" : "Conectar"}</button></form>
+  return <><ol className="pasos"><li><button type="button" className="enlace" onClick={() => { ponLocal({ claveGuion: clave.current }); navigator.clipboard.writeText(guion(clave.current)).then(() => di("Copiado"), () => di("No se ha podido copiar")); }}><Copy size={18} />Copia este texto</button></li><li>Abre <a href="https://script.google.com/create" target="_blank" rel="noreferrer">script.google.com</a>, borra lo que haya, pégalo y guarda.</li><li>Pulsa Implementar, Nueva implementación, tipo Aplicación web. En "Ejecutar como", tú. En "Quién tiene acceso", Cualquier usuario.</li><li>Acepta los permisos. Google dirá que no ha verificado la app: es la tuya, así que pulsa Configuración avanzada y continúa.</li><li>Pega aquí la dirección que te da, la que acaba en /exec.</li></ol>
+    <form className="apunta" onSubmit={async (e) => { e.preventDefault(); ponE(true); const antes = escribe({ "cfg/google": { url: t.trim(), clave: clave.current } }); try {
+      // Sin esto, con otra sincronización a medias, el servidor aún no tiene la dirección y diría que sí sin probarla.
+      for (let i = 0; i < 40 && pendientes()["cfg/google"]; i++) { await sincroniza(); await new Promise((f) => setTimeout(f, 250)); }
+      if (pendientes()["cfg/google"]) throw new Error("sin-red");
+      await leeGoogle(true); di("Google Calendar conectado"); } catch (x) { escribe(antes); ponLocal({ googleError: null }); fallo(x); } ponE(false); }}><input id="guion" value={t} onChange={(e) => pon(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" aria-label="Dirección de tu guion de Google" autoComplete="off" /><button type="submit" className="pri" disabled={!t.trim() || esp}>{esp ? "Probando…" : "Conectar"}</button></form>
     <p className="flojo chico">Sin la clave que lleva dentro, esa dirección no contesta. No la compartas.</p></>;
 }

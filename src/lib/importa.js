@@ -148,7 +148,7 @@ export function lee(texto, { libras, hoy = iso(new Date()) } = {}) {
     if (de(["exercise title"]) >= 0 && c.fecha >= 0) { app = "hevy"; c = { ...c, ejs: de(["exercise title"]), orden: de(["set type"]), nombre: de(["title"]), fin: de(["end time"]), fecha: de(["start time"]), segs: de(["duration"]), nota: de(["exercise notes"]), dura: -1 }; }
     else if (c.ejs >= 0 && c.reps >= 0 && c.fecha >= 0) app = "strong";
     else if (c.fecha >= 0 && c.kcal >= 0 && (c.prot >= 0 || c.sitio >= 0)) app = "mfp";
-    else if (c.fecha >= 0 && c.peso >= 0) app = "pesos";
+    else if (c.fecha >= 0 && c.peso >= 0 && c.reps < 0 && c.ejs < 0 && de(["exercise", "sets", "series"]) < 0) app = "pesos"; // con ejercicios, esos kilos son los de la barra, no los suyos
   }
   if (!app) falla("no-conozco");
   const L = vacia(app), D = filas.slice(i + 1), v = (r, k) => (c[k] >= 0 ? (r[c[k]] ?? "").trim() : ""), mes = mesPrimero(D.map((r) => r[c.fecha]), hoy, app === "mfp" && cab[c.fecha].n === "date"), F = (s) => { const q = fecha(s, mes); return q && q.f <= hoy ? q : null; };

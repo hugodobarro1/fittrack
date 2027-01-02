@@ -36,7 +36,8 @@ export function datosTele(R0, d, google = []) {
 }
 
 // Lo que se puede dar por hecho desde el mando
-const hacerDe = (i) => (i.tipo === "comida" ? { que: "comer", slot: i.slot } : i.tipo === "tarea" ? { que: "tarea", id: i.id } : i.tipo === "suplemento" ? { que: "supl", id: i.sid } : i.tipo === "preparar" ? { que: "prep", id: i.rid } : i.tipo === "entreno" ? (i.n === "Cinta" ? { que: "cinta" } : { que: "empezar", n: i.n }) : null);
+// `f` y `ya`: el día y cómo estaba cuando se pintó. Si entre medias lo ha marcado el móvil o ha pasado la medianoche, pulsar no hace nada.
+const hacerDe = (i, f) => { const h = i.tipo === "comida" ? { que: "comer", slot: i.slot } : i.tipo === "tarea" ? { que: "tarea", id: i.id } : i.tipo === "suplemento" ? { que: "supl", id: i.sid } : i.tipo === "preparar" ? { que: "prep", id: i.rid } : null; return h ? { ...h, f, ya: !!i.hecho } : i.tipo === "entreno" ? (i.n === "Cinta" ? { que: "cinta" } : { que: "empezar", n: i.n }) : null; };
 const dibDe = (i) => D[i.tipo === "comida" ? cual(i.rac.r) : i.n === "Cinta" ? "zapatilla" : i.tipo === "entreno" ? "mancuerna" : DIBUJO[i.tipo] || "pastilla"] || D.lapiz;
 function faltan(hora, d) { const m = aMin(hora) - minDe(d); return m <= 0 ? "Ahora" : m < 60 ? `En ${m} min` : `A las ${hora}`; }
 
@@ -44,7 +45,7 @@ function paseHoy(R, d, hoy, google) {
   const items = agenda(R, hoy, hoy, google), y = ahora(items, d), m = minDe(d), urge = avisos(R, d, google).filter((a) => a.p === 1)[0];
   const ej = y?.tipo === "entreno" && (y.n === "Cinta" ? null : planEntreno(R).sesiones[y.n]?.map((x) => x.n || x)[0]);
   return {
-    t: "hoy", y: y && { n: y.n, cuando: faltan(y.hora, d), sub: sub(y), dib: dibDe(y), humo: y.tipo === "comida" && ["Comida", "Cena"].includes(y.slot), fig: ej ? figura(ej) : null, hacer: hacerDe(y), boton: y.tipo === "comida" ? "Me lo he comido" : y.tipo === "entreno" ? "Empezar" : "Hecho" },
+    t: "hoy", y: y && { n: y.n, cuando: faltan(y.hora, d), sub: sub(y), dib: dibDe(y), humo: y.tipo === "comida" && ["Comida", "Cena"].includes(y.slot), fig: ej ? figura(ej) : null, hacer: hacerDe(y, hoy), boton: y.tipo === "comida" ? "Me lo he comido" : y.tipo === "entreno" ? "Empezar" : "Hecho" },
     luego: items.filter((i) => i !== y && !i.hecho && i.hora && i.tipo !== "suplemento" && aMin(i.hora) >= m - 30).map((i) => ({ hora: i.hora, n: i.n })),
     aviso: urge ? { n: urge.n, sub: urge.sub } : null,
   };
@@ -55,7 +56,7 @@ function paseDia(R, d, hoy, google) {
   const tot = Math.max(1, com.reduce((a, i) => a + i.rac.m.kcal, 0)); let k = 0;
   const esc = com.map((i) => { const de = k; k += i.rac.m.kcal; return { x: X(aMin(i.hora)), de: Math.round(285 - (de / tot) * 215), a: Math.round(285 - (k / tot) * 215), dib: dibDe(i), hecho: !!i.hecho }; });
   return { t: "dia", kcal: Math.round(l.kcal), meta: o.kcal, prot: Math.round(l.p), metaProt: Math.round(o.prot), ahora: X(minDe(d)), esc,
-    l: items.filter((i) => i.hora && i.tipo !== "google").map((i) => ({ hora: i.hora, n: i.n, ok: !!i.hecho, hacer: i.tipo === "entreno" ? null : hacerDe(i) })).sort((a, b) => a.ok - b.ok) };
+    l: items.filter((i) => i.hora && i.tipo !== "google").map((i) => ({ hora: i.hora, n: i.n, ok: !!i.hecho, hacer: i.tipo === "entreno" ? null : hacerDe(i, hoy) })).sort((a, b) => a.ok - b.ok) };
 }
 function paseCompra(R, hoy) {
   const l = compra(R, hoy), urge = (x) => x.para && x.para <= masDias(hoy, 1), pocos = l.filter(urge).length <= 6;
@@ -93,7 +94,7 @@ function vivoVa(R, v, ahora) {
   const o = { sesion: v.nombre, nueva, avance: v.ejercicios.map((x, i) => ({ s: x.series.length, h: hechas(x), va: i === a.ej })), n: e.n, fig: figura(e.n, R), voy: a.si < 0 ? e.n : `${e.n}, serie ${a.si + 1} de ${e.series.length}` };
   if (fin) {
     const kg = v.ejercicios.reduce((t, x) => t + x.series.reduce((b, s) => b + (s.kg || 0) * s.reps, 0), 0);
-    return { ...o, paso: "fin", voy: "Terminado, falta guardarlo", cifras: [[Math.max(1, Math.round((ahora - v.ini) / 6e4)), "min"], [v.ejercicios.reduce((t, x) => t + hechas(x), 0), "series"], ...(kg > 0 ? [[Math.round(kg), "kg movidos"]] : [])], l: v.ejercicios.map((x) => ({ n: x.n, fig: figura(x.n, R), texto: x.series.map((s) => breve(s, ejercicio(R, x.n).bw)).join(", ") })) };
+    return { ...o, paso: "fin", voy: "Terminado, falta guardarlo", cifras: [[E.minutosDe(v, ahora), "min"], [v.ejercicios.reduce((t, x) => t + hechas(x), 0), "series"], ...(kg > 0 ? [[Math.round(kg), "kg movidos"]] : [])], l: v.ejercicios.map((x) => ({ n: x.n, fig: figura(x.n, R), texto: x.series.map((s) => breve(s, ejercicio(R, x.n).bw)).join(", ") })) };
   }
   if (!v.cal && !alguna) {
     const i = v.asalto?.i ?? 0, p = WARMUP_STEPS[i], s = WARMUP_STEPS[i + 1];
@@ -118,6 +119,7 @@ function recetaVa(r, t, ahora) {
 }
 
 // Los pocos botones de la tele. Devuelve lo que cambia, o null si ya no toca.
+const YA = { comer: (R, h, f) => val(R, `comido/${f}/${h.slot}`), tarea: (R, h, f) => val(R, "tarea/" + h.id)?.hechas?.[f], supl: (R, h, f) => val(R, `supl/${f}/${h.id}`), prep: (R, h, f) => val(R, `prep/${f}/${h.id}`) };
 const MARCA = { comer: (R, h, f) => { const i = agenda(R, f, f).find((x) => x.tipo === "comida" && x.slot === h.slot); return i && [i.hecho ? descomer(R, f, h.slot) : comer(R, f, h.slot), i.n]; },
   tarea: (R, h, f) => val(R, "tarea/" + h.id) && [tarea(R, h.id, f), val(R, "tarea/" + h.id).n],
   supl: (R, h, f) => { const s = suplementosActivos(R).find((x) => x.id === h.id); return s && [supl(R, f, h.id), s.n]; },
@@ -125,10 +127,13 @@ const MARCA = { comer: (R, h, f) => { const i = agenda(R, f, f).find((x) => x.ti
   comprado: (R, h, f) => { const x = compra(R, f).find((y) => y.clave === h.clave); return x && [comprado(R, x), x.n]; } };
 export function haceTele(R, h, ahora = Date.now()) {
   if (Object.hasOwn(MARCA, h.que)) {
-    const f = iso(new Date(ahora)), m = !enPausa(R, f) && MARCA[h.que](R, h, f); if (!m) return null;
+    const f = iso(new Date(ahora)); if ((h.f && h.f !== f) || (h.ya !== undefined && YA[h.que] && !!YA[h.que](R, h, f) !== !!h.ya)) return null;
+    const m = !enPausa(R, f) && MARCA[h.que](R, h, f); if (!m) return null;
     return { ...m[0], "tele/ultimo": { n: m[1], t: ahora, antes: Object.fromEntries(Object.keys(m[0]).map((k) => [k, val(R, k) ?? null])) } };
   }
-  if (h.que === "deshaz") { const u = val(R, "tele/ultimo"); return u && ahora - u.t < 90000 ? { ...u.antes, "tele/ultimo": null } : null; }
+  if (h.que === "deshaz") { // lo que otro aparato haya cambiado después se queda como está
+    const u = val(R, "tele/ultimo"), t = R["tele/ultimo"]?.t; return u && ahora - u.t < 90000 ? { ...Object.fromEntries(Object.entries(u.antes).filter(([k]) => !(R[k]?.t > t))), "tele/ultimo": null } : null;
+  }
   const v = val(R, "vivo"), t = val(R, "tele/cocina"), c = val(R, "corriendo"), P = planEntreno(R);
   if (h.que === "empezar") return !v && P.sesiones[h.n] ? E.empieza(R, h.n) : null;
   if (v && h.que === "asalto") { // pasar al siguiente ejercicio de calentar; si el móvil ya lo ha pasado, nada
@@ -139,9 +144,10 @@ export function haceTele(R, h, ahora = Date.now()) {
   if (v && h.que === "calentado") return v.cal ? null : { vivo: { ...v, cal: true } };
   if (v && h.que === "ej") return v.ejercicios[h.a] ? { vivo: { ...v, ej: h.a, descanso: null, cal: true } } : null;
   if (v && h.que === "mas") return v.descanso > ahora ? { vivo: { ...v, descanso: v.descanso + 30000, total: (v.total || 90000) + 30000 } } : null;
-  if (v?.hecha && (h.que === "rir" || h.que === "corrige")) {
+  if (v && h.que === "corrige") return E.corrige(R);
+  if (v?.hecha && h.que === "rir") {
     const x = structuredClone(v), [a, b] = x.hecha, s = x.ejercicios[a]?.series[b]; if (!s) return null;
-    if (h.que === "rir") s.rir = Math.max(0, Math.min(4, +h.n || 0)); else { s.ok = false; Object.assign(x, { ej: a, descanso: null, hecha: null }); }
+    s.rir = Math.max(0, Math.min(4, +h.n || 0));
     return { vivo: x };
   }
   if (h.que === "cinta") return c ? null : E.empiezaCinta(R);
@@ -154,11 +160,11 @@ export function haceTele(R, h, ahora = Date.now()) {
     const paso = h.que === "reps" && enSegundos(a.e.n) ? 5 : 1, x = h.que === "kg" ? otroPeso(R, a.e.n, a.kg, h.mas > 0) : Math.max(0, a.reps + (h.mas > 0 ? paso : -paso));
     return E.serie(R, a.ej, a.si, { [h.que]: x });
   }
-  if (c && h.que === "pausa") return E.pausaCinta(R);
+  if (c && h.que === "pausa") return h.ya !== undefined && h.ya !== !!c.parado ? null : E.pausaCinta(R);
   if (c && h.que === "salta") return E.saltaTramo(R);
   if (c && h.que === "acabar") return E.acabaCinta(R);
   if (t && h.que === "paso") return { "tele/cocina": { ...t, paso: Math.max(0, t.paso + (h.mas > 0 ? 1 : -1)), fin: null } };
-  if (t && h.que === "crono") return { "tele/cocina": { ...t, fin: t.fin ? null : ahora + h.min * 6e4 } };
+  if (t && h.que === "crono") return h.ya !== undefined && h.ya !== !!t.fin ? null : { "tele/cocina": { ...t, fin: t.fin ? null : ahora + h.min * 6e4 } };
   if (t && h.que === "salir") return { "tele/cocina": null };
   if (t && h.que === "cocinado") return { ...cocinar(R, t.r, recetas(R)[t.r].base ? 0 : 1, (t.n || 1) - (recetas(R)[t.r].base ? 0 : 1)), "tele/cocina": null };
   return null;

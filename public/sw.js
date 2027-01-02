@@ -1,6 +1,15 @@
 // Abre sin conexión: página de la red con copia de respaldo; ficheros con hash, de la copia.
 const C = "hoy-2";
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icono-192.png"]))); self.skipWaiting(); });
+const bajan = {};
+// Un fichero con hash: de la copia o, si no está, de la red y a la copia. Si se pide dos veces a la vez, se baja una.
+const fichero = async (u) => (await caches.match(u, { ignoreVary: true })) || (await (bajan[u] ||= fetch(u).then(async (r) => { const k = r.clone(); if (r.ok) await caches.open(C).then((c) => c.put(u, k)).catch(() => {}); return r; }).finally(() => { delete bajan[u]; }))).clone();
+// La página se guarda cuando ya están los ficheros que pide. Si no, tras publicar y sin conexión se abriría en blanco.
+async function guarda(r) {
+  const l = new Set((await r.clone().text()).match(/\/assets\/[\w.-]+/g));
+  for (const x of await Promise.all([...l].map(fichero))) if (!x.ok) throw new Error("a medias");
+  await (await caches.open(C)).put("/", r);
+}
+self.addEventListener("install", (e) => { e.waitUntil(Promise.all([caches.open(C).then((c) => c.addAll(["/manifest.webmanifest", "/icono-192.png"])), fetch("/").then((r) => { if (!r.ok) throw new Error("sin página"); return guarda(r); })])); self.skipWaiting(); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
@@ -8,11 +17,12 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode === "navigate" && u.pathname !== "/") return; // solo la app: la copia sin conexión es la suya
   if (e.request.mode === "navigate") {
     // Si la red no contesta en 2,5 s, la copia. La de la red, cuando llegue, queda guardada para la próxima vez.
-    const red = fetch(e.request).then(async (r) => { if (r.ok) { const k = r.clone(); await caches.open(C).then((c) => c.put("/", k)).catch(() => {}); } return r; }), copia = () => caches.match("/");
-    e.waitUntil(red.catch(() => {}));
+    // Si el servidor falla, también la copia.
+    const pide = fetch(e.request), copia = () => caches.match("/"), red = pide.then(async (r) => (r.status >= 400 && (await copia())) || r);
+    e.waitUntil(pide.then((r) => r.ok && guarda(r.clone())).catch(() => {}));
     e.respondWith(Promise.race([red, new Promise((s) => setTimeout(s, 2500)).then(copia).then((m) => m || red)]).catch(async () => (await copia()) || Response.error()));
   } else if (u.pathname.startsWith("/assets/")) {
-    e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return r; })));
+    e.respondWith(fichero(u.pathname));
   }
 });
 // Un aviso: se enseña con sus botones. Al tocarlo se abre la app en su sitio; con un botón se contesta sin abrirla.

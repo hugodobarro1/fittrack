@@ -38,5 +38,11 @@ export function lista(R, pre) {
 export const suya = (x) => !x.id.startsWith("imp-");
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+// Lo que admite el servidor en un solo dato. Lo demás ni se manda: un cambio que no vale echaría atrás a los que van con él.
+export const MAX_VALOR = 30000;
+export const cabe = (k, r) => k.length <= 200 && JSON.stringify(r?.v ?? null).length <= MAX_VALOR && Number.isSafeInteger(r?.t) && r.t >= 0;
+
+// Ni la conexión con Google ni sus cambios sueltos, que moverían citas de hoy, ni el entreno que esté en marcha. Una cita que ya pasó a Google vive allí: devolverla la repetiría.
+const aparte = (R, k) => /^(cfg\/google$|gcambio\/|vivo$|corriendo$)/.test(k) || (k.startsWith("evento/") && R[k]?.v === null && !!val(R, "cfg/google"));
 // Lo que hay que escribir para volver a una copia. Manda la copia aunque el dato se cambiara o borrara después; lo creado más tarde no se toca.
-export const porRestaurar = (R, copia) => Object.fromEntries(Object.entries(copia).filter(([k, r]) => JSON.stringify(R[k]?.v ?? null) !== JSON.stringify(r.v ?? null)).map(([k, r]) => [k, r.v]));
+export const porRestaurar = (R, copia) => Object.fromEntries(Object.entries(copia).filter(([k, r]) => !aparte(R, k) && JSON.stringify(R[k]?.v ?? null) !== JSON.stringify(r.v ?? null)).map(([k, r]) => [k, r.v]));

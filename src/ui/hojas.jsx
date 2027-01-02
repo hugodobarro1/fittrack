@@ -59,7 +59,7 @@ export function Apuntar({ cerrar, texto = "", fecha }) {
 export function Evento({ e, cerrar }) {
   const google = e.tipo === "google", tipo = e.tipo === "tarea" ? "tarea" : "evento", R = useR();
   const [v, pon] = useState({ n: e.n, fecha: val(R, `${tipo}/${e.id}`, e).fecha, hora: e.hora || "", rep: e.rep || null });
-  const c = (k) => (x) => pon({ ...v, [k]: x.target ? x.target.value : x });
+  const c = (k) => (x) => pon({ ...v, [k]: x?.target ? x.target.value : x }); // «Una vez» es null
   const orig = val(R, `${tipo}/${e.id}`, {});
   if (google) return <DeGoogle e={e} cerrar={cerrar} />;
   return (
@@ -75,10 +75,10 @@ export function Evento({ e, cerrar }) {
 
 // Un evento que vive en Google: se cambia aquí y se cambia allí.
 function DeGoogle({ e, cerrar }) {
-  const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: g.fecha, hora: g.hora || "", fin: g.fin || "" }), [todos, ponT] = useState(false);
+  const g = useLocal().google?.find((x) => "g" + x.id === e.id) || e, [v, pon] = useState({ n: e.n, fecha: e.fecha || g.fecha, hora: e.hora || "", fin: e.fin || "" }), [todos, ponT] = useState(false);
   const c = (k) => (x) => pon({ ...v, [k]: x.target.value }), dura = g.fecha !== g.finFecha;
   const manda = (que, texto) => { di(texto, escribe({ ["gcambio/" + nuevoId()]: { g: g.g, cal: g.cal, ini: g.ini, n: v.n.trim(), ...(todos ? { todos: true } : {}), ...que } })); cerrar(); };
-  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? `, de ${g.hora} a ${g.fin}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
+  const cuando = <p className="grande">{largo(g.fecha)}{g.hora ? g.fin ? `, de ${g.hora} a ${g.fin}` : `, a las ${g.hora}` : dura ? ` a ${largo(g.finFecha)}` : ""}</p>;
   if (g.solo || !g.g) return <Hoja titulo={e.n} cerrar={cerrar}>{cuando}{e.lugar && <p>{e.lugar}</p>}<p className="flojo">{g.g ? "Es de un calendario compartido que no puedes cambiar." : "Evento de ejemplo de Google Calendar."}</p></Hoja>;
   const fijo = todos || dura;
   return (

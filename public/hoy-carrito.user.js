@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hoy, llena el carrito
 // @namespace    https://fittrack-puce-two.vercel.app/
-// @version      1.5.0
+// @version      1.5.1
 // @description  Mete en tu carrito de Mercadona la lista que le manda la app Hoy. Nunca paga ni hace el pedido.
 // @match        https://tienda.mercadona.es/*
 // @run-at       document-start
@@ -18,7 +18,7 @@
   const lee = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   if (pasa) {
     const l = pasa.split("_").map((x) => x.split("*")).filter(([id, n]) => /^[\d.]{1,12}$/.test(id) && +n > 0 && +n <= 50).slice(0, 100).map(([id, n]) => [id, +n]);
-    if (l.length) localStorage.setItem(K, JSON.stringify({ l, t: Date.now() }));
+    if (l.length) { localStorage.setItem(K, JSON.stringify({ l, t: Date.now() })); localStorage.removeItem("hoy:hecho"); } // el resultado de la anterior taparía esta
     u.searchParams.delete("hoy");
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
   }
@@ -52,7 +52,7 @@
     const f = document.createElement("small");
     f.textContent = "Hoy · tu lista de la compra"; f.style.cssText = "display:block;font-size:13px;color:#5c5c5c;margin:0 0 4px";
     caja.append(f, b, p);
-    for (const [n, f] of [...botones, ["Cerrar", () => { cerrada = true; quita(); }]]) {
+    for (const [n, f] of [...botones, ["Cerrar", () => { cerrada = true; if (yendo) localStorage.removeItem(K); quita(); }]]) {
       const x = document.createElement("button");
       x.type = "button"; x.textContent = n; x.onclick = f;
       x.style.cssText = "margin:14px 10px 0 0;min-height:46px;padding:8px 20px;border-radius:99px;border:1px solid #0b0b0b;background:#fff;color:#0b0b0b;font:inherit;cursor:pointer";
@@ -91,7 +91,8 @@
   };
   let yendo = false;
   const llena = async (us) => {
-    const { l } = lee(K);
+    const { l } = lee(K) || {};
+    if (!l) return quita();
     di("Metiendo tu compra", `${l.length} productos…`);
     const mal = [];
     try {
