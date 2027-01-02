@@ -13,15 +13,30 @@ import org.json.JSONObject;
 
 /** Recibe la sesión de Mercadona desde tu navegador. No la guarda ni la escribe en ningún sitio: se la pasa a Tienda, que la deja en la web del súper de este móvil. */
 public class Cuenta extends Activity {
+    static final String ENTRA = "https://tienda.mercadona.es/?authenticate-user=";
     private static final long PLAZO = 45 * 60_000L;
     private static SharedPreferences notas(Context c) { return c.getSharedPreferences("cuenta", MODE_PRIVATE); }
     /** Lo has empezado tú en Hoy: durante un rato se admite una sesión. Así ninguna página puede colar la cuenta de otro. */
     static void espera(Context c) { notas(c).edit().putLong("hasta", System.currentTimeMillis() + PLAZO).apply(); }
 
-    static boolean navegador(Activity a) {
+    /** Si hay una cuenta abierta en la web de Mercadona de la app. Lo apunta Tienda cada vez que la ve: solo sí o no. */
+    static boolean puesta(Context c) { return notas(c).getBoolean("puesta", false); }
+    /** Falso hasta que se ha mirado una vez: quien viene de la versión 5 puede tenerla ya puesta. */
+    static boolean sabe(Context c) { return notas(c).contains("puesta"); }
+    /** Ha dejado de valer sin que la borres tú. */
+    static boolean caducada(Context c) { return notas(c).getBoolean("caducada", false); }
+    static long renovada(Context c) { return notas(c).getLong("renovada", 0); }
+    static void puesta(Context c, boolean si, boolean nueva) {
+        SharedPreferences.Editor e = notas(c).edit().putBoolean("puesta", si);
+        if (si) { e.remove("caducada"); if (nueva) e.putLong("renovada", System.currentTimeMillis()); } else if (puesta(c)) e.putBoolean("caducada", true);
+        e.apply();
+    }
+    static void borrada(Context c) { notas(c).edit().putBoolean("puesta", false).remove("caducada").remove("renovada").apply(); }
+
+    static boolean navegador(Activity a, String u) {
         // Con nombre: sin él se abriría la app de Mercadona.
         for (String p : new String[]{"com.brave.browser", "com.android.chrome"})
-            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://tienda.mercadona.es/?authenticate-user=")).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (ActivityNotFoundException | SecurityException e) { /* el siguiente */ }
+            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (ActivityNotFoundException | SecurityException e) { /* el siguiente */ }
         return false;
     }
 
@@ -32,8 +47,8 @@ public class Cuenta extends Activity {
         setIntent(new Intent());
         long queda = notas(this).getLong("hasta", 0) - System.currentTimeMillis();
         AlertDialog.Builder d = new AlertDialog.Builder(this).setOnDismissListener(x -> finish());
-        if (queda <= 0 || queda > PLAZO) d.setTitle("Empieza desde Hoy").setMessage("Por seguridad, solo traigo tu cuenta si lo pides antes en Hoy. Pulsa allí «Abrir Mercadona» y vuelve a tocar el marcador.").setPositiveButton("Ir a Hoy", (x, n) -> Tienda.guia(this)).setNegativeButton("Cancelar", null);
-        else if (s == null) d.setTitle("No ha llegado bien tu cuenta").setMessage("Entra en Mercadona en tu navegador y vuelve a tocar el marcador.").setPositiveButton("Entendido", null);
+        if (queda <= 0 || queda > PLAZO) d.setTitle("Empieza desde Hoy").setMessage("Por seguridad, solo traigo tu cuenta si lo pides antes en Hoy. Pulsa allí «Abrir Mercadona» y vuelve a tocar el favorito.").setPositiveButton("Ir a Hoy", (x, n) -> Tienda.guia(this)).setNegativeButton("Cancelar", null);
+        else if (s == null) d.setTitle("No ha llegado bien tu cuenta").setMessage("Entra en Mercadona en tu navegador y vuelve a tocar el favorito.").setPositiveButton("Entendido", null);
         else d.setTitle("¿Usar tu cuenta de Mercadona en Hoy?").setMessage("Se queda guardada solo en este móvil. Puedes borrarla cuando quieras en Ajustes, Tu cuenta de Mercadona.")
             .setPositiveButton("Sí, usarla", (x, n) -> { notas(this).edit().remove("hasta").apply(); Tienda.sesion(this, s); }).setNegativeButton("Cancelar", null);
         d.show();

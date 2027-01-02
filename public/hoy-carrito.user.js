@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hoy, llena el carrito
 // @namespace    https://fittrack-puce-two.vercel.app/
-// @version      1.4.0
+// @version      1.5.0
 // @description  Mete en tu carrito de Mercadona la lista que le manda la app Hoy. Nunca paga ni hace el pedido.
 // @match        https://tienda.mercadona.es/*
 // @run-at       document-start
@@ -114,7 +114,19 @@
     e.textContent = `.google-sign-in-button{display:none!important}.auth-method-selector__methods::before{content:"¿Entras con Google? Cierra esta ventana y pulsa «Entro con Google»: no lo permite dentro de una app, pero hay otra forma.";display:block;margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff3cf;color:#0b0b0b;font:600 20px/1.35 system-ui,sans-serif}`;
     document.head.append(e);
   });
+  // Cuenta recién traída del navegador: se comprueba de verdad antes de decir que está. Si la web la renueva, se espera.
+  const comprueba = async (n = 0) => {
+    const us = usuario(), volver = ["Volver a Hoy", () => { location.href = "hoy://guia"; }];
+    let bien = false;
+    try { bien = !!us && !!(await llama(us, "GET")); } catch { /* se prueba otra vez */ }
+    if (!bien && n < 7) { di("Comprobando tu cuenta", "Un momento…"); return setTimeout(comprueba, 1500, n + 1); }
+    localStorage.removeItem("hoy:nueva");
+    if (bien && lee(K)) return mira();
+    if (bien) di("Tu cuenta ya está puesta en Hoy", "Ya puedes llenar el carrito: en Hoy, entra en Compra, Pedirla online.", [volver]);
+    else di("Esta cuenta no ha funcionado", "Entra otra vez en Mercadona en tu navegador y vuelve a tocar el favorito.", [volver]);
+  };
   const mira = () => {
+    if (lee("hoy:nueva")) return comprueba();
     const h = lee("hoy:hecho");
     if (h) { localStorage.removeItem("hoy:hecho"); di(h.no ? `${h.ok} productos en tu carrito` : "Tu carrito está listo", `${h.no ? (h.no > 1 ? `${h.no} no han entrado: puede que se hayan agotado. ` : "Uno no ha entrado: puede que se haya agotado. ") : ""}${h.total ? `El carrito suma ${String(h.total).replace(".", ",")} € sin el envío. ` : ""}Revísalo, elige la hora y paga tú.${window.hoyEnApp ? " Aquí mismo o en la app de Mercadona, con la misma cuenta." : ""}`, window.hoyEnApp ? [["Abrir la app de Mercadona", () => { location.href = "mercadona://tienda.mercadona.es/home"; }]] : []); return; }
     const p = lee(K);

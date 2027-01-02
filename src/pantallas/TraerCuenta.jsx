@@ -1,25 +1,39 @@
 import { useEffect, useState } from "react";
+import { CircleCheck } from "lucide-react";
 import { di, Hoja, ir } from "../ui/comun.jsx";
 import { cuando1, EN_APP, manda, pideVersion, TRAE } from "../lib/nativa.js";
-import { MARCADOR } from "../lib/traer.js";
 
-// Tu cuenta de Mercadona, si entras con Google: se abre en el navegador y de ahí pasa a la app.
-export default function TraerCuenta() {
-  const [v, pon] = useState(null), cerrar = () => ir("ajustes");
+// Si tu cuenta está puesta en la app: "si", "no", "caducada" o null mientras no se sabe (o si la app es vieja).
+export function useCuenta() {
+  const [si, pon] = useState(null);
+  useEffect(() => {
+    let t;
+    const mira = () => { if (!document.hidden) { cuando1("cuenta").then((x) => pon(!x.sabe ? null : x.si ? "si" : x.caducada ? "caducada" : "no")); manda("cuenta"); } };
+    const vuelve = () => { mira(); clearTimeout(t); t = setTimeout(mira, 1500); }; // al salir de la tienda, la app tarda un poco en saberlo
+    if (EN_APP) pideVersion().then((v) => { if (v >= TRAE) { vuelve(); document.addEventListener("visibilitychange", vuelve); } });
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", vuelve); };
+  }, []);
+  return si;
+}
+export const Puesta = ({ si }) => si === null ? null : si === "si" ? <p className="bien"><CircleCheck size={18} /> Tu cuenta está puesta en Hoy</p> : <p className="ojo">{si === "caducada" ? "Tu sesión de Mercadona ha caducado. Ponla otra vez." : "Tu cuenta aún no está puesta en Hoy."}</p>;
+
+// Tu cuenta de Mercadona, si entras con Google: se abre en el navegador y de ahí pasa a la app. Un paso cada vez.
+export default function TraerCuenta({ paso }) {
+  const [v, pon] = useState(null), si = useCuenta(), cerrar = () => ir("ajustes"), a = (n) => () => ir("mercadona-" + n);
   useEffect(() => { pideVersion().then(pon); }, []);
-  const copia = () => { cuando1("copiado").then(() => di("Copiado")); manda("copia", { t: MARCADOR }); };
-  const abre = () => { cuando1("navegador").then((x) => x.si || di("No encuentro Brave ni Chrome en este móvil")); manda("navegador"); };
-  const vieja = EN_APP && v && v < TRAE;
-  return <Hoja titulo="Entrar con Google en Mercadona" cerrar={cerrar}>
-    {!EN_APP ? <p>Esto se hace desde la app de Android. Ábrela y entra en Ajustes, Tu cuenta de Mercadona.</p> : vieja ? <p className="ojo">Primero actualiza la app: está en Ajustes, La app en tu móvil.</p> : <>
-      <p>Google no deja entrar desde dentro de una app. Entras en tu navegador y pasas la cuenta a Hoy.</p>
-      <ol className="pasos2">
-        <li>Copia el marcador que hace el paso.<button type="button" className="sec" onClick={copia}>Copiar el marcador</button></li>
-        <li>Abre Mercadona en tu navegador. En el menú de los tres puntos, activa la versión de ordenador y entra con Google.<button type="button" className="sec" onClick={abre}>Abrir Mercadona</button></li>
-        <li>En ese mismo menú, toca la estrella para guardar la página. Edita ese marcador: de nombre pon <b>hoy</b>, y en la dirección borra lo que haya y pega lo copiado.</li>
-        <li>Con Mercadona abierta, escribe <b>hoy</b> en la barra de arriba y toca el marcador. Sale un botón: «Pasar mi cuenta a Hoy».</li>
-      </ol>
-      <p className="flojo">Si algún día caduca, repite solo los pasos 2 y 4.</p>
-      <p className="flojo">Esa sesión es como una llave de tu cuenta. Se queda en este móvil: no pasa por nuestro servidor ni por tus copias.</p>
-      <button type="button" className="enlace peligro" onClick={() => manda("olvida")}>Borrar mi cuenta de Mercadona de Hoy</button></>}</Hoja>;
+  const abre = (que) => () => { cuando1("navegador").then((x) => x.si || di("No encuentro Brave ni Chrome en este móvil")); manda("navegador", { ir: que }); };
+  if (!EN_APP) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar}><p>Esto se hace desde la app de Android. Ábrela y entra en Ajustes, Tu cuenta de Mercadona.</p></Hoja>;
+  if (v && v < TRAE) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar} pie={<button type="button" className="pri" onClick={cerrar}>Ir a Ajustes</button>}><p>Hay una versión nueva de la app que lo hace mucho más fácil. En Ajustes, La app en tu móvil, pulsa Actualizar y vuelve aquí.</p></Hoja>;
+  if (si === "si" && !paso) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => ir("compra")}>Ir a la compra</button>}>
+    <Puesta si="si" /><p>Ya puedes llenar el carrito desde Compra, Pedirla online. Hoy renueva la sesión sola para que no tengas que repetir los pasos.</p>
+    <button type="button" className="enlace" onClick={a(2)}>Pasarla otra vez</button><br /><button type="button" className="enlace peligro" onClick={() => manda("olvida")}>Borrarla de Hoy</button></Hoja>;
+  const n = +paso || (si === "caducada" ? 2 : 1), P = [
+    ["Crea el favorito", "Abrir el navegador", "favorito", 2, "Ya lo tengo", <><p>Google no deja entrar desde dentro de una app. Así que entras en tu navegador y un favorito especial pasa tu cuenta a Hoy.</p><p>Se crea una sola vez. Te abro una página que te lo explica allí mismo y te dice si ha salido bien.</p></>],
+    ["Entra en Mercadona", "Abrir Mercadona", "mercadona", 3, "Ya he entrado", <><p>En el navegador:</p><ol className="pasos2"><li>Toca los <b>tres puntos</b> y activa la vista de <b>ordenador</b>. Sin eso, Mercadona no te deja entrar.</li><li>Entra con <b>Google</b>, como siempre.</li></ol><p>Cuando veas la tienda con tu cuenta abierta, vuelve aquí.</p></>],
+    ["Pasa tu cuenta", "Volver a Mercadona", "mercadona", 0, "", <><p>En la página de Mercadona:</p><ol className="pasos2"><li>Toca la barra de la dirección y escribe <b>pasar</b>, o <b>hoy</b> si así llamaste al favorito.</li><li>Elige el favorito, el que lleva la <b>estrella</b>. No le des a buscar.</li><li>Abajo sale un botón negro: <b>Pasar mi cuenta a Hoy</b>. Tócalo y di que sí.</li></ol><p>Hoy se abre y te dice si tu cuenta ha quedado puesta.</p></>],
+  ][n - 1] || [];
+  return <Hoja titulo={P[0]} cerrar={cerrar} pie={<>{P[3] > 0 && <button type="button" className="sec" onClick={a(P[3])}>{P[4]}</button>}<button type="button" className="pri" onClick={abre(P[2])}>{P[1]}</button></>}>
+    <p className="flojo">Paso {n} de 3</p>{P[5]}
+    {n > 1 && <button type="button" className="enlace" onClick={a(n - 1)}>Volver al paso {n - 1}</button>}
+    {n === 1 && <p className="flojo chico">Tu cuenta se queda solo en este móvil: no pasa por nuestro servidor ni por tus copias.</p>}</Hoja>;
 }

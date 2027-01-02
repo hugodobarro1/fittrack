@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Pasar a Hoy</title>
+    <link rel="icon" href="/icono.svg" type="image/svg+xml" />
+    <style>
+      body{margin:0;background:#fff;color:#0b0b0b;font:18px/1.45 system-ui,sans-serif}main{max-width:520px;margin:0 auto;padding:28px 22px 200px}
+      h1{font-size:28px;line-height:1.15;margin:0 0 10px}p{margin:0 0 14px}ol{list-style:none;margin:26px 0 0;padding:0;counter-reset:p}
+      li{counter-increment:p;border-top:1px solid #dcdcdc;padding:18px 0 18px 46px;position:relative}li::before{content:counter(p);position:absolute;left:0;top:16px;width:30px;height:30px;border-radius:50%;background:#0b0b0b;color:#fff;text-align:center;line-height:30px;font-weight:600;font-size:16px}
+      button{display:block;width:100%;margin-top:14px;min-height:54px;border:0;border-radius:99px;background:#0b0b0b;color:#fff;font:600 18px system-ui,sans-serif}small{display:block;color:#5c5c5c;font-size:15.5px;margin-top:6px}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Crea el favorito</h1>
+      <p>Es un favorito especial: en vez de abrir una página, pasa tu cuenta de Mercadona a Hoy. Solo se crea una vez.</p>
+      <ol>
+        <li>Copia el código.<button type="button" id="copia">Copiar el código</button></li>
+        <li>Toca los <b>tres puntos</b> del navegador y luego la <b>estrella</b>. Así guardas esta página en favoritos.</li>
+        <li>Sale un aviso abajo: toca <b>Editar</b>.<small>Si se te va el aviso: tres puntos, Marcadores, busca «Pasar a Hoy», toca sus tres puntos y Editar.</small></li>
+        <li>El nombre déjalo igual. En la <b>dirección</b> (pone URL), borra lo que haya y pega el código. Tiene que empezar por <b>javascript:</b><small>Guárdalo con la flecha de atrás.</small></li>
+        <li>Pruébalo aquí mismo: toca la barra de la dirección, escribe <b>pasar</b> y elige «Pasar a Hoy», la que lleva la <b>estrella</b>.<small>No le des a buscar. Si está bien hecho, sale un aviso en esta página.</small></li>
+      </ol>
+    </main>
+    <script type="module" src="/src/favorito.js"></script>
+  </body>
+</html>

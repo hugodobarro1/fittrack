@@ -1,9 +1,6 @@
 package app.hoy.movil;
 
 import android.Manifest;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -29,7 +26,7 @@ import org.json.JSONObject;
 
 /** Lo que la web le pide al móvil: avisos, dictado, voz y que no se apague la pantalla. Solo lo ve la página de Hoy. El otro lado está en src/lib/nativa.js. */
 final class Puente {
-    static final int VERSION = 5, MICRO = 21, AVISOS = 22;
+    static final int VERSION = 6, MICRO = 21, AVISOS = 22;
     private final Inicio a;
     private final FrameLayout caja;
     private final Actualiza nueva;
@@ -60,6 +57,8 @@ final class Puente {
         } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
+    void cuenta() { di("cuenta", "sabe", Cuenta.sabe(a), "si", Cuenta.puesta(a), "caducada", Cuenta.caducada(a)); }
+
     private void haz(JSONObject o) {
         switch (o.optString("que")) {
             case "hola": di("hola", "version", VERSION); break;
@@ -73,8 +72,8 @@ final class Puente {
             case "actualiza": nueva.ya(); break;
             case "recoge": Avisos.recoge(a, null); break;
             case "app": Pantalla.app(a, Tienda.app(o.optString("t"))); break;
-            case "copia": Cuenta.espera(a); ((ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Hoy", o.optString("t"))); di("copiado"); break;
-            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a)); break;
+            case "cuenta": cuenta(); break;
+            case "navegador": Cuenta.espera(a); di("navegador", "si", Cuenta.navegador(a, "favorito".equals(o.optString("ir")) ? Inicio.CASA + "/favorito.html" : Cuenta.ENTRA)); break;
             case "olvida": Tienda.sesion(a, ""); break;
             case "tienda": a.startActivity(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("hoy").authority("carrito").appendQueryParameter("t", o.optString("t")).appendQueryParameter("l", o.optString("l")).build(), a, Tienda.class)); break;
             default:

@@ -43,10 +43,12 @@ public class Tienda extends Activity {
     private String ayudante, movil;
     private ScriptHandler puesto;
     private boolean alEmpezar;
+    static boolean abierta; // mientras lo está, la sesión la renueva su propia web
     private static String llega; // sesión recién traída del navegador; vacía, hay que borrar la que haya. Solo en memoria: nunca en un intent nuestro
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        abierta = true;
         FrameLayout caja = new FrameLayout(this);
         web = Pantalla.monta(this, caja);
         Pantalla.color(this, caja, Color.BLACK);
@@ -66,7 +68,7 @@ public class Tienda extends Activity {
         alEmpezar = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         web.setWebViewClient(new Pantalla.Cliente(this) {
             @Override public void onPageStarted(WebView w, String u, Bitmap i) { if (deGoogle(Uri.parse(u))) { w.stopLoading(); w.loadUrl(tienda.web + tienda.entra); sinGoogle(); return; } if (!alEmpezar && u.startsWith(tienda.web + "/")) w.evaluateJavascript(ayudante, null); }
-            @Override public void onPageFinished(WebView w, String u) { super.onPageFinished(w, u); guarda(); }
+            @Override public void onPageFinished(WebView w, String u) { super.onPageFinished(w, u); if (llega != null) guarda(); else apunta(); }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 if (r.isForMainFrame() && deGoogle(r.getUrl())) { sinGoogle(); return true; }
                 if ("https".equals(r.getUrl().getScheme())) return false;
@@ -136,17 +138,23 @@ public class Tienda extends Activity {
         llega = s;
         a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("hoy://carrito?t=mercadona"), a, Tienda.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
+    /** Apunta si hay una cuenta abierta, para que Hoy lo diga. El dato no se lee, solo si está. */
+    private void apunta() {
+        if (tienda != Super.MERCADONA || llega != null) return;
+        web.evaluateJavascript("(()=>{try{return location.origin!=='" + tienda.web + "'?2:(JSON.parse(localStorage.getItem('MO-user'))||{}).token?1:0}catch(e){return 2}})()", r -> { if ("0".equals(r) || "1".equals(r)) Cuenta.puesta(getApplicationContext(), "1".equals(r), false); });
+    }
     private void guarda() {
         String s = llega;
         if (s == null || tienda != Super.MERCADONA) return;
-        String pon = s.isEmpty() ? "localStorage.clear();" : "for(const k of Object.keys(localStorage))if(!k.startsWith('hoy:'))localStorage.removeItem(k);localStorage.setItem('MO-user',atob('" + Base64.encodeToString(s.getBytes(StandardCharsets.US_ASCII), Base64.NO_WRAP) + "'));";
+        String pon = s.isEmpty() ? "localStorage.clear();" : "for(const k of Object.keys(localStorage))if(!k.startsWith('hoy:'))localStorage.removeItem(k);localStorage.setItem('hoy:nueva','1');localStorage.setItem('MO-user',atob('" + Base64.encodeToString(s.getBytes(StandardCharsets.US_ASCII), Base64.NO_WRAP) + "'));";
         web.evaluateJavascript("(()=>{if(location.origin!=='" + tienda.web + "')return 0;" + pon + "return 1})()", r -> {
             if (!"1".equals(r) || llega == null) return; // todavía no era su página: al acabar de cargar la siguiente
             llega = null;
+            if (s.isEmpty()) Cuenta.borrada(getApplicationContext()); else Cuenta.puesta(getApplicationContext(), true, true);
             CookieManager c = CookieManager.getInstance();
             String l = s.isEmpty() ? c.getCookie(tienda.web) : null;
             if (l != null) for (String x : l.split(";")) for (String de : new String[]{"", "; domain=.mercadona.es", "; domain=tienda.mercadona.es"}) c.setCookie(tienda.web, x.split("=")[0].trim() + "=; path=/; max-age=0" + de);
-            Toast.makeText(this, s.isEmpty() ? "Cuenta borrada de Hoy" : "Cuenta guardada en Hoy", Toast.LENGTH_LONG).show();
+            if (s.isEmpty()) Toast.makeText(this, "Cuenta borrada de Hoy", Toast.LENGTH_LONG).show(); // si es nueva, lo dice el ayudante cuando la ha comprobado
             web.loadUrl(tienda.web + tienda.entra);
         });
     }
@@ -160,7 +168,7 @@ public class Tienda extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("t", tienda.name()); web.saveState(b); }
-    @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
-    @Override protected void onDestroy() { if (aviso != null) aviso.dismiss(); web.destroy(); super.onDestroy(); }
+    @Override protected void onPause() { apunta(); CookieManager.getInstance().flush(); super.onPause(); }
+    @Override protected void onDestroy() { abierta = false; if (aviso != null) aviso.dismiss(); web.destroy(); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else { vuelve(); finish(); } }
 }
