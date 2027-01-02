@@ -11,7 +11,8 @@ export const GET = con(async (req, u) => {
   const q = que(u), r = redis();
   if (q === "recurso") return Response.json(P.recurso(u.origin), { headers: LIBRE });
   if (q === "servidor") return Response.json(P.servidor(u.origin), { headers: LIBRE });
-  return q === "entra" && r ? P.entra(r, u.searchParams, u.origin) : j({ error: "no" }, 404);
+  if (q === "va" && r) return P.va(r, u.searchParams, u.origin);
+  return q === "entra" && r ? P.entra(r, u.searchParams, u.origin, req) : j({ error: "no" }, 404);
 });
 export const POST = con(async (req, u) => {
   const q = que(u), r = redis();
@@ -21,6 +22,7 @@ export const POST = con(async (req, u) => {
   if (!b) return j({ error: "json" }, 400);
   if (q === "alta") return P.alta(b);
   if (q === "mira") return P.mira(r, b, u.origin);
-  if (q === "acepta") return P.acepta(r, b);
+  if (q === "acepta") return P.acepta(r, b, req);
+  if (q === "empieza") return P.empieza(r, b);
   return q === "conexion" ? P.conexion(r, b) : j({ error: "no" }, 404);
 });

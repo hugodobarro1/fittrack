@@ -20,6 +20,7 @@ import Compra from "./pantallas/Compra.jsx";
 import Empezar from "./pantallas/Empezar.jsx";
 import Entreno from "./pantallas/Entreno.jsx";
 import Ajustes, { Acceso, PlanNuevo, UnirPantalla } from "./pantallas/Ajustes.jsx";
+import { AutorizaClaude } from "./pantallas/CuentaClaude.jsx";
 import Memoria from "./pantallas/Memoria.jsx";
 import Guerrero from "./guerrero/Guerrero.jsx";
 import Tele from "./pantallas/Tele.jsx";
@@ -74,6 +75,7 @@ export default function App() {
       {mide !== null && <MiPlato id={mide} cerrar={() => ponM(null)} />}
       {ruta.startsWith("unir-") && <UnirPantalla codigo={ruta.slice(5)} />}
       {/^mercadona(-[1-3])?$/.test(ruta) && <TraerCuenta key={ruta} paso={ruta.slice(10)} />}
+      {/^claude-\d{6}$/.test(ruta) && <AutorizaClaude key={ruta} codigo={ruta.slice(7)} />}
       {ruta.startsWith("acceso-") && <Acceso llave={ruta.slice(7)} />}
       {ruta.startsWith("plan-") && <PlanNuevo codigo={ruta.slice(5)} />}
       {ruta.startsWith("propuesta-") && <PlanNuevo id={ruta.slice(10)} />}

@@ -14,6 +14,7 @@ La app de cada día de una sola persona: qué toca hoy, comida, congelador, coci
 - `src/lib/agentes.js`: el equipo. Cada agente tiene modelo, instrucciones, herramientas y los datos que lee; añadir otro es añadir una entrada. La app decide a quién le toca sin gastar, y contesta sola lo más fácil (`atajo`). Al acabar una conversación, el modelo pequeño la resume y pone la memoria al día (`ordena`).
 - `api/reloj.js`: cada 15 minutos manda las notificaciones que toquen (`src/lib/recordatorios.js`).
 - `api/google.js`: Google Calendar en los dos sentidos, con un guion en la cuenta de su dueño (`src/lib/guion-google.js`).
+- `api/permiso.js`: el permiso para la cuenta de Claude (OAuth con PKCE). El botón Conectar (`src/pantallas/CuentaClaude.jsx`) deja un pase de un solo uso en el navegador y abre Claude con el conector ya relleno; al volver solo se pide un sí, o nada. Sin pase, se autoriza con un código.
 - `api/spotify.js`: el mando de Spotify (OAuth con PKCE; las fichas, solo en Redis). La música suena en Spotify. Sus normas no permiten usarlo con asistentes de IA, por voz ni en juegos: no lo conectes a las herramientas de Claude ni al personaje.
 - `api/copia.js`: los datos, para la copia diaria (`src/lib/copia-github.js`).
 - `api/super.js`: precios del súper online. `src/lib/super.js` decide qué producto y cuántos envases; `public/hoy-carrito.user.js` es el ayudante que, dentro de la web de la tienda y con la sesión de su dueño, mete la lista en el carrito. Nunca paga, y por el servidor no pasa ninguna cuenta del súper.
