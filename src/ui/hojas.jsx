@@ -111,7 +111,7 @@ export const Macros = ({ m }) => <p className="macros">{[["kcal", "kcal"], ["p",
 
 // ── Un plato concreto de un día ─────────────────────────────────────────────
 export function Comida({ f, slot, cerrar, cocina, mide }) {
-  const R = useR(), hoy = iso(new Date()), x = raciones(R, f)[slot], ya = val(R, `comido/${f}/${slot}`), rs = recetas(R), g = gustos(R);
+  const R = useR(), loc = useLocal(), hoy = iso(new Date()), x = raciones(R, f)[slot], ya = val(R, `comido/${f}/${slot}`), rs = recetas(R), g = gustos(R);
   const [cambia, ponC] = useState(false), [sale, ponS] = useState(false), [cam, ponCam] = useState(false);
   const de = prever(R, hoy, Math.max(10, difDias(hoy, f) + 1)).plan[f]?.[slot]?.de;
   if (cam) return <Extra f={f} edita={`comido/${f}/${slot}`} cerrar={cerrar} />;
@@ -140,7 +140,7 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
       {r.tanda && <p className="flojo">{enStock ? `Tienes ${enStock} ${enStock > 1 ? "raciones hechas" : "ración hecha"}.` : `Salen ${r.tanda} raciones de una vez.`} {Object.keys(x.dia).length ? "En el momento solo haces lo de abajo." : "Solo hay que calentar."}</p>}
       {r.tanda && Object.keys(x.dia).length > 0 && <><h3>Ese día</h3><Ings ing={x.dia} R={R} /></>}
       {Object.keys(x.todo).length > 0 && <><h3>{r.tanda ? (x.media ? "En tu media ración" : "En cada ración") : "Cantidades"}</h3><Ings ing={r.tanda ? x.tanda : x.dia} R={r.tanda ? null : R} /></>}
-      {!r.tanda && r.pasos?.length > 0 && <><h3>Cómo se hace</h3><ol className="pasos">{r.pasos.map((p) => <li key={p}>{p}</li>)}</ol></>}
+      {!r.tanda && r.pasos?.length > 0 && <><h3>Cómo se hace</h3><ol className="pasos">{r.pasos.map((p) => <li key={p}>{p}</li>)}</ol>{loc.casa && listo && <button type="button" className="enlace" onClick={() => { escribe({ "tele/cocina": { r: x.id, paso: 0, n: 1, f, slot } }); di("Ya sale en la pantalla de la cocina"); }}><Tv size={18} />Ver la receta en la cocina</button>}</>}
       <div className="gusta"><button type="button" aria-pressed={g.fav.includes(x.id)} onClick={() => A.gusta(x.id, "fav")}><Heart size={18} />Me encanta</button>
         <button type="button" onClick={() => { const id = x.id; const antes = A.gusta(id, "vetadas"); di(`${r.n} no volverá a salir`, antes); }}><Minus size={18} />No la quiero más</button>
         <button type="button" onClick={() => { cerrar(); mide(x.id); }}><Ruler size={18} />{r.m ? "Cambiar sus calorías" : "Poner mis medidas"}</button></div>
