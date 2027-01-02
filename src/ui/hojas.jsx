@@ -133,7 +133,7 @@ export function Comida({ f, slot, cerrar, cocina, mide }) {
       {!ya && <button type="button" className="sec" onClick={() => ponS(true)}>Como fuera</button>}
       {ya ? <button type="button" className="sec" onClick={() => { A.descomer(f, slot); cerrar(); }}>No me lo he comido</button>
         : de === "cocinar" ? <button type="button" className="pri" onClick={() => { cerrar(); cocina(x.id); }}>Cocinar</button>
-        : listo && <button type="button" className="pri" onClick={() => { di(`${slot} hecha`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
+        : listo && <button type="button" className="pri" onClick={() => { di(`${slot} ${slot === "Desayuno" ? "hecho" : "hecha"}`, A.comer(f, slot)); cerrar(); }}>Me lo he comido</button>}</>}>
       <div className="portada"><Dibujo de={cual(r)} size={132} grueso={1.4} /></div>
       <Macros m={ya?.m || x.m} />
       {x.media && <p className="grande">Esta semana, media ración{r.tanda ? ". Congela la otra mitad aparte" : ""}.</p>}
