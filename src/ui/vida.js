@@ -6,10 +6,11 @@ const TITULO = "h1,h2,h3,.semana,.subs,.mes", RENGLON = "li,.apunta,.chips,.cuen
 const titulo = (x, delay) => x.animate([{ transform: "translateY(.7em)", clipPath: "inset(0 -9px 100% -9px)", opacity: 0 }, { transform: "none", clipPath: "inset(-12px -9px -12px -9px)", opacity: 1 }], { duration: 520, delay, easing: SALE, fill: "backwards" });
 const renglon = (x, delay) => x.animate([{ clipPath: "inset(-9px 100% -9px -9px)", transform: "translateX(-7px)" }, { clipPath: "inset(-9px -9px -9px -9px)", transform: "none" }], { duration: 440, delay, easing: "cubic-bezier(.45,.05,.2,1)", fill: "backwards" });
 
-export function dibuja(svg, { delay = 0, dura = 620 } = {}) {
+// Los largos se miden todos antes de empezar a mover nada: medir entre animación y animación obliga a recolocar la página cada vez.
+const mide = (svg) => [...svg.querySelectorAll("path,line,polyline,circle,rect,ellipse")].map((p) => { try { return [p, p.getTotalLength()]; } catch { return [p, 0]; } });
+export function dibuja(svg, { delay = 0, dura = 620, largos } = {}) {
   if (!svg || quieto()) return;
-  svg.querySelectorAll("path,line,polyline,circle,rect,ellipse").forEach((p, i) => {
-    let L = 0; try { L = p.getTotalLength(); } catch { return; }
+  (largos || mide(svg)).forEach(([p, L], i) => {
     if (L > 0) p.animate([{ strokeDasharray: `${L} ${L}`, strokeDashoffset: L }, { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }], { duration: dura, delay: delay + i * 45, easing: "ease-out", fill: "backwards" });
   });
 }
@@ -23,12 +24,12 @@ export function vida(caja, espera = 30, sube = false) {
   const l = todos.filter((x) => !todos.some((y) => y !== x && y.contains(x)));
   let turno = espera, limpia;
   const mira = (es) => {
-    for (const e of es) {
-      const x = e.target;
-      if (!e.isIntersecting || vistos.has(x)) continue;
+    const nuevos = es.filter((e) => e.isIntersecting && !vistos.has(e.target)).map((e) => [e.target, [...e.target.querySelectorAll("svg:not(.dibujo)")].map((s) => [s, mide(s)])]);
+    for (const [x, svgs] of nuevos) {
+      if (vistos.has(x)) continue;
       vistos.add(x); io.unobserve(x);
       (x.matches(TITULO) ? titulo : renglon)(x, turno);
-      x.querySelectorAll("svg:not(.dibujo)").forEach((s) => dibuja(s, { delay: turno + 120 }));
+      svgs.forEach(([s, largos]) => dibuja(s, { delay: turno + 120, largos }));
       turno = Math.min(turno + 26, 380);
     }
     clearTimeout(limpia); limpia = setTimeout(() => { turno = 0; }, 120);
@@ -64,9 +65,25 @@ export function salta(de, a) {
   return fuera.animate([{ transform: "none" }, { transform: `translateX(${dx}px)` }], { duration: t, easing: "cubic-bezier(.35,.1,.6,1)", fill: "forwards" }).finished.catch(() => {}).then(() => fuera.remove());
 }
 
-// El pulso de la mano: tres temblores casi iguales que los dibujos vivos van alternando (vida.css)
+// El pulso de la mano: tres temblores casi iguales que los dibujos vivos van alternando. Con un reloj y no con una animación sin fin,
+// que obligaría a recalcular la página sesenta veces por segundo para cambiar tres. Lo que se mueve sin fin y no está a la vista, se para.
+const ALAVISTA = new Set(); let reloj = 0, temblor = 0;
+const late = () => { temblor = (temblor + 1) % 3; ALAVISTA.forEach((s) => { const g = s.querySelector(".pulso"); if (g) g.style.filter = `url(#pulso${temblor})`; }); };
+const anda = () => { clearInterval(reloj); reloj = ALAVISTA.size && !document.hidden ? setInterval(late, 280) : 0; };
+const vista = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((es) => {
+  for (const { target: s, isIntersecting: si } of es) { if (!s.isConnected) vista.unobserve(s); s.classList.toggle("lejos", !si); ALAVISTA[si && s.querySelector(".pulso") ? "add" : "delete"](s); }
+  anda();
+});
+// El vapor sube y se desvanece solo (trazo.css); la línea que se escribe al principio de cada bocanada se pone aquí, y solo mientras dura
+const humea = (p, van) => { const a = p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1330, easing: "ease-in-out" }); a.currentTime = van; };
+const nace = ({ animationName: n, target: x }) => {
+  const s = n === "pulso" || n === "onda" ? x.ownerSVGElement : n === "va" ? x.parentElement : null;
+  if (s) vista?.observe(s);
+  if (n === "vaho1") humea(x, x.getAnimations().find((a) => a.animationName === n)?.effect.getComputedTiming().progress * 3800 || 0);
+};
 if (typeof document !== "undefined" && document.body) {
   const s = document.createElement("div"); s.hidden = false; s.className = "oculto"; s.setAttribute("aria-hidden", "true");
   s.innerHTML = `<svg width="0" height="0">${[2, 9, 17].map((k, i) => `<filter id="pulso${i}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="${k}"/><feDisplacementMap in="SourceGraphic" scale="1.5" xChannelSelector="R" yChannelSelector="G"/></filter>`).join("")}</svg>`;
   document.body.append(s);
+  document.addEventListener("animationstart", nace); document.addEventListener("animationiteration", nace); document.addEventListener("visibilitychange", anda);
 }
