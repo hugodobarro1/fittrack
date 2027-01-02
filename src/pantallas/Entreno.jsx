@@ -184,6 +184,6 @@ export default function Entreno({ R, hoy }) {
   if (v) return <Vivo R={R} v={v} />;
   if (val(R, "corriendo")) return <CintaViva R={R} />;
   return <><header className="cab"><h1>Entreno</h1></header>
-    <div className="subs" role="group" aria-label="Ver">{["Hoy", "Progreso", "Plan"].map((x) => <button type="button" key={x} aria-pressed={t === x} onClick={() => fluido(() => pon(x))}>{x}</button>)}</div>
+    <div className="subs" role="group" aria-label="Ver">{["Hoy", "Progreso", "Plan"].map((x) => <button type="button" key={x} aria-pressed={t === x} onClick={() => fluido(() => pon(x), "pestana")}>{x}</button>)}</div>
     {t === "Hoy" ? <Plan R={R} hoy={hoy} /> : t === "Progreso" ? <Progreso R={R} hoy={hoy} /> : <Fases R={R} />}</>;
 }

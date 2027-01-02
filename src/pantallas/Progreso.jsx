@@ -75,7 +75,7 @@ function Comida({ R, hoy, plazo, sem }) {
 }
 
 export default function Progreso({ R, hoy }) {
-  const [t, pon] = useState("Resumen"), [plazo, ponP] = useState(91), sem = useMemo(() => (t === "Fuerza" || t === "Comida" ? porSemanas(R, hoy, plazo) : []), [R, hoy, plazo, t]), ve = (x) => fluido(() => pon(x)), p = { R, hoy, plazo, sem };
+  const [t, pon] = useState("Resumen"), [plazo, ponP] = useState(91), sem = useMemo(() => (t === "Fuerza" || t === "Comida" ? porSemanas(R, hoy, plazo) : []), [R, hoy, plazo, t]), ve = (x) => fluido(() => pon(x), "pestana"), p = { R, hoy, plazo, sem };
   return <><div className="chips trozos" role="group" aria-label="Qué ver">{["Resumen", "Fuerza", "Peso", "Comida"].map((x) => <button type="button" key={x} aria-pressed={t === x} onClick={() => ve(x)}>{x}</button>)}</div>
     {t !== "Resumen" && <section className="junta1"><Plazo v={plazo} pon={ponP} /></section>}
     {t === "Resumen" ? <Resumen R={R} hoy={hoy} ve={ve} /> : t === "Fuerza" ? <Fuerza {...p} /> : t === "Peso" ? <Peso {...p} /> : <Comida {...p} />}</>;

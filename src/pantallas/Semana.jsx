@@ -18,7 +18,7 @@ const Dato = ({ n, children, sub }) => <div><dt>{n}</dt><dd><b>{children}</b>{su
 
 export default function Semana({ R, hoy }) {
   const esta = lunes(hoy), [l, ponL] = useState(esta), [peso, ponP] = useState(false), r = useMemo(() => repasoSemana(R, hoy, l), [R, hoy, l]), primera = lunes(primerDia(R) || hoy);
-  const va = (n) => fluido(() => ponL(masDias(l, n)), "paso", n < 0 ? "izquierda" : "derecha");
+  const va = (n) => fluido(() => ponL(masDias(l, n)), "semana7", n < 0 ? "izquierda" : "derecha");
   const haz = (a) => a.pesar ? ponP(true) : a.ajustar ? di("Calorías ajustadas", A.ajustar(a.ajustar)) : ir(a.ir);
   // Mirarla entre semana no cuenta como repasada: el domingo se avisa igual.
   const listo = () => { if (dow(hoy) === 6) di("Semana repasada", escribe({ ["repaso/" + esta]: { fecha: hoy } })); ir("hoy"); };

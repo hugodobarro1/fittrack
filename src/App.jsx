@@ -39,7 +39,7 @@ export default function App() {
     // Cada pantalla entra por el lado en el que está en el menú. Al entreno se entra, y se sale, de un brochazo.
     let de = lee(); const sitio = (r) => { const i = TABS.findIndex((t) => t[0] === pagina(r)); return i >= 0 ? i : r.startsWith("ajustes-") ? 0.6 : r === "memoria" ? 0.7 : 0.5; };
     const f = () => { if (lee() === "apuntar") { ponA(""); return enSuSitio("hoy"); } // el acceso directo, con la app ya abierta
-      const a = lee(), antes = de; de = a; fluido(() => { pon(a); scrollTo(0, 0); }, pagina(a) === pagina(antes) ? "lista" : (a === "entreno") !== (antes === "entreno") ? "brocha" : "pagina", sitio(a) < sitio(antes) ? "izquierda" : "derecha"); };
+      const a = lee(), antes = de; de = a; fluido(() => { pon(a); scrollTo(0, 0); }, pagina(a) === pagina(antes) ? "pestana" : (a === "entreno") !== (antes === "entreno") ? "brocha" : "pagina", sitio(a) < sitio(antes) ? "izquierda" : "derecha"); };
     addEventListener("hashchange", f);
     const t = new URLSearchParams(location.search).get("texto"); // compartir desde otra app de Android
     if (t) { ponA(t); history.replaceState(null, "", location.pathname + location.hash); }
@@ -52,8 +52,9 @@ export default function App() {
   const [dia, ponDia] = useState(hoy);
   useEffect(() => { if (dia !== hoy && !document.documentElement.classList.contains("quieto")) ponDia(hoy); }, [d]);
 
-  const pelea = ruta === "entreno", hoja = useRef(null);
-  useLayoutEffect(() => { dibuja(document.querySelector("nav a[aria-current] svg"), { dura: 700 }); return pelea ? undefined : vida(hoja.current); }, [ruta]);
+  const pelea = ruta === "entreno", hoja = useRef(null), habia = useRef("");
+  // Al cambiar de pestaña, el título y el icono del menú ya estaban: no se pintan otra vez
+  useLayoutEffect(() => { const misma = habia.current === pagina(ruta); habia.current = pagina(ruta); if (!misma) dibuja(document.querySelector("nav a[aria-current] svg")); return pelea ? undefined : vida(hoja.current, misma ? 100 : 30, false, misma ? ",.cab,.subs" : ""); }, [ruta]);
   const como = aspecto(R).movil;
   useLayoutEffect(() => {
     const q = matchMedia("(prefers-color-scheme:dark)"), H = document.documentElement;
