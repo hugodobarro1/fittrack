@@ -5,13 +5,14 @@ import { Contador, Corre, di, enSuSitio, fluido, Hoja, Pestanas, Titulo, vt } fr
 import Dibujo, { cual } from "../ui/Dibujo.jsx";
 import Congelador from "../ui/Congelador.jsx";
 import { Comida as HojaComida, Extra } from "../ui/hojas.jsx";
-import { generaSemana, menu, porCocinar, prever, raciones, recetas, repaso, tandas, comidos, extras, llevas, metaDia } from "../lib/motor.js";
+import { generaSemana, menu, porCocinar, prever, raciones, recetas, pasado, repaso, tandas, comidos, extras, llevas, metaDia } from "../lib/motor.js";
 import { macros, suma } from "../lib/nutricion.js";
 import { cuando, deIso, DIAS, difDias, dow, lunes, masDias, MESES } from "../lib/fecha.js";
 import { SLOTS } from "../data/recetas.js";
 import { lista, val } from "../lib/registros.js";
 import { escribe } from "../lib/store.js";
 import * as A from "../lib/acciones.js";
+import "../comida.css";
 
 const fuera = (R, id, sitio) => tandas(R).filter((t) => t.r === id && t.sitio === sitio);
 const cuantas = (n) => `${n} ${n === 1 ? "ración" : "raciones"}`;
@@ -82,13 +83,13 @@ export default function Comida({ R, hoy, ruta, cocina, mide }) {
       {ve === "cocinar" && <>{!pc1.length && <p className="vacio"><b>Nada que cocinar.</b>Con lo que hay hecho llegas a los próximos 7 días.</p>}
       {pc1.length > 0 && <section><h2>Te tocará cocinar</h2><ul className="avisos">{pc1.map((c, i) => <li key={i} className={difDias(hoy, c.dia) < 1 ? "p1" : ""}><button type="button" onClick={() => cocina(c.r, c.raciones)}><CookingPot size={22} strokeWidth={1.7} /><span><b>{rs[c.r].n}</b><small>{cuando(c.dia, hoy).replace(/^./, (x) => x.toUpperCase())}, {rs[c.r].min} min{c.base ? "" : `, ${cuantas(c.raciones)}`}{rs[c.r].remojo ? ". En remojo la noche antes" : ""}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>)}</ul></section>}
 
-      <section><h2>Tus platos</h2>{!mios.length && <p className="flojo">Añade los que haces tú, con las calorías que quieras ponerles. Luego los eliges en cualquier comida.</p>}
-        <ul className="platos">{mios.map((r) => { const x = rs[r.id], m = x.m || macros({ ...x.ing, ...x.dia }); return <li key={r.id}><button type="button" onClick={() => mide(r.id)}><Dibujo de={cual(x)} size={44} /><span><b>{x.n}</b><small>{Math.round(m.kcal)} kcal, {Math.round(m.p)} g de proteína</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>; })}</ul>
+      <section>{!mios.length && <><h2>Tus platos</h2><p className="flojo">Añade los que haces tú, con las calorías que quieras ponerles. Luego los eliges en cualquier comida.</p></>}
+        {mios.length > 0 && <details className="mas3"><summary>Tus platos ({mios.length})</summary><ul className="platos">{mios.map((r) => { const x = rs[r.id], m = x.m || macros({ ...x.ing, ...x.dia }); return <li key={r.id}><button type="button" onClick={() => mide(r.id)}><Dibujo de={cual(x)} size={44} /><span><b>{x.n}</b><small>{Math.round(m.kcal)} kcal{Number.isFinite(m.p) ? `, ${Math.round(m.p)} g de proteína` : ""}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button></li>; })}</ul></details>}
         <button type="button" className="enlace" onClick={() => mide("")}><Plus size={18} />Añadir un plato mío</button></section></>}
 
       {ab && <HojaComida f={f} slot={ab} cerrar={() => ponAb(null)} cocina={cocina} mide={mide} />}
       {ex && <Extra key={ex} f={f} edita={ex === "nuevo" ? undefined : ex} cerrar={() => ponEx(null)} />}
-      {caja !== null && <Caja R={R} id={caja} cerrar={() => ponCaja(null)} />}
+      {caja !== null && <Caja R={R} id={caja} hoy={hoy} cerrar={() => ponCaja(null)} />}
       {toda && <Semana R={R} l={l} hoy={hoy} cerrar={() => ponT(false)} abre={(d) => { ponT(false); ponF(d); }} />}
       {bal && <Balance rep={rep} cerrar={() => ponB(false)} />}
       {otra && <OtraSemana R={R} l={l} hoy={hoy} cerrar={() => ponO(false)} />}
@@ -96,9 +97,9 @@ export default function Comida({ R, hoy, ruta, cocina, mide }) {
   );
 }
 
-function Caja({ R, id, cerrar }) {
-  const n = fuera(R, id, "nevera").reduce((a, t) => a + t.quedan, 0);
+function Caja({ R, id, hoy, cerrar }) {
+  const l = fuera(R, id, "nevera"), n = l.reduce((a, t) => a + t.quedan, 0), sirve = l.find((t) => !t.desc && !pasado(t, hoy)); // lo descongelado o viejo no se congela
   return <Hoja titulo={recetas(R)[id].n} cerrar={cerrar} pie={<button type="button" className="pri" onClick={cerrar}>Listo</button>}><p className="flojo">Lo que te comas del menú se resta solo.</p>
     <div className="fila"><b>En la nevera</b><Contador label="raciones en la nevera" v={n} pon={(x) => A.ajustaTanda(id, "nevera", x - n)} /></div>
-    {n > 0 && <button type="button" className="enlace" onClick={() => { cerrar(); fluido(() => di("De vuelta al congelador", A.congela(fuera(R, id, "nevera")[0].id))); }}>Volver a congelar</button>}</Hoja>;
+    {sirve && <button type="button" className="enlace" onClick={() => { cerrar(); fluido(() => di("Al congelador", A.congela(sirve.id))); }}>Congelar</button>}</Hoja>;
 }
