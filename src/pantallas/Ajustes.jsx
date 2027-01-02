@@ -5,7 +5,7 @@ import { Ficha } from "../guerrero/Ficha.jsx";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
 import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
 import { Chips, Contador, di, fluido, Hoja, ir } from "../ui/comun.jsx";
-import { EN_APP, pideVersion, ULTIMA } from "../lib/nativa.js";
+import { ACTUALIZA, actualiza, EN_APP, pideVersion, ULTIMA } from "../lib/nativa.js";
 import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
@@ -87,11 +87,22 @@ function ConCuenta({ R }) {
 }
 const ACCESO = "acceso-";
 // La app de Android: bajarla, pasarle tu casa de un toque y saber si hay que ponerla otra vez.
+const PASO = {
+  listo: "Descargada. Di que sí cuando Android te pregunte y pulsa Abrir.",
+  permiso: "Solo la primera vez: activa el permiso para Hoy y vuelve. Sigue sola.",
+  sinPermiso: "Sin ese permiso Android no deja que Hoy se actualice. Pulsa otra vez y actívalo.",
+  error: "No se ha podido descargar. Mira tu conexión y prueba otra vez.",
+};
 function AppMovil() {
-  const L = useLocal(), [v, pon] = useState(null);
+  const L = useLocal(), [v, pon] = useState(null), [va, ponVa] = useState("");
   useEffect(() => { pideVersion().then(pon); }, []);
   const baja = <a className="sec" href="/hoy.apk" download="hoy.apk">{EN_APP ? "Descargar la nueva" : "1. Descargar la app"}</a>;
-  if (EN_APP) return !v || v >= ULTIMA ? <p className="bien"><CircleCheck size={18} /> Tienes la última versión</p> : <><p className="ojo">Hay una versión nueva. Se instala encima y no pierdes nada.</p>{baja}</>;
+  if (EN_APP && !v) return <p className="flojo">Mirando si hay versión nueva…</p>;
+  if (EN_APP && v >= ULTIMA) return <p className="bien"><CircleCheck size={18} /> Tienes la última versión ({v})</p>;
+  if (EN_APP && v < ACTUALIZA) return <><p className="ojo">Hay una versión nueva. Se instala encima y no pierdes nada. Es la última vez que la descargas a mano: después habrá un botón.</p>{baja}</>;
+  if (EN_APP) return <><p className="ojo">Hay una versión nueva. Se instala encima y no pierdes nada.</p>
+    <button type="button" className="pri" style={{ margin: "12px 0" }} disabled={va === "baja"} onClick={() => { ponVa("baja"); actualiza((x) => ponVa(x.listo ? "listo" : x.permiso ? "permiso" : x.sinPermiso ? "sinPermiso" : "error")); }}>{va === "baja" ? "Descargando…" : "Actualizar"}</button>
+    {PASO[va] && <p className="flojo" role="status">{PASO[va]}</p>}{va === "error" && baja}</>;
   if (!/android/i.test(navigator.userAgent)) return <p className="flojo">Abre esto desde tu móvil Android para instalarla.</p>;
   return <><p>Una app de verdad, sin navegador por debajo. Lleva tus mismos datos y llena el carrito del súper.</p><div className="dos">{baja}{L.casa && <button type="button" className="pri" onClick={() => { location.href = `intent://entra?casa=${L.casa}#Intent;scheme=hoy;package=app.hoy.movil;end`; }}>2. Pasar mi casa</button>}</div><p className="flojo chico">Cuando actives los avisos en la nueva, quítalos en esta para que no te lleguen dos veces.</p></>;
 }
@@ -188,10 +199,10 @@ export default function Ajustes() {
     <>
       <header className="cab plano"><h1><span className="pluma">Ajustes</span></h1></header>
       <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
+      {!DEMO && <section id="app"><h2>La app en tu móvil</h2><AppMovil /></section>}
       <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles, elegida: true } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro. Y si no tocas la tele en un rato, baja la luz y pasa a negro ella sola, para cuidar la pantalla.</p></section>
       <section id="guerrero"><h2>Tu guerrero</h2><Ficha R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
-      {!DEMO && <section id="app"><h2>La app en tu móvil</h2><AppMovil /></section>}
       <section><h2>Tu horario</h2><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div>
         <h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</section>
       <section><h2>Tu objetivo</h2>

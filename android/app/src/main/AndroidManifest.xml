@@ -8,6 +8,8 @@
     <!-- Los avisos se recogen cada cuarto de hora, en punto: con las alarmas normales llegarían con mucho retraso. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- El botón «Actualizar» de Ajustes: Android pregunta siempre antes de instalar. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- allowBackup: ni tus datos ni la sesión de la tienda salen del móvil por esa vía -->
