@@ -2,6 +2,7 @@ package app.hoy.movil;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
@@ -13,7 +14,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** Baja la versión publicada y se la pasa al instalador de Android, que es quien pregunta. Si no lleva nuestra firma, Android no la deja pasar. */
+/** Baja la versión publicada y se la pasa al instalador de Android, que es quien pregunta. Si no lleva nuestra firma, Android no la deja pasar: aquí se mira que sea Hoy y que esté entera. */
 final class Actualiza {
     interface Cuenta { void di(String que, Object valor); }
     private final Activity a;
@@ -69,6 +70,8 @@ final class Actualiza {
                 for (int n; (n = i.read(b)) > 0; va += n) o.write(b, 0, n);
             }
             if (total > 0 && va != total) throw new IOException(); // a medias
+            PackageInfo p = a.getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
+            if (p == null || !a.getPackageName().equals(p.packageName)) throw new IOException();
             return f;
         } finally { c.disconnect(); }
     }
