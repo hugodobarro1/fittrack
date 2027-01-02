@@ -1,6 +1,6 @@
 /* La página de la tele: se une con un código, pide los datos al servidor y se los da a pinta.js, que es quien las mueve. JavaScript de 2010 a propósito. */
 (function () {
-  var raiz = document.getElementById("tv"), casa = null, datos = null, vista = null, fallos = 0, pidiendo = false, ultima = 0;
+  var raiz = document.getElementById("tv"), casa = null, datos = null, vista = null, fallos = 0, pidiendo = false, ultima = 0, turno = 0, visto = 0, sola = 0;
   function ahora() { return new Date().getTime(); }
   function guarda(k, v) { try { localStorage.setItem(k, v); } catch (e) {} var a = "; path=/tv; max-age=" + (v ? 31536000 * 3 : 0) + (location.protocol === "https:" ? "; secure" : ""); document.cookie = k + "=" + v + a; }
   function lee(k) { var v = null; try { v = localStorage.getItem(k); } catch (e) {} if (v) return v; var m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]+)")); return m ? m[1] : null; }
@@ -24,8 +24,9 @@
     var q = c.qr, n = c.codigo.slice(0, 3) + " " + c.codigo.slice(3);
     raiz.innerHTML = '<div class="unir dos"><div class="iz"><h2>Abre Hoy en tu móvil y di que sí</h2><p class="sub">Comprueba que pone este número</p><div class="codigo">' + n + "</div></div>" +
       (q ? '<div class="de"><div class="qr"><svg viewBox="-3 -3 ' + (q.n + 6) + " " + (q.n + 6) + '"><path d="' + q.d + '"/></svg></div><p class="sub">¿No te sale? Apunta aquí con la cámara del móvil</p></div>' : "") + "</div>";
+    sola = sola || ahora(); // recién puesta pregunta a menudo; si a los diez minutos nadie la ha unido, con más calma
     (function mira() {
-      setTimeout(function () { pide("casa", { accion: "esperar", codigo: c.codigo, secreto: c.secreto }, function (r) { if (r.casa) { olvida(); casa = r.casa; guarda("casa", casa); mensaje("Unida"); trae(); } else mira(); }, function (m) { if (m === "codigo-caducado") { olvida(); une(); } else mira(); }); }, 2500);
+      setTimeout(function () { pide("casa", { accion: "esperar", codigo: c.codigo, secreto: c.secreto }, function (r) { if (r.casa) { olvida(); sola = 0; casa = r.casa; guarda("casa", casa); mensaje("Unida"); trae(); } else mira(); }, function (m) { if (m === "codigo-caducado") { olvida(); une(); } else mira(); }); }, ahora() - sola > 600000 ? 10000 : 2500);
     })();
   }
   function recibe(j) {
@@ -37,8 +38,8 @@
   // `hacer`: lo que se ha pulsado con el mando, o nada para solo preguntar
   function trae(hacer) {
     if (pidiendo && !hacer) return;
-    pidiendo = true; ultima = ahora();
-    pide("tele", { casa: casa, hacer: hacer || null }, recibe, function (m) { pidiendo = false; if (m === "casa-no-existe") { guarda("casa", ""); casa = null; datos = null; if (vista) vista.para(); vista = null; return une(); } fallos++; if (!datos) mensaje("No hay conexión. Lo intento otra vez"); else if (fallos > 2) vista.roto("Sin conexión. Enseño lo último que sé"); });
+    var yo = ++turno; pidiendo = true; ultima = ahora(); // una respuesta vieja que llega tarde no pisa a la nueva
+    pide("tele", { casa: casa, hacer: hacer || null }, function (j) { if (yo < visto) return; visto = yo; recibe(j); }, function (m) { if (yo < visto) return; pidiendo = false; if (m === "casa-no-existe") { guarda("casa", ""); casa = null; datos = null; if (vista) vista.para(); vista = null; return une(); } fallos++; if (!datos) mensaje("No hay conexión. Lo intento otra vez"); else { if (hacer) vista.repite(); if (fallos > 2) vista.roto("Sin conexión. Enseño lo último que sé"); } }); // lo que no se ha guardado no se queda tachado
   }
   // Pantalla completa: los navegadores solo la dan si se pulsa algo, así que vale cualquier botón. Si esta tele no la tiene, no se dice nada.
   var D = document, H = D.documentElement, llena = H.requestFullscreen || H.webkitRequestFullscreen || H.webkitRequestFullScreen || H.mozRequestFullScreen || H.msRequestFullscreen, pista = D.getElementById("entera"), nones = 0;
@@ -57,7 +58,7 @@
   }, false);
   D.onkeydown = function (ev) { ev = ev || window.event; if (ev.keyCode === 13 || ev.keyCode > 36 && ev.keyCode < 41) agranda(); if (vista && (vista.tecla(ev.keyCode) || !ev.ctrlKey && !ev.metaKey && vista.letra(ev.key)) && ev.preventDefault) ev.preventDefault(); };
   setInterval(avisa, 1000);
-  setInterval(function () { var t = ahora() - ultima; if (casa && t > (!datos ? 15000 : vista && vista.viva() ? 4000 : 20000)) trae(); }, 1000);
+  setInterval(function () { var t = ahora() - ultima; if (casa && (t < 0 || t > (!datos ? 15000 : vista && vista.viva() ? 4000 : 20000))) trae(); }, 1000);
   casa = lee("casa");
   if (casa) trae(); else une();
 })();

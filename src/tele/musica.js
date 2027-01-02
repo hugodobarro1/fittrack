@@ -37,7 +37,7 @@
     function di(s) { nota = s; notaT = ahora(); }
     function falla(m) { di(FALLO[m] || "No se ha podido. Prueba otra vez."); pinta(); }
     function toma(r) { if (r.uri && r.uri === x.uri && r.gusta === undefined) r.gusta = x.gusta; x = r; t0 = fresco = ahora(); }
-    function pregunta() { var n = orden; prox = ahora() + 5000; pide({ que: "suena", gusta: ab }, function (r) { if (n === orden) { toma(r); pinta(); } }, function (m) { if (n === orden && ab) { if (m === "spotify-espera") prox = ahora() + 60000; if (nota !== FALLO[m]) falla(m); } }); }
+    function pregunta() { var n = orden; prox = ahora() + 5000; pide({ que: "suena", gusta: ab }, function (r) { if (n === orden) { toma(r); pinta(); } }, function (m) { prox = ahora() + (m === "spotify-espera" ? 60000 : ab ? 5000 : 20000); if (n === orden && ab) { if (nota !== FALLO[m]) falla(m); } }); }
     function trae() { pide({ que: "parati" }, function (r) { ti = r; pinta(); }, function () { ti = ti || { mal: true }; pinta(); }); pide({ que: "todo" }, function (r) { d = r; pinta(); }, falla); }
     // La orden se ve al momento; lo que conteste Spotify después manda.
     function manda(que, mas, ya, bien) {
@@ -119,8 +119,8 @@
       if (o.m === "pon") { var u = []; for (var i = o.i; i < l.length; i++) u.push(l[i].uri); manda("pon", { uris: u, ctx: o.de === "cola" ? x.ctx : undefined }, junta(y, { van: 0, play: true, gusta: null }), o.de === "cola" ? trae : null); }
     }
     function tic() { // cada poco: la barra de la canción, y preguntar cuando toca
-      var l = caja.querySelectorAll("[data-van]"), i, m = van(), t = ahora(); for (i = 0; i < l.length; i++) l[i].style.width = (x.ms ? m / x.ms * 100 : 0) + "%";
-      l = caja.querySelectorAll("[data-ti]"); for (i = 0; i < l.length; i++) if (l[i].innerHTML !== reloj(m)) l[i].innerHTML = reloj(m);
+      var ve = ab || caja.className.indexOf("quieta") < 0, l = ve ? caja.querySelectorAll("[data-van]") : [], i, m = van(), t = ahora(); for (i = 0; i < l.length; i++) l[i].style.width = (x.ms ? m / x.ms * 100 : 0) + "%";
+      l = ab ? caja.querySelectorAll("[data-ti]") : []; for (i = 0; i < l.length; i++) if (l[i].innerHTML !== reloj(m)) l[i].innerHTML = reloj(m);
       if (ab && t - uso > 180000) return abre(false); // no se queda abierta sin nadie delante
       if (nota && t - notaT > 6000) { nota = ""; pon(pieN, ""); }
       if (ab && x.uri !== ultima) { ultima = x.uri; if (d) trae(); }
