@@ -22,11 +22,11 @@ export const Puesta = ({ si }) => si === null ? null : si === "si" ? <p classNam
 
 // Tu cuenta de Mercadona, si entras con Google: se abre en el navegador y de ahí pasa a la app. Un paso cada vez.
 export default function TraerCuenta({ paso }) {
-  const [v, pon] = useState(null), si = useCuenta(), cerrar = () => ir("ajustes"), a = (n) => () => ir("mercadona-" + n);
+  const [v, pon] = useState(null), si = useCuenta(), cerrar = () => ir("ajustes-mercadona"), a = (n) => () => ir("mercadona-" + n);
   useEffect(() => { pideVersion().then(pon); if (paso === "e") pon1(true); }, []);
   const abre = (que) => () => { cuando1("navegador").then((x) => x.si || di("No encuentro Brave ni Chrome en este móvil")); manda("navegador", { ir: que }); };
   if (!EN_APP) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar}><p>Esto se hace desde la app de Android. Ábrela y entra en Ajustes, Tu cuenta de Mercadona.</p></Hoja>;
-  if (v && v < TRAE) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar} pie={<button type="button" className="pri" onClick={cerrar}>Ir a Ajustes</button>}><p>Hay una versión nueva de la app que lo hace mucho más fácil. En Ajustes, La app en tu móvil, pulsa Actualizar y vuelve aquí.</p></Hoja>;
+  if (v && v < TRAE) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => ir("ajustes-app")}>Ir a Ajustes</button>}><p>Hay una versión nueva de la app que lo hace mucho más fácil. En Ajustes, La app en tu móvil, pulsa Actualizar y vuelve aquí.</p></Hoja>;
   if (si === "si" && !paso) return <Hoja titulo="Tu cuenta de Mercadona" cerrar={cerrar} pie={<button type="button" className="pri" onClick={() => ir("compra")}>Ir a la compra</button>}>
     <Puesta si="si" /><p>Ya puedes llenar el carrito desde Compra, Pedirla online. Hoy renueva la sesión sola para que no tengas que repetir los pasos.</p>
     <button type="button" className="enlace" onClick={conExtension() ? a("e") : a(2)}>Pasarla otra vez</button><br /><button type="button" className="enlace peligro" onClick={() => manda("olvida")}>Borrarla de Hoy</button></Hoja>;
