@@ -21,7 +21,7 @@ export const escala = (d, alto = 90) => [0.5, 1, 2, 3].reduce((m, n) => (Math.ab
 
 export function crea(lienzo, ef, { H, hojas }, op) {
   const g = lienzo.getContext("2d"); let W = 0, A = 0, d = 1, n = 1, c = 1, GX = 1, pxf = 0, px = 0, M, cel = 1, lentos = 0, vivo = true, id = 0, antes = 0, resto = 0, tk = 0, respi = 0, sucio = true, pintado = "";
-  let listo = false, mov = null, accion = null, ojeo = null, ocio = 12, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, sobra = 0, encima = false, tajo = null, ultimo = "", toque = null, tem = -99;
+  let listo = false, oculto = false, revisa = 0, veces = 0, mov = null, accion = null, ojeo = null, ocio = 12, turno = 0, rastro = null, bolas = [], roto = null, puno = null, zona = null, sobra = 0, encima = false, tajo = null, ultimo = "", toque = null, tem = -99;
   const calma = matchMedia("(prefers-reduced-motion:reduce)"), oscuro = () => document.documentElement.matches(".oscuro,.pelea"), cabe = (x) => entre(84, x, GX - 84), rango = () => op.rango().map((v) => v * GX);
 
   const KI = H.ki || PALETA.slice(1, 7); // los seis tonos de su energía, del más claro al más oscuro: azules, salvo que su hoja traiga otros
@@ -29,7 +29,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   function mide() {
     const x = GX > 1 ? pxf / GX : op.rango()[0] + Math.min(0.12, op.rango()[1] - op.rango()[0]); d = devicePixelRatio || 1; if (W === lienzo.clientWidth && A === lienzo.clientHeight && d === d0) return; d0 = d; W = lienzo.clientWidth; A = lienzo.clientHeight; if (!W) return; n = escala(d); c = n / d; GX = W / c;
     if (!franja && Math.ceil(TOPE * c) + 3 > A) { lienzo.style.height = Math.ceil(TOPE * c) + 3 + "px"; A = lienzo.clientHeight; } // que quepa el pelo, sea cual sea la pantalla
-    lienzo.width = Math.round(W * d); lienzo.height = Math.round(A * d); g.imageSmoothingEnabled = n < 1; pxf = px = Math.round(cabe(x * GX)); mov = null; sucio = true; if (listo && !op.vivo() && !franja) pxf = px = Math.round(huecos()[0].X);
+    lienzo.width = Math.round(W * d); lienzo.height = Math.round(A * d); g.imageSmoothingEnabled = n < 1; pxf = px = Math.round(cabe(x * GX)); mov = null; sucio = true; if (listo && !op.vivo() && !franja) coloca();
   }
   // La franja donde se dibuja, más alta un rato: para un salto, o para plantarse a la altura de un botón. `debajo` es lo que sobra bajo los pies.
   let franja = false, alta = false; // alta: hasta la curva del día, para lo que hace allí
@@ -40,7 +40,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
 
   // ── andar: gira, da los pasos justos y vuelve a mirar de frente
   function ir(X, ya) { // ya: tiene que quitarse de en medio, así que no va andando
-     X = cabe(X); if (Math.abs(X - pxf) < MEDIO * 0.55) return false; if (ya || op.vivo()) { salta(X); accion = { L: [["", [-2], 2]], i: 0, j: 0 }; ojeo = { t: tk + 16, lado: X < pxf ? -1 : 1 }; return true; } mov = { f: "sale", lado: X < pxf ? -1 : 1, X, i: -1, j: 0, k: 6, n: 0 }; return true; }
+     X = cabe(X); if (Math.abs(X - pxf) < (op.vivo() ? 4 : MEDIO * 0.55)) return false; if (ya || op.vivo()) { salta(X); accion = { L: [["", [-2], 2]], i: 0, j: 0 }; ojeo = { t: tk + 16, lado: X < pxf ? -1 : 1 }; return true; } mov = { f: "sale", lado: X < pxf ? -1 : 1, X, i: -1, j: 0, k: 6, n: 0 }; return true; }
   // teletransporte: la copia azul se queda donde estaba y él ya está en X
   function salta(X, alza = 0) { X = Math.round(X); rastro = { t: tk - 2, x: px, alza, lado: X < pxf ? "-1" : "1" }; pxf = px = X; }
   function anda() {
@@ -51,27 +51,50 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   }
   // ── lo que hace cuando nadie toca
   // Lo que hay en la franja donde se pone: botones, campos y textos, cada uno con lo que molesta taparlo
-  function mapa() {
+  // (los botones y campos que se ven como tales pesan BOTON: encima de ellos no se para nunca; en las filas que se tocan enteras cuentan sus letras)
+  const BOTON = 10; function mapa(letras = true) {
     const S = suelo(), y0 = S.y - ALTO * c, L = [], mete = (r, v) => { if (r.width && r.bottom > y0 && r.top < S.y) L.push([(r.left - S.x) / c, (r.right - S.x) / c, (S.y - r.bottom) / c, (S.y - r.top) / c, v]); }, raiz = lienzo.parentElement; if (!raiz) return L;
-    for (const e of raiz.querySelectorAll("main :is(button,a,input,textarea,select,summary,[role=switch],svg,img,canvas)")) { const r = e.getBoundingClientRect(); mete(r, e.ownerSVGElement ? 0 : /svg|img|canvas/i.test(e.tagName) ? 4 : r.width < 150 ? 10 : 1.5); if (e.placeholder && !e.value && r.width) { const s = getComputedStyle(e); g.save(); g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; mete({ left: r.left, right: r.left + parseFloat(s.paddingLeft) + g.measureText(e.placeholder).width, top: r.top, bottom: r.bottom, width: 1 }, 4); g.restore(); } }
-    const w = document.createTreeWalker(raiz.querySelector("main") || raiz, 4), R = document.createRange();
+    for (const e of raiz.querySelectorAll("main :is(button,a,input,textarea,select,summary,[role=switch],svg,img,canvas)")) { const r = e.getBoundingClientRect(); if (!r.width || r.bottom <= y0 || r.top >= S.y) continue; mete(r, e.ownerSVGElement ? 0 : /svg|img|canvas/i.test(e.tagName) ? 4 : seVe(e, r) ? BOTON : 1.5); if (!letras) continue; if (e.placeholder && !e.value && r.width) { const s = getComputedStyle(e); g.save(); g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; mete({ left: r.left, right: r.left + parseFloat(s.paddingLeft) + g.measureText(e.placeholder).width, top: r.top, bottom: r.bottom, width: 1 }, 4); g.restore(); } }
+    if (!letras) return L; const w = document.createTreeWalker(raiz.querySelector("main") || raiz, 4), R = document.createRange();
     for (let t; (t = w.nextNode()); ) { if (!t.data.trim()) continue; const q = t.parentElement.getBoundingClientRect(); if (q.bottom < y0 || q.top > S.y) continue; R.selectNodeContents(t); for (const r of R.getClientRects()) mete(r, 4); }
     return L;
   }
-  // Cuánto molesta parado en X: 0 es un hueco libre
+  // ¿Se ve como un botón? Los pequeños y los campos, siempre; los anchos, si llevan fondo o recuadro
+  function seVe(e, r) { if (r.width < 150 || e.matches(".bot,input,textarea,select")) return true; const s = getComputedStyle(e); return !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0); }
+  // Cuánto molesta parado en X: 0 es un hueco libre; 100 o más, está encima de un botón
   const CUERPO = [[-54, 52, 0, 150], [-40, 44, 150, 238]];
-  const tapa = (X, L) => L.reduce((v, [a, b, y, z, k]) => v + CUERPO.reduce((m, [p, q, i, j]) => m + (Math.max(0, Math.min(b, X + q) - Math.max(a, X + p)) * Math.max(0, Math.min(z, j) - Math.max(y, i))) / 9000, 0) * k, 0);
+  const tapa = (X, L) => L.reduce((v, [a, b, y, z, k]) => v + CUERPO.reduce((m, [p, q, i, j]) => m + (Math.max(0, Math.min(b, X + q) - Math.max(a, X + p)) * Math.max(0, Math.min(z, j) - Math.max(y, i))) / 9000, 0) * k, 0) + (pisado(X, L) ? 100 : 0);
+  const pisado = (X, L) => L.some(([a, b, y, z, k]) => k === BOTON && CUERPO.some(([p, q, i, j]) => Math.min(b, X + q) - Math.max(a, X + p) > 1 && Math.min(z, j) - Math.max(y, i) > 1));
   // Los sitios de la pantalla, del que menos molesta al que más
-  const huecos = (L = mapa()) => { const [a, b] = rango(), N = 17; return Array.from({ length: N }, (_, i) => cabe(a + ((b - a) * i) / (N - 1))).map((X) => ({ X, v: tapa(X, L) })).sort((m, n) => m.v - n.v); };
+  const huecos = (L = mapa()) => { const [a, b] = rango(), N = 33; return Array.from({ length: N }, (_, i) => cabe(a + ((b - a) * i) / (N - 1))).map((X) => ({ X, v: tapa(X, L) })).sort((m, n) => m.v - n.v); };
+  // Se pone en el mejor sitio sin más; si todo son botones, no sale hasta que haya un hueco
+  function coloca() { const m = huecos()[0]; oculto = m.v >= 100; pxf = px = Math.round(m.X); sucio = true; }
+  // Si está encima de un botón se va a un hueco, y si no queda ninguno desaparece hasta que lo haya. Dice si sigue sin sitio o se acaba de mover.
+  function aparta() {
+    if (op.vivo()) { oculto = false; return false; } if (!oculto && !pisado(pxf, mapa(false))) return false;
+    const m = huecos()[0], hay = m.v < 100; if (oculto && !hay) return true;
+    if (calma.matches) { coloca(); return true; }
+    if (!hay) { salta(pxf); oculto = true; } else if (oculto) { oculto = false; pxf = px = Math.round(m.X); accion = { L: [["", [-2], 2]], i: 0, j: 0 }; } else if (!ir(m.X, true)) salta(m.X);
+    return true;
+  }
+  const mirate = (ms) => { revisa = performance.now() + ms; veces = 2; };
+  // Un momento después de tocar, deslizar o cambiar de pantalla, por si ahora tiene un botón debajo
+  function repasa() {
+    if (!revisa || performance.now() < revisa) return; if (accion?.ataque || accion?.x0 !== undefined || mov || bolas.length || roto) return;
+    revisa = --veces > 0 ? performance.now() + 600 : 0; if (op.vivo()) return;
+    if (accion) { if (accion.en || !pisado(pxf, mapa(false))) return; deja(); if (franja && !alta) crece(0); }
+    aparta();
+  }
   // El día completo (carga el ki y le arde el aura) y el día fallado (cabizbajo). Una vez por cada vez que se abre la app; cualquier toque los corta. Si se corta nada más empezar, no cuenta como visto.
   let visto = ""; const cabeA = (x) => x >= 130 && x <= GX - 130;
   const vuelta = (L, desde, veces) => { let t = 0; const B = L.filter(([, d]) => (t += d) > desde); return Array.from({ length: veces }, () => B).flat(); };
   function dia(k) {
-    visto = k; mov = null; let t = 0; const L = H[k], L0 = mapa(), lejos = (x) => !L0.some(([a, b, , , v]) => v === 10 && x > a - 100 && x < b + 100); // el aura no llega a ningún botón pequeño
-    const X = k !== "completo" || (lejos(pxf) && cabeA(pxf)) ? pxf : (huecos(L0).find((m) => cabeA(m.X) && lejos(m.X)) || { X: entre(130, pxf, GX - 130) }).X;
+    mov = null; let t = 0; const L = H[k], L0 = mapa(), lejos = (x) => !L0.some(([a, b, , , v]) => v === BOTON && x > a - 100 && x < b + 100); // el aura no llega a ningún botón pequeño
+    const X = k !== "completo" || (lejos(pxf) && cabeA(pxf)) ? pxf : ((C) => C.find((m) => lejos(m.X)) || C[0] || {})(huecos(L0).filter((m) => m.v < 100 && cabeA(m.X))).X; if (X === undefined) return false; // sin sitio, otra vez será
+    visto = k;
     if (k === "completo") { if (Math.abs(X - pxf) > 20) salta(X); crece(230, suelo().y + 1); accion = { L: [...L, ...vuelta(L, 100, 2)].map(([f, d]) => { const e = [t <= 50 && t + d > 50 ? "pico" : "", [f], d]; t += d; return e; }), dia: tk }; accion.fin = tk + t; }
     else accion = { L: [...L, ...L.slice(0, 24).reverse().map(([f]) => [f, 1])].map(([f, d]) => ["", [f], d]) };
-    Object.assign(accion, { i: 0, j: 0, rato: true, t0: tk });
+    Object.assign(accion, { i: 0, j: 0, rato: true, t0: tk }); return true;
   }
   // Los gestos de su día (boles, curl, siesta, meditar, esperar con el pie): él en una capa y lo suyo detrás. Si se cortan, él ya está en otra cosa y lo que había se deshace solo.
   let ratos = null, pide = "", previo = "", tocaRato = 15 * FPS, yendo = false, deshace = null;
@@ -98,7 +121,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     if (!ratos || tk < tocaRato) return false;
     const pon = (en) => { tocaRato = tk + Math.round(k === "boles" ? azar(90, 150) : azar(240, 400)) * FPS; accion = { L: ratos.H.L.map(([f, e, t, c, l, x, y]) => ["", [f], t, , , e, c, l, x, y]), i: 0, j: 0, rato: true, R: ratos, en }; previo = k; if (S.length > 1) pide = ""; return true; };
     if (EN_CURVA[k]) { const en = enCurva(ratos.H); if (!en) { tocaRato = tk + 20 * FPS; previo = k; if (S.length > 1) pide = ""; return false; } mov = null; en.vuelve = pxf; salta(en.X); crece(suelo().y + 1, suelo().y + 1); alta = true; pxf = px = Math.round(en.X); return pon(en); }
-    const [p, q] = ratos.H.caja, L0 = mapa(), va = (x) => x + p > 2 && x + q < GX - 2 && !L0.some(([a, b, , , v]) => v === 10 && b > x + p && a < x + q); // ni se sale ni tapa un botón pequeño
+    const [p, q] = ratos.H.caja, L0 = mapa(), va = (x) => x + p > 2 && x + q < GX - 2 && !L0.some(([a, b, , , v]) => v === BOTON && b > x + p && a < x + q); // ni se sale ni tapa un botón pequeño
     // Si pisa las letras de «Cuéntame» y al lado hay sitio libre, se corre lo justo
     const pisa = (x) => L0.reduce((s, [a, b, y, , v]) => s + (v === 4 && y > 60 ? Math.max(0, Math.min(b, x + q) - Math.max(a, x + p)) : 0), 0); let mejor = null;
     if (!yendo && pisa(pxf) > 6) { const F = []; for (let x = 84; x <= GX - 84; x += 6) if (va(x) && pisa(x) < 1 && Math.abs(x - pxf) > MEDIO * 0.55) F.push(x); if (F.length) mejor = { X: F.reduce((m, x) => (Math.abs(x - pxf) < Math.abs(m - pxf) ? x : m)) }; }
@@ -112,7 +135,8 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   function baja(S, v) { const R = S.R.H; if (!deshace) { rastro = { t: tk - 2, x: px + v[0] + (R.pie?.[0] || 0), alza: -v[1] - (R.pie?.[1] || 0), lado: "1" }; } pxf = px = Math.round(cabe(S.en.vuelve)); }
   const pronto = () => { if (tk - accion?.t0 < 72) { visto = ""; return true; } };
   function solo() {
-    const D = op.dia(); if (!D) visto = ""; else if (D !== visto && H[D] && !op.vivo() && document.visibilityState === "visible") return dia(D);
+    if (aparta()) { ocio = oculto ? 24 : 12; return; }
+    const D = op.dia(); if (!D) visto = ""; else if (D !== visto && H[D] && !op.vivo() && document.visibilityState === "visible" && dia(D)) return;
     ocio = Math.round(azar(60, 130)); if (suRato()) return; const k = turno++ % 4;
     if (!op.vivo()) { const L = mapa(), H = huecos(L), aqui = tapa(pxf, L), buenos = H.filter((m) => m.v <= H[0].v + 0.15); if (aqui > H[0].v + 0.3 && ir(H[0].X, true)) return; if (!op.quieto() && (k === 0 || k === 2)) { const m = buenos.filter((m) => Math.abs(m.X - pxf) > 170); if (m.length && ir(m[(Math.random() * m.length) | 0].X)) return; } }
     if (k === 3 && turno % 8 === 0 && H.espaldas && !op.vivo()) accion = { L: H.espaldas.map(([f, t]) => ["", [f], t]), i: 0, j: 0, rato: true }; // de espaldas: de vez en cuando, y se corta con cualquier toque
@@ -165,7 +189,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   }
   const libre = () => !(accion?.ataque && !accion.dado) && !bolas.some((b) => tk - b.t < b.d);
   function ataca(q, tipo) {
-    if (accion?.R) deja();
+    if (accion?.R) deja(); oculto = false;
     entero(); tajo = null; ojeo = null; if (franja && !alta) crece(0);
     if (tipo === "empieza" && q.foto) { const m = q.r.top + q.r.height / 2; crece(230, m + (ESPADA ? 68 : -H.patada.toca[1]) * c, 100); sube(true); } // la pantalla ya es la cuenta atrás: él se planta a la altura del botón que acabas de tocar
     const P = elige(q, tipo), L = [];
@@ -242,7 +266,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   }
 
   function paso() { // un veinticuatroavo de segundo
-    tk++; respi++;
+    tk++; respi++; repasa();
     if (accion) {
       const S = accion, e = S.L[S.i];
       if (++S.j >= e[2]) {
@@ -351,7 +375,7 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     // Si el móvil no puede con la energía: primero el doble de gruesa y, si ni así, se queda en pegar sin ella
     if (lentos > 240 && !zona && M) { M = null; bolas = []; }
     const hay = M && (bolas.length || roto || puno || tajo || accion?.dia || (accion?.q && accion.tc != null)), o = oscuro() ? 1 : 0; let k = cual(), mi = 0; const ra = rastro ? tk - rastro.t : -1; const i = (respi >> 1) % 48;
-    if (k === -1) { k = H.reposo[calma.matches ? 0 : i]; mi = ojeo && tk < ojeo.t ? ojeo.lado : mov ? mov.lado : 0; }
+    if (k === -1 && oculto) k = -2; if (k === -1) { k = H.reposo[calma.matches ? 0 : i]; mi = ojeo && tk < ojeo.t ? ojeo.lado : mov ? mov.lado : 0; }
     k0 = k; const RA = accion?.R, atras = RA ? accion.L[accion.i][5] : -1, letras = RA ? accion.L[accion.i][7] ?? -1 : -1, t = tk - tem < 4 && !calma.matches ? (1 - (tk - tem) / 4) ** 2 : 0, ty = Math.round(Math.cos(tk * 2.4) * 2 * t), vu = accion?.g ? donde(accion, tk + (hay ? fr : 0) - accion.g) : accion?.en ? corre(accion) : [0, 0], vx = Math.round(vu[0] * n), vy = Math.round(vu[1] * n), firma = [k, px, mi, o, ty, ra, atras, letras, RA?.k, deshace && tk - deshace.t, ...vu].join();
     if (sucio || hay || firma !== pintado) {
       pintado = firma; sucio = false; g.clearRect(0, 0, lienzo.width, lienzo.height); const x = px * n, y = lienzo.height - Math.round(d) - Math.round(sobra * d) + ty; if (tajo && (tajo.fuera || !tajo.espera)) mitades(tajo, tajo.espera ? -1 : (tk + fr - tajo.t) / FPS, tajo.cx ?? 0); if (rastro) for (const w of rastro.letras ? ["efecto", "letras"] : ["efecto"]) { let m = ra; for (const [f, t] of H.tp[rastro.lado][w]) { if (m < t) { if (f >= 0 && m >= 0) dibuja(H, g, hojas[o], f, rastro.x * n, y - Math.round((rastro.alza || 0) * n), n); break; } m -= t; } }
@@ -367,19 +391,19 @@ export function crea(lienzo, ef, { H, hojas }, op) {
   function rueda(t) {
     if (!vivo) return; id = requestAnimationFrame(rueda); const dt = Math.min(200, t - antes); antes = t; if (document.hidden || !W) return;
     try {
-      if (calma.matches) { accion = mov = puno = rastro = deshace = null; bolas = []; entero(); pinta(0); return; }
+      if (calma.matches) { accion = mov = puno = rastro = deshace = null; bolas = []; entero(); repasa(); pinta(0); return; }
       if (zona) lentos = dt > 26 ? lentos + dt / 16 : Math.max(0, lentos - 0.2);
       resto += dt; let k = 0; while (resto >= 1000 / FPS) { resto -= 1000 / FPS; paso(); k = 1; } if (k || zona) pinta((resto * FPS) / 1000);
     } catch (e) { console.error(e); M = null; zona = null; ef.style.display = "none"; entero(); accion = mov = puno = rastro = deshace = null; bolas = []; if (++fallos > 2) fin(); }
   }
-  let fallos = 0; listo = true; if (W && !op.vivo()) pxf = px = Math.round(huecos()[0].X);
+  let fallos = 0; listo = true; if (W && !op.vivo()) coloca();
   // La tarjeta gráfica se prepara en un rato libre, nunca mientras se usa la app
   const luego = window.requestIdleCallback || ((f) => setTimeout(f, 600)), prepara = setTimeout(() => luego(() => { if (!vivo || calma.matches) return; try { M = motor(ef, { celda: 1, paleta: PALETA, trama: 0, polvo: 4, ...(H.ki && { sale: PALETA.map((c, i) => (i > 0 && i < 7 ? KI[i - 1] : c)), tinta: H.ki[6] }) }); M?.baja(); M?.tam(8, 8); } catch (e) { console.error(e); M = null; } }), 1500);
   const perdida = (e) => { e.preventDefault(); entero(); M = null; zona = null; ef.style.display = "none"; }; ef.addEventListener("webglcontextlost", perdida);
   // Dónde ha tocado por última vez, para ir ahí. Solo escucha: no para ni retrasa nada.
-  const tocado = (e) => { tocaRato = Math.max(tocaRato, tk + 12 * FPS); const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; deja(); if (franja && !alta) crece(0); }
-    if (!accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
-  const cambia = () => { ocio = pronto() ? 150 : 8; corta(true); }, desliza = (e) => { if (e.target === document) { corta(); if (accion?.R) deja(); if (alta) crece(0); ocio = 6; } };
+  const tocado = (e) => { mirate(350); tocaRato = Math.max(tocaRato, tk + 12 * FPS); const b = e.target?.closest?.("button"); toque = { x: e.clientX, y: e.clientY, el: b, foto: b?.matches(".bot.pri") && !calma.matches ? retrata(b) : null, r: b?.getBoundingClientRect(), chico: !b || b.offsetWidth < 70, en: performance.now() }; corta(); if (accion?.rato) { ocio = pronto() ? 150 : 40; deja(); if (franja && !alta) crece(0); }
+    if (!oculto && !accion?.ataque && !accion?.x0 && W && !e.target?.closest?.("button,a,input,textarea,select,label,summary,form,[role=switch]")) { const S = suelo(); if (Math.abs(e.clientX - S.x - px * c) < 60 * c && e.clientY < S.y && e.clientY > S.y - ALTO * c) { mov = null; calma.matches || esquiva(); } } };
+  const cambia = () => { mirate(250); ocio = pronto() ? 150 : 8; corta(true); }, desliza = (e) => { if (e.target === document) { mirate(200); corta(); if (accion?.R) deja(); if (alta) crece(0); ocio = 6; } };
   addEventListener("hashchange", cambia); addEventListener("scroll", desliza, { passive: true, capture: true });
   addEventListener("pointerdown", tocado, { passive: true, capture: true });
   id = requestAnimationFrame((t) => { antes = t; rueda(t); });
@@ -390,6 +414,6 @@ export function crea(lienzo, ef, { H, hojas }, op) {
     // Algo hecho: si acaba de tocar un botón, va a por él; si no, puñetazo al aire. Si ya está en ello, este no se cuenta: nada de colas.
     hecho(tipo) { if (calma.matches || !W || !libre()) return; const q = toque && performance.now() - toque.en < 1500 ? toque : {}; toque = null; if (tipo === "sigue" || tipo === "paso" || tipo === "empieza") if (!q.el) return; ocio = 120; ataca(q, tipo); },
     // Entra o sale del entreno: cambia de sitio, pero si está en mitad de un golpe lo acaba antes
-    cambia() { if (accion?.ataque) return; if (franja) crece(0); if (op.vivo()) ir(rango()[0]); else ocio = 6; sucio = true; },
+    cambia() { if (accion?.ataque) return; if (franja) crece(0); mirate(250); if (op.vivo()) { oculto = false; ir(rango()[0]); } else ocio = 6; sucio = true; },
   };
 }
