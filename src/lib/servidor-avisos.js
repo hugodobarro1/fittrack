@@ -17,22 +17,32 @@ export async function claves(redis) {
 }
 // Solo servicios de notificaciones conocidos: el servidor no llama a cualquier dirección que le manden.
 const SERVICIO = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[\w.-]+\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)\//;
-export const subValida = (s) => typeof s?.endpoint === "string" && s.endpoint.length < 1000 && SERVICIO.test(s.endpoint) && typeof s.keys?.p256dh === "string" && typeof s.keys?.auth === "string";
-const idSub = (s) => createHash("sha256").update(s.endpoint).digest("hex").slice(0, 24);
+// La app de Android no tiene servicio de notificaciones: cada móvil tiene un buzón con un número secreto y pasa a recogerlo.
+const APP = /^[a-f0-9]{32}$/, buzon = (app) => "buzon:" + huellaDe(app), DURA_BUZON = 3600;
+export const subValida = (s) => (typeof s?.app === "string" && APP.test(s.app)) || typeof s?.endpoint === "string" && s.endpoint.length < 1000 && SERVICIO.test(s.endpoint) && typeof s.keys?.p256dh === "string" && typeof s.keys?.auth === "string";
+const idSub = (s) => createHash("sha256").update(s.app || s.endpoint).digest("hex").slice(0, 24);
 export async function apunta(redis, casa, s) {
   const k = "subs:" + huellaDe(casa);
   if ((await redis.hlen(k)) >= 6 && !(await redis.hexists(k, idSub(s)))) { const [v] = await redis.hkeys(k); await redis.hdel(k, v); }
-  await redis.hset(k, { [idSub(s)]: JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }) });
+  await redis.hset(k, { [idSub(s)]: JSON.stringify(s.app ? { app: s.app } : { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }) });
   await redis.sadd("casas-avisos", huellaDe(casa));
 }
 export const quita = (redis, casa, s) => redis.hdel("subs:" + huellaDe(casa), idSub(s));
 
+export async function recoge(redis, app, ahora = Date.now()) {
+  if (typeof app !== "string" || !APP.test(app)) return [];
+  const l = pares(await redis.hgetall(buzon(app)));
+  if (l.length) await redis.hdel(buzon(app), ...l.map(([k]) => k));
+  return l.map(([, v]) => (typeof v === "string" ? JSON.parse(v) : v)).filter((x) => ahora - x.t < DURA_BUZON * 1000).sort((a, b) => a.t - b.t).map((x) => x.a);
+}
 const pares = (x) => (Array.isArray(x) ? x.flatMap((y, i) => (i % 2 ? [[x[i - 1], y]] : [])) : Object.entries(x || {}));
 export async function manda(redis, casa, aviso, envia = wp.sendNotification.bind(wp)) {
   const k = "subs:" + huellaDe(casa), v = await claves(redis), x = (await redis.hgetall(k)) || {}, subs = pares(x);
   let bien = 0;
   await Promise.all(subs.map(async ([id, s]) => {
-    try { await envia(typeof s === "string" ? JSON.parse(s) : s, JSON.stringify(aviso), { TTL: 3600, urgency: "high", vapidDetails: { subject: "https://github.com/hugodobarro1/fittrack", publicKey: v.publicKey, privateKey: v.privateKey } }); bien++; }
+    const d = typeof s === "string" ? JSON.parse(s) : s;
+    if (d.app) { await redis.hset(buzon(d.app), { [aviso.k || "hoy"]: JSON.stringify({ t: Date.now(), a: aviso }) }); await redis.expire(buzon(d.app), DURA_BUZON); bien++; return; }
+    try { await envia(d, JSON.stringify(aviso), { TTL: 3600, urgency: "high", vapidDetails: { subject: "https://github.com/hugodobarro1/fittrack", publicKey: v.publicKey, privateKey: v.privateKey } }); bien++; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await redis.hdel(k, id); else console.error("aviso", e.statusCode || e.message); }
   }));
   return bien;

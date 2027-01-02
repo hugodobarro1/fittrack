@@ -1,0 +1,36 @@
+// Dentro de la app de Android no hay navegador: lo que le falta a la página (dictado, voz, pantalla encendida, avisos) se le pide al móvil.
+// El otro lado es android/app/src/main/java/app/hoy/movil/Puente.java. Se carga lo primero: las pantallas miran si se puede dictar al cargarse.
+const P = typeof window !== "undefined" ? window.hoyApp : null;
+export const EN_APP = !!P, ULTIMA = 2; // ULTIMA: la versión de public/hoy.apk (versionCode)
+const oyen = {};
+let version = null;
+export const manda = (que, x = {}) => P.postMessage(JSON.stringify({ que, ...x }));
+export const cuando1 = (ev) => new Promise((f) => { oyen[ev] = f; });
+export const pideVersion = async () => { if (!P) return null; if (!version) { const v = cuando1("hola"); manda("hola"); version = (await v).version; } return version; };
+
+if (P) {
+  P.onmessage = (e) => { const x = JSON.parse(e.data), f = oyen[x.ev]; f?.(x); };
+
+  let oido = null;
+  oyen.oido = (x) => {
+    const o = oido; if (!o) return;
+    if (x.t) o.onresult?.({ results: [Object.assign([{ transcript: x.t }], { isFinal: x.ya })] });
+    if (x.error) o.onerror?.({ error: x.error });
+    if (x.fin) { oido = null; o.onend?.(); }
+  };
+  window.SpeechRecognition = class {
+    start() { oido = this; manda("oye"); }
+    stop() { if (oido === this) manda("calla"); }
+    abort() { if (oido === this) manda("calla", { ya: true }); }
+  };
+
+  let frase = null;
+  oyen.dicho = () => { const u = frase; frase = null; u?.onend?.(); };
+  window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { speak(u) { frase = u; manda("dice", { t: u.text }); }, cancel() { frase = null; manda("calladice"); } } });
+
+  Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { async request() { manda("despierta", { si: true }); return { release: async () => manda("despierta", { si: false }), addEventListener() {} }; } } });
+
+  const m = document.querySelector("meta[name=theme-color]"), color = () => manda("color", { c: m.content });
+  if (m) { new MutationObserver(color).observe(m, { attributes: true }); color(); }
+}

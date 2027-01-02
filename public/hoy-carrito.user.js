@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hoy, llena el carrito
 // @namespace    https://fittrack-puce-two.vercel.app/
-// @version      1.0.0
+// @version      1.1.0
 // @description  Mete en tu carrito de Mercadona la lista que le manda la app Hoy. Nunca paga ni hace el pedido.
 // @match        https://tienda.mercadona.es/*
 // @run-at       document-start
@@ -13,11 +13,12 @@
 // Trabaja dentro de la web de la tienda, con la sesión que tú ya has abierto. No lee contraseñas, no manda nada fuera de la tienda y solo suma al carrito.
 (() => {
   "use strict";
+  // En localStorage: Mercadona vacía sessionStorage al arrancar y la lista se perdía por el camino. Caduca en una hora.
   const K = "hoy:lista", u = new URL(location.href), pasa = u.searchParams.get("hoy");
-  const lee = (k) => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } };
+  const lee = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   if (pasa) {
     const l = pasa.split("_").map((x) => x.split("*")).filter(([id, n]) => /^[\d.]{1,12}$/.test(id) && +n > 0 && +n <= 50).slice(0, 100).map(([id, n]) => [id, +n]);
-    if (l.length) sessionStorage.setItem(K, JSON.stringify({ l, t: Date.now() }));
+    if (l.length) localStorage.setItem(K, JSON.stringify({ l, t: Date.now() }));
     u.searchParams.delete("hoy");
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
   }
@@ -28,6 +29,7 @@
       caja = document.createElement("div");
       caja.setAttribute("role", "status");
       caja.style.cssText = "position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:460px;margin:auto;background:#fff;color:#0b0b0b;border:1.5px solid #0b0b0b;border-radius:22px;padding:18px 20px;font:16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0003";
+      if (window.hoyEnApp) caja.style.zoom = Math.max(1, innerWidth / screen.width); // la web de ordenador se ve encogida en el móvil
       document.body.append(caja);
     }
     caja.textContent = "";
@@ -81,8 +83,8 @@
         for (const x of l) { try { await manda(us, [x]); } catch (f) { if (![400, 404, 422].includes(f.s)) throw f; mal.push(x[0]); } }
       }
       const c = await llama(us, "GET"), no = faltan(c, l).length;
-      sessionStorage.removeItem(K);
-      sessionStorage.setItem("hoy:hecho", JSON.stringify({ ok: l.length - no, no, total: c.summary && c.summary.total }));
+      localStorage.removeItem(K);
+      localStorage.setItem("hoy:hecho", JSON.stringify({ ok: l.length - no, no, total: c.summary && c.summary.total }));
       location.replace("/");
     } catch (e) {
       di("No he podido llenar el carrito", e.s === 401 ? "Tu sesión ha caducado. Entra otra vez y pulsa «Probar otra vez»." : e.s ? "Mercadona no me ha dejado. No se ha pagado nada." : "Parece que no hay conexión.", [["Probar otra vez", () => llena(usuario() || us)]]);
@@ -90,10 +92,10 @@
   };
   const mira = () => {
     const h = lee("hoy:hecho");
-    if (h) { sessionStorage.removeItem("hoy:hecho"); di(h.no ? `${h.ok} productos en tu carrito` : "Tu carrito está listo", `${h.no ? (h.no > 1 ? `${h.no} no han entrado: puede que se hayan agotado. ` : "Uno no ha entrado: puede que se haya agotado. ") : ""}${h.total ? `El carrito suma ${String(h.total).replace(".", ",")} € sin el envío. ` : ""}Revísalo, elige la hora y paga tú.`); return; }
+    if (h) { localStorage.removeItem("hoy:hecho"); di(h.no ? `${h.ok} productos en tu carrito` : "Tu carrito está listo", `${h.no ? (h.no > 1 ? `${h.no} no han entrado: puede que se hayan agotado. ` : "Uno no ha entrado: puede que se haya agotado. ") : ""}${h.total ? `El carrito suma ${String(h.total).replace(".", ",")} € sin el envío. ` : ""}Revísalo, elige la hora y paga tú.${window.hoyEnApp ? " Aquí mismo o en la app de Mercadona, con la misma cuenta." : ""}`, window.hoyEnApp ? [["Abrir la app de Mercadona", () => { location.href = "mercadona://tienda.mercadona.es/home"; }]] : []); return; }
     const p = lee(K);
     if (!p) return;
-    if (Date.now() - p.t > 36e5) return sessionStorage.removeItem(K);
+    if (Date.now() - p.t > 36e5) return localStorage.removeItem(K);
     const us = usuario();
     if (us) { if (!yendo) { yendo = true; llena(us); } return; }
     if (!caja) di("Entra en tu cuenta", "En cuanto inicies sesión, meto tu lista en el carrito.");

@@ -5,6 +5,7 @@ import { Ficha } from "../guerrero/Ficha.jsx";
 import { ChevronRight, CircleCheck, Copy, RefreshCw, Tv } from "lucide-react";
 import { aspecto, MOVIL, TELES } from "../lib/aspecto.js";
 import { Chips, Contador, di, fluido, Hoja, ir } from "../ui/comun.jsx";
+import { EN_APP, pideVersion, ULTIMA } from "../lib/nativa.js";
 import { DEMO, escribe, estado, estadoLocal, ponLocal, recibe, useLocal, useR, vacia } from "../lib/store.js";
 import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
@@ -26,7 +27,7 @@ import { cuando, DIAS, iso, lunes, masDias } from "../lib/fecha.js";
 
 export const FALLOS = {
   "falta-almacen": "Falta el almacén en Vercel. Es un paso de una sola vez.", "sin-servidor": "Esta versión no tiene servidor.", "casa-no-existe": "Esta casa ya no existe en el servidor.",
-  "no-caben-mas-casas": "Ya hay una casa creada. Entra con tu enlace de acceso.", "sin-avisos": "Este navegador no admite avisos. Usa Chrome.", "avisos-bloqueados": "Los avisos están bloqueados. Permítelos en los ajustes de esta página en Chrome.",
+  "no-caben-mas-casas": "Ya hay una casa creada. Entra con tu enlace de acceso.", "sin-avisos": "Este navegador no admite avisos. Usa Chrome.", "avisos-bloqueados": EN_APP ? "Los avisos están bloqueados. Permítelos en los ajustes del móvil, en Aplicaciones, Hoy." : "Los avisos están bloqueados. Permítelos en los ajustes de esta página en Chrome.",
   "codigo-caducado": "Ese código ha caducado. Mira el que sale ahora en la pantalla.", "url-no-valida": "Esa dirección no es la del guion: tiene que acabar en /exec.", "clave-google": "El guion de Google es de otra conexión. Copia el texto otra vez y vuelve a publicarlo.", "google-no-responde": "Google no responde. Prueba en un rato.",
 };
 const fallo = (e) => di(FALLOS[e.codigo] || "No hay conexión. Prueba otra vez.");
@@ -85,6 +86,15 @@ function ConCuenta({ R }) {
     {on && lista === false && <p className="ojo">Falta conectar tu cuenta con la app: está más abajo, en Tu cuenta de Claude.</p>}</>;
 }
 const ACCESO = "acceso-";
+// La app de Android: bajarla, pasarle tu casa de un toque y saber si hay que ponerla otra vez.
+function AppMovil() {
+  const L = useLocal(), [v, pon] = useState(null);
+  useEffect(() => { pideVersion().then(pon); }, []);
+  const baja = <a className="sec" href="/hoy.apk" download="hoy.apk">{EN_APP ? "Descargar la nueva" : "1. Descargar la app"}</a>;
+  if (EN_APP) return !v || v >= ULTIMA ? <p className="bien"><CircleCheck size={18} /> Tienes la última versión</p> : <><p className="ojo">Hay una versión nueva. Se instala encima y no pierdes nada.</p>{baja}</>;
+  if (!/android/i.test(navigator.userAgent)) return <p className="flojo">Abre esto desde tu móvil Android para instalarla.</p>;
+  return <><p>Una app de verdad, sin navegador por debajo. Lleva tus mismos datos y llena el carrito del súper.</p><div className="dos">{baja}{L.casa && <button type="button" className="pri" onClick={() => { location.href = `intent://entra?casa=${L.casa}#Intent;scheme=hoy;package=app.hoy.movil;end`; }}>2. Pasar mi casa</button>}</div><p className="flojo chico">Cuando actives los avisos en la nueva, quítalos en esta para que no te lleguen dos veces.</p></>;
+}
 export function Copias() {
   const L = useLocal(), [u, pon] = useState(undefined);
   useEffect(() => { if (!DEMO && L.casa) api("copia", { casa: L.casa }).then((x) => pon(x.ultima), () => {}); }, [L.casa]);
@@ -181,6 +191,7 @@ export default function Ajustes() {
       <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles, elegida: true } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro. Y si no tocas la tele en un rato, baja la luz y pasa a negro ella sola, para cuidar la pantalla.</p></section>
       <section id="guerrero"><h2>Tu guerrero</h2><Ficha R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>
+      {!DEMO && <section id="app"><h2>La app en tu móvil</h2><AppMovil /></section>}
       <section><h2>Tu horario</h2><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div>
         <h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</section>
       <section><h2>Tu objetivo</h2>

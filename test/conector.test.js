@@ -8,7 +8,7 @@ import { pausa } from "../src/lib/pausa.js";
 import { val } from "../src/lib/registros.js";
 import { recibePlan } from "../src/lib/servidor-plan.js";
 import { iso } from "../src/lib/fecha.js";
-import { contesta, pasada } from "../src/lib/servidor-avisos.js";
+import { apunta, contesta, manda as avisa, pasada, recoge, subValida } from "../src/lib/servidor-avisos.js";
 import { botones } from "../src/lib/responde.js";
 import { delDia } from "../src/lib/recordatorios.js";
 import { copia } from "../api/copia.js";
@@ -146,5 +146,17 @@ describe("copia diaria", () => {
     expect((await pide({ casa })).ultima).toBe(null);
     expect((await pide({ llave: a })).s).toBe(200); expect((await pide({ casa })).ultima).toBeGreaterThan(0);
     expect((await pide({ llave: b })).s).toBe(200); expect((await pide({ llave: a })).s).toBe(404); expect((await pide({ llave: b })).s).toBe(200);
+  });
+});
+
+describe("el buzón de la app de Android", () => {
+  it("guarda el aviso, se recoge una vez y los viejos no salen", async () => {
+    const r = almacen(), app = "a".repeat(32), casa = "b".repeat(32);
+    expect(subValida({ app })).toBe(true); expect(subValida({ app: "x" })).toBe(false);
+    await apunta(r, casa, { app });
+    expect(await avisa(r, casa, { titulo: "Hola", k: "prueba" }, async () => { throw new Error("no es web"); })).toBe(1);
+    expect(await recoge(r, "c".repeat(32))).toEqual([]); expect(await recoge(r, { x: 1 })).toEqual([]);
+    expect(await recoge(r, app)).toEqual([{ titulo: "Hola", k: "prueba" }]); expect(await recoge(r, app)).toEqual([]);
+    await avisa(r, casa, { titulo: "Viejo", k: "v" }); expect(await recoge(r, app, Date.now() + 2 * 3600e3)).toEqual([]);
   });
 });

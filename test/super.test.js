@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALIMENTOS } from "../src/data/alimentos.js";
-import { BUSCA, busquedas, nombres, parecidos, cesta, claveEleccion, conApp, contesta, cpBueno, cuantos, deCarrefour, deMercadona, enlace, pedidoDe, TIENDAS, vale } from "../src/lib/super.js";
+import { BUSCA, busquedas, nombres, parecidos, pase, cesta, claveEleccion, conApp, contesta, cpBueno, cuantos, deCarrefour, deMercadona, enlace, pedidoDe, TIENDAS, vale } from "../src/lib/super.js";
 import { precios } from "../src/lib/servidor-super.js";
 import { llega } from "../src/lib/hacer.js";
 
@@ -25,7 +25,12 @@ describe("súper online", () => {
     expect(cesta(R({ [claveEleccion("mercadona", x)]: { id: "caro" } }), "mercadona", [x], { "a:arroz": ps }).productos).toBe(3);
     expect(cesta({}, "mercadona", [x], { "a:arroz": ps }, { "a:arroz": 0 }).productos).toBe(0);
     expect(decodeURIComponent(enlace(c))).toContain("?hoy=bueno*1");
-    expect(conApp(c, "https://x.es/hoy.apk")).toBe("intent://carrito?l=bueno*1#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=https%3A%2F%2Fx.es%2Fhoy.apk;end");
+    expect(conApp(c, "https://x.es/hoy.apk")).toBe("intent://carrito?t=mercadona&l=bueno*1#Intent;scheme=hoy;package=app.hoy.movil;S.browser_fallback_url=https%3A%2F%2Fx.es%2Fhoy.apk;end");
+  });
+  it("a Carrefour le pasa la dirección de cada producto, y nada raro", () => {
+    const x = cosa("arroz", 1000), c = (url) => cesta({}, "carrefour", [x], { "a:arroz": [p("1", "Arroz redondo", 1, { g: 1000, url })] });
+    expect(pase(c("https://www.carrefour.es/supermercado/arroz-redondo-1-kg/R-VC4A-1/p"))).toBe("arroz-redondo-1-kg/R-VC4A-1*1");
+    expect(pase(c("https://www.carrefour.es/supermercado"))).toBe("");
   });
   it("propone la oferta, no la cuela, y dura lo que dura el precio", () => {
     const x = cosa("arroz", 1000), ps = [p("a", "Arroz redondo", 1.5, { g: 1000 }), p("b", "Arroz redondo bueno", 1.2, { g: 1000, antes: 2 }), p("c", "Arroz redondo mini", 1, { g: 500, antes: 2 })];
