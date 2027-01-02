@@ -3,6 +3,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import qrcode from "qrcode-generator";
 import { cabe, fusiona, val } from "./registros.js";
+import { reparte } from "./series.js";
 
 // Una sola casa: cuando la tuya existe, nadie que encuentre la dirección puede crear otra ni gastar tu Claude.
 const MAX_CASAS = +process.env.MAX_CASAS || 1, MAX_CAMBIOS = 300, MAX_CLAVES = 30000;
@@ -165,7 +166,7 @@ export async function leeCasa(redis, casa) {
 }
 export async function escribeCasa(redis, casa, cambios, R, ahora = Date.now()) { // con ahora = 0, un cambio posterior tuyo siempre gana
   const id = huella(casa), a = vivas.get(id) || { rev: 0, R: {} };
-  const con = Object.fromEntries(Object.entries(cambios).map(([k, v]) => [k, { v, t: Math.max(ahora, (R[k]?.t || 0) + 1) }]));
+  const con = Object.fromEntries(Object.entries(reparte(R, cambios)).map(([k, v]) => [k, { v, t: Math.max(ahora, (R[k]?.t || 0) + 1) }]));
   const r = await atiende(redis, { accion: "sync", casa, desde: a.rev, cambios: con });
   if (r.status !== 200) throw new Error(r.body.error);
   vivas.set(id, { rev: r.body.rev, R: fusiona(a.R, r.body.cambios) });

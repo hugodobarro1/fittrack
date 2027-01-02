@@ -25,6 +25,7 @@ me voy a Madrid del 10 al 12 > evento: Me voy a Madrid, del 10 al 12 de enero
 viaje a Madrid del 10 al 12 de febrero > evento: Viaje a Madrid, del 10 al 12 de febrero
 pagar el alquiler el día 1 de cada mes > tarea: Pagar el alquiler, el 1 de cada mes
 la ITV en marzo > tarea: La ITV en marzo, el 1 de marzo
+cena el 31 de febrero > tarea: Cena el 31 de febrero, hoy
 cortarme el pelo esta tarde > tarea: Cortarme el pelo, hoy a las 18:00
 llamar a mamá esta noche > tarea: Llamar a mamá, hoy a las 21:00
 leche, huevos y pan > compra: Leche / Huevos / Pan

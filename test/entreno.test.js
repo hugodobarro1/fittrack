@@ -89,14 +89,14 @@ describe("bajar peso, extras y corregir", () => {
     expect(de([{ kg: 8, reps: 5, t: "aprox" }, { kg: 12, reps: 3, t: "aprox" }, S, { kg: 16, reps: 5, t: "baja" }, S, { kg: 20, reps: 4, t: "extra" }])).toEqual(de([S, S])); expect(de([S, S])[0]).toMatchObject({ kg: 22, sube: true });
   });
   it("quitar una serie mueve lo que apuntaba detrás", () => {
-    let R = hace(hace(marcha([BARRA]), 0, 0), 0, 1); R = pon(R, E.quitaSerie(R, 0, 0)); expect(V(R).hecha).toEqual([0, 0]); R = pon(R, E.quitaSerie(R, 0, 0)); expect(V(R).hecha).toBe(null); expect(V(R).ejercicios[0].series).toEqual([{ t: "normal", kg: null, reps: null, ok: false }]);
+    let R = hace(hace(marcha([BARRA]), 0, 0), 0, 1); R = pon(R, E.quitaSerie(R, 0, 0)); expect(V(R).hecha).toEqual([0, 0]); R = pon(R, E.quitaSerie(R, 0, 0)); expect(V(R).hecha).toBe(null); expect(V(R).ejercicios[0].series).toMatchObject([{ t: "normal", kg: null, reps: null, ok: false }]);
   });
   it("calentar poco a poco entra delante y solo si no ha empezado", () => {
     let R = marcha([{ n: BARRA, series: ["aprox", "normal"] }], DISCOS); R = pon(R, E.ponCalentar(R, 0)); expect(V(R).ejercicios[0].series.map((s) => [s.t, s.kg])).toEqual([["aprox", 10], ["aprox", 12], ["aprox", 16], ["normal", null]]); expect(E.ponCalentar(hace(R, 0, 0), 0)).toBe(null);
   });
   it("la nota se guarda y sale la próxima vez; el descanso se alarga y se acorta", () => {
     let R = hace(marcha([BARRA]), 0, 0); R = pon(R, E.anota(R, 0, "  agarre ancho ")); const d = V(R).descanso; R = pon(R, E.alarga(R, -15)); expect(V(R).descanso).toBe(d - 15000); expect(V(pon(R, E.alarga(R, -600))).descanso).toBe(null);
-    R = pon(R, E.termina(R)); expect(E.notaAnterior(R, BARRA)).toBe("agarre ancho"); expect(lista(R, "sesion/")[0].ejercicios[0].series).toEqual([{ kg: 20, reps: 8, t: "normal" }]);
+    R = pon(R, E.termina(R)); expect(E.notaAnterior(R, BARRA)).toBe("agarre ancho"); expect(lista(R, "sesion/")[0].ejercicios[0].series).toMatchObject([{ kg: 20, reps: 8, t: "normal" }]);
   });
 });
 

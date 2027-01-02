@@ -119,7 +119,7 @@ export function interpreta(texto, d = new Date(), dia) {
   if (!ya()) quita(new RegExp(` (?:para )?(?:el |este )?(?:proximo )?${D}(?: que viene| proximo)?(?= )`), (m) => { fecha = prox(cual(m[1])); });
   if (!ya()) quita(new RegExp(` (?:para )?(?:el )?(?:dia )?(\\d{1,2}) de ${M}(?: (?:de|del) (\\d{4}))?(?= )`), (m) => { fecha = fut(+m[1], MESES.indexOf(m[2]), m[3] ? +m[3] : undefined); if (!fecha) return false; });
   if (!ya()) quita(/ (?:para )?(?:el )?(?:dia )?(\d{1,2})\/(\d{1,2})(?:\/(?:20)?(\d{2}))?(?= )/, (m) => { fecha = +m[2] >= 1 && +m[2] <= 12 && +m[1] > 0 ? fut(+m[1], +m[2] - 1, m[3] ? 2000 + +m[3] : undefined) : null; if (!fecha) return false; });
-  if (!ya()) quita(/ (?:para )?el (?:dia )?(\d{1,2})(?= )/, (m) => { fecha = +m[1] ? delMes(+m[1]) : null; if (!fecha) return false; });
+  if (!ya()) quita(new RegExp(` (?:para )?el (?:dia )?(\\d{1,2})(?= )(?! de ${M} )`), (m) => { fecha = +m[1] ? delMes(+m[1]) : null; if (!fecha) return false; });
   if (!ya()) { const m = sin().match(new RegExp(` en ${M}(?= )`)); if (m) { const i = MESES.indexOf(m[1]); fecha = i === deIso(hoy).getMonth() ? hoy : fut(1, i); } } // «en marzo» se queda en el título: el día 1 es solo para que aparezca
   if (fecha && / y el (?:dia )?\d{1,2}(?= )/.test(sin())) entero = true; // «el 4 y el 5»
   const dicha = !!ya();

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { fusiona, quieto, val } from "./registros.js";
+import { reparte, revierte } from "./series.js";
 
 export const DEMO = import.meta.env.VITE_DEMO === "1" || new URLSearchParams(location.search).has("demo");
 const CLAVE = DEMO ? "hoy:demo" : "hoy:casa", LOCAL = CLAVE + ":este-aparato";
@@ -72,6 +73,8 @@ export function recibe(cambios, { enviado = {}, todo, entra, hora = Infinity } =
   }
   if (todo) for (const k in base) if (!(k in cambios) && !pend.has(k)) { pend.add(k); faltan = true; } // el servidor no lo tiene
   const n = fusiona(base, cambios), nuevo = Object.keys(n).length !== Object.keys(R).length || Object.keys(cambios).some((k) => n[k] !== R[k]);
+  // Una sesión guardada sin las series que apuntó otro aparato: aquí ya está completa, y así se queda en la casa.
+  for (const k in n) if (k.startsWith("sesion/") && n[k] !== base[k] && n[k].v && JSON.stringify(n[k].v) !== JSON.stringify((cambios[k]?.t === n[k].t ? cambios : base)[k]?.v)) { n[k] = { v: n[k].v, t: n[k].t + 1 }; pend.add(k); faltan = true; }
   if (nuevo) R = quieto(n);
   for (const k in cambios) if (!pend.has(k)) llego.set(k, R[k].t);
   if (nuevo || faltan) guarda();
@@ -91,8 +94,9 @@ const puesto = new WeakMap(); // qué se escribió en cada paso, para saber al d
 export function escribe(cambios) {
   reloj = Math.max(Date.now(), reloj + 1);
   const antes = {}, con = {};
-  for (const [k, v] of Object.entries(cambios)) { antes[k] = val(R, k, null); con[k] = { v: v ?? null, t: Math.max(reloj, (R[k]?.t || 0) + 1) }; pend.add(k); }
+  for (const [k, v] of Object.entries(reparte(R, cambios))) { if (k in cambios) antes[k] = val(R, k, null); con[k] = { v: v ?? null, t: Math.max(reloj, (R[k]?.t || 0) + 1) }; pend.add(k); }
   R = fusiona(R, con);
+  if (con.vivo) con.vivo = R.vivo;
   ultimo = antes; puesto.set(antes, con);
   guarda(); avisa();
   empuja?.();
@@ -100,7 +104,9 @@ export function escribe(cambios) {
 }
 export function deshaz(antes = ultimo) { // lo que otro haya cambiado después se queda como está
   const con = antes && puesto.get(antes);
-  return antes && escribe(!con ? antes : Object.fromEntries(Object.entries(antes).filter(([k]) => JSON.stringify(R[k]?.v) === JSON.stringify(con[k].v))));
+  if (!con) return antes && escribe(antes);
+  const c = Object.fromEntries(Object.entries(antes).filter(([k]) => JSON.stringify(R[k]?.v) === JSON.stringify(con[k].v))), v = "vivo" in antes && !("vivo" in c) && revierte(val(R, "vivo"), antes.vivo, con.vivo.v);
+  return escribe(v ? { ...c, vivo: v } : c);
 }
 let empuja = null;
 export const alEscribir = (f) => { empuja = f; };

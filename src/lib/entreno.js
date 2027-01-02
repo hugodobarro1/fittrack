@@ -159,7 +159,7 @@ export const marcas = (R, ejercicios, rec = records(R)) => ejercicios.filter((e)
 export const diaDe = (v) => v.fecha || iso(new Date(v.ini));
 export function termina(R) {
   const v = val(R, "vivo");
-  const ejercicios = v.ejercicios.map((e) => ({ n: e.n, m: e.m, series: e.series.filter((s) => s.ok).map(({ kg, reps, t, rir }) => ({ kg: kg || 0, reps, t, ...(rir === undefined ? {} : { rir }) })), ...(e.nota ? { nota: e.nota } : {}) })).filter((e) => e.series.length);
+  const ejercicios = v.ejercicios.map((e) => ({ n: e.n, m: e.m, series: e.series.filter((s) => s.ok).map(({ kg, reps, t, rir, i }) => ({ kg: kg || 0, reps, t, ...(rir === undefined ? {} : { rir }), ...(i === undefined ? {} : { i }) })), ...(e.nota ? { nota: e.nota } : {}) })).filter((e) => e.series.length);
   // La clave sale de cuándo empezó: si el móvil y la tele lo guardan los dos, es el mismo entreno y no dos. Y uno atrasado no pisa al que ya tiene más series.
   const id = v.ini.toString(36) + "v", series = (l) => l.reduce((a, e) => a + e.series.length, 0), ya = val(R, "sesion/" + id);
   return { vivo: null, ...(ejercicios.length && !(ya && series(ya.ejercicios) > series(ejercicios)) ? { ["sesion/" + id]: { nombre: v.nombre, ...(v.rutina ? { rutina: v.rutina } : {}), fecha: diaDe(v), min: minutosDe(v), ejercicios, marcas: marcas(R, ejercicios, records(R, id)) } } : {}) };
