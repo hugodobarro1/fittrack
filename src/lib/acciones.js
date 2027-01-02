@@ -21,6 +21,7 @@ export const separaTaper = con(H.separaTaper);
 export const juntaTaper = con(H.juntaTaper);
 export const ajustaTanda = con(H.ajustaTanda);
 export const comprado = con(H.comprado);
+export const llega = con(H.llega);
 export const apuntaCompra = con(H.apuntaCompra);
 export const supl = con(H.supl);
 export const preparado = con(H.preparado);
