@@ -32,7 +32,7 @@ describe("Spotify", () => {
     const { u, p } = await conecta();
     expect(u.searchParams.get("code_challenge_method")).toBe("S256");
     expect(u.searchParams.get("redirect_uri")).toBe(O + "/api/spotify");
-    expect(p.status).toBe(200);
+    expect([p.status, p.headers.get("location")]).toEqual([302, "/#hoy"]);
     expect((await vuelta(r, new URLSearchParams({ code: "c", state: u.searchParams.get("state") }))).status).toBe(400);
     const R = await leeCasa(r, casa);
     expect(val(R, "cfg/spotify")).toEqual({ si: true });
@@ -133,9 +133,15 @@ describe("Spotify", () => {
     expect([t.mas.length, t.grupos[0].n, t.ultimo.map((x) => x.n)]).toEqual([2, "Grupo", ["Canción 3", "Canción 1"]]);
     await M("lista", { uri: t.grupos[0].uri });
   });
+  it("desde la app de Android vuelve a la app, salga bien o mal", async () => {
+    const va = async (q) => { const { ir, antes } = await M("entra", { cliente: CL, app: true }); return { antes, p: await vuelta(r, new URLSearchParams({ state: new URL(ir).searchParams.get("state"), ...q })) }; };
+    const mal = await va({ error: "access_denied" }); expect(mal.p.status).toBe(400); expect(await mal.p.text()).toContain('href="hoy://entra"');
+    const bien = await va({ code: "c" }), t = await bien.p.text(); expect(t).toContain("url=hoy://entra"); expect(t).toContain('href="hoy://entra"');
+    expect((await M("conexion")).desde).not.toBe(bien.antes);
+  });
   it("quitarlo borra el permiso", async () => {
     await conecta(); await M("quita");
-    expect(r.m.has("spot:" + id)).toBe(false);
+    expect(guardado()).toEqual({ c: CL }); // ni permiso ni datos, pero no hay que volver a darla de alta
     expect(val(await leeCasa(r, casa), "cfg/spotify")).toBeFalsy();
   });
 });
