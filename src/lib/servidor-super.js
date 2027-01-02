@@ -51,13 +51,17 @@ export async function precios(r, b) {
   const T = Object.hasOwn(TIENDAS, b.tienda) && DE[b.tienda];
   if (!T) throw fallo("tienda", 400);
   if (!cpBueno(b.cp)) throw fallo("codigo-postal", 400);
-  const bus = Array.isArray(b.busca) ? b.busca.slice(0, 90).filter((x) => typeof x?.k === "string" && x.k.length < 80 && typeof x.q === "string" && x.q.trim() && x.q.length <= 60) : [];
+  const bus = Array.isArray(b.busca) ? b.busca.slice(0, 140).filter((x) => typeof x?.k === "string" && x.k.length < 80 && typeof x.q === "string" && x.q.trim() && x.q.length <= 60) : [];
   if (!bus.length) throw fallo("lista-vacia", 400);
   const kz = `super:zona:${b.tienda}:${b.cp}`;
   let z = await r.get(kz);
   if (!z) { z = await T.zona(b.cp); await r.set(kz, z, { ex: 30 * DIA }); }
-  const qs = [...new Set(bus.map((x) => x.q.trim()))].sort(), kp = `super:precios:${b.tienda}:${z}:${createHash("sha256").update(JSON.stringify(qs)).digest("hex").slice(0, 24)}`;
+  const qs = [...new Set(bus.map((x) => x.q.trim()))].sort(), kp = `super:precios2:${b.tienda}:${z}:${createHash("sha256").update(JSON.stringify(qs)).digest("hex").slice(0, 24)}`;
   let g = b.fresco ? null : JSON.parse(await r.get(kp) || "null");
   if (!g) { const ps = await T.busca(z, qs); g = { cuando: Date.now(), de: Object.fromEntries(qs.map((q, i) => [q, ps[i]])) }; await r.set(kp, JSON.stringify(g), { ex: 3 * 3600 }); }
-  return { cuando: g.cuando, sitio: T.sitio?.(z), res: Object.fromEntries(bus.map((x) => [x.k, g.de[x.q.trim()] || []])) };
+  // Una cosa puede buscarse con varios nombres: se intercalan para respetar lo que la tienda pone primero en cada uno.
+  const de = {};
+  for (const x of bus) (de[x.k] ||= []).push(g.de[x.q.trim()] || []);
+  const mezcla = (ls) => [...new Map(Array.from({ length: Math.max(...ls.map((l) => l.length)) }, (_, i) => ls.map((l) => l[i]).filter(Boolean)).flat().map((p) => [p.id, p])).values()];
+  return { cuando: g.cuando, sitio: T.sitio?.(z), res: Object.fromEntries(Object.entries(de).map(([k, ls]) => [k, mezcla(ls)])) };
 }
