@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>La extensión de Hoy</title>
+    <link rel="icon" href="/icono.svg" type="image/svg+xml" />
+    <style>
+      body{margin:0;background:#fff;color:#0b0b0b;font:18px/1.45 system-ui,sans-serif}main{max-width:520px;margin:0 auto;padding:36px 22px}
+      img{width:72px;height:72px;border-radius:18px;display:block;margin:0 0 20px}h1{font-size:28px;line-height:1.15;margin:0 0 10px}p{margin:0 0 14px}
+      .b{display:block;text-align:center;text-decoration:none;margin:24px 0 18px;padding:15px;border-radius:99px;background:#0b0b0b;color:#fff;font-weight:600}.f{color:#5c5c5c;font-size:16px}[hidden]{display:none}
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icono-192.png" alt="" />
+      <section id="falta"><h1>Pon la extensión de Hoy</h1><p>Entras en Mercadona como siempre y tu cuenta pasa a Hoy con un botón. Se instala una sola vez.</p><a class="b" id="instala">Instalar</a><p class="f">Después vuelve a esta página.</p></section>
+      <section id="pronto" hidden><h1>La extensión aún no está disponible</h1><p>De momento se usa el favorito. Vuelve a Hoy para seguir.</p></section>
+      <section id="ya" hidden><h1>La extensión ya está puesta</h1><p>Ahora solo queda entrar en tu cuenta.</p><a class="b" href="intent://entra?ir=mercadona-e#Intent;scheme=hoy;package=app.hoy.movil;end">Seguir en Hoy</a></section>
+      <p class="f">Solo actúa en la web de Mercadona y cuando tú lo pides desde Hoy. Tu sesión va a la app de este móvil: no pasa por ningún servidor nuestro, ni se guarda en la extensión.</p>
+      <p class="f"><a href="/privacidad-extension.html" style="color:inherit">Privacidad</a></p>
+    </main>
+    <script type="module" src="/src/extension.js"></script>
+  </body>
+</html>
