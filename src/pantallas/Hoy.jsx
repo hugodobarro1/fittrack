@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronRight, Mic, Settings2 } from "lucide-react";
 import { EnPausa, Interruptor } from "../ui/Pausa.jsx";
 import { enPausa } from "../lib/pausa.js";
@@ -68,7 +68,8 @@ function Fase({ id, cerrar }) {
     <p>{F.confirma}</p>{s.de > 0 && <p className="grande">Has mejorado en {s.suben} de {s.de} ejercicios.</p>}<p className="flojo">{s.suben * 2 >= s.de ? "Tus marcas acompañan. Si te molesta un codo, un hombro o la espalda, espera." : "Tus marcas aún no suben lo suficiente. Mejor quédate un poco más donde estás."}</p></Hoja>;
 }
 
-export default function Hoy({ R, d, hoy, cocina, mide }) {
+// Abrir una hoja encima no cambia nada de aquí: solo se vuelve a pintar con otros datos u otra hora. `cocina` y `mide` hacen siempre lo mismo.
+export default memo(function Hoy({ R, d, hoy, cocina, mide }) {
   const L = useLocal(), g = L.google, items = agenda(R, hoy, hoy, g), y = ahora(items, d), todosAv = avisos(R, d, g), av = todosAv.filter((a) => !a.k.startsWith("propuesta-")), nuevos = todosAv.filter((a) => a.k.startsWith("propuesta-"));
   const [abre, hoja] = useAbrir(hoy, cocina, mide), [otra, ponO] = useState(null), [todos, ponT] = useState(false), P = enPausa(R, hoy);
   const o = metaDia(R, hoy), AR = !P && arranque(R, hoy), ll = llevas(R, hoy), quedan = items.filter((i) => !i.hecho && i.tipo !== "suplemento").length, nota = notaDia(R, d, items, av);
@@ -109,7 +110,7 @@ export default function Hoy({ R, d, hoy, cocina, mide }) {
       {hoja}{otra?.fase && <Fase id={otra.fase} cerrar={() => ponO(null)} />}{otra?.nota && <Nota id={otra.nota} cerrar={() => ponO(null)} />}{otra === "peso" && <Pesar cerrar={() => ponO(null)} />}{otra === "fuera" && <Fuera f={hoy} slots={sale} cerrar={() => ponO(null)} />}{otra === "extra" && <Extra f={hoy} cerrar={() => ponO(null)} />}
     </>
   );
-}
+}, (a, b) => a.R === b.R && a.d === b.d && a.hoy === b.hoy);
 const ARTE = { cocinar: "olla", preparar: "remojo", descongelar: "taper", tarea: "lapiz" };
 
 // El número corre hasta su valor nuevo. Al abrir la app, desde cero.

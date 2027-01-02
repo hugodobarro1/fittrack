@@ -12,29 +12,34 @@ let pend = new Set(local.pend || []), reloj = 0, guardado = true;
 const oyentes = new Set();
 const avisa = () => oyentes.forEach((f) => f());
 
-let temp;
+let temp, sucio = false; // `sucio`: hay algo que aún no está escrito en el aparato
 function guarda() {
+  sucio = true;
   clearTimeout(temp);
+  if (globalThis.document?.visibilityState === "hidden") return guardaYa(); // ya se ha ido: el cambio de un toque llega un pelo después que él
   temp = setTimeout(guardaYa, 120);
 }
 function guardaYa() {
   clearTimeout(temp);
+  if (!sucio) return;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(R));
     localStorage.setItem(LOCAL, JSON.stringify({ ...local, pend: [...pend] }));
-    guardado = true;
+    guardado = true; sucio = false;
   } catch { guardado = false; }
 }
+// Al salir o pasar a otra app se guarda en el acto: en el móvil puede que no haya otro aviso antes de que la cierren.
 addEventListener("pagehide", guardaYa);
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") guardaYa(); });
 // Dos pestañas del mismo aparato: se escuchan entre sí.
-addEventListener("storage", (e) => { if (e.key === CLAVE && e.newValue) { const n = fusiona(R, JSON.parse(e.newValue)); if (n !== R) { R = n; avisa(); } } });
+addEventListener("storage", (e) => { if (e.key === CLAVE && e.newValue) { const n = fusiona(R, JSON.parse(e.newValue)); if (n !== R) { R = n; sucio = true; avisa(); } } });
 
 export const estado = () => R;
 export const estadoLocal = () => local;
 export const seGuarda = () => guardado;
 export function ponLocal(x) { local = { ...local, ...x }; guarda(); avisa(); }
 export function pendientes() { return Object.fromEntries([...pend].filter((k) => R[k]).map((k) => [k, R[k]])); }
-export function marcaEnviados(env) { for (const k in env) if (R[k]?.t === env[k].t) pend.delete(k); guarda(); }
+export function marcaEnviados(env) { let va = false; for (const k in env) if (R[k]?.t === env[k].t && pend.delete(k)) va = true; if (va) guarda(); } // cada pregunta a la casa pasa por aquí: sin nada enviado, no hay nada que guardar
 export function todoPendiente() { pend = new Set(Object.keys(R)); }
 
 export function recibe(cambios) {
@@ -67,4 +72,4 @@ export const alEscribir = (f) => { empuja = f; };
 const sus = (f) => (oyentes.add(f), () => oyentes.delete(f));
 export const useR = () => useSyncExternalStore(sus, estado);
 export const useLocal = () => useSyncExternalStore(sus, estadoLocal);
-export function vacia() { R = {}; pend = new Set(); local = {}; guardaYa(); avisa(); }
+export function vacia() { R = {}; pend = new Set(); local = {}; sucio = true; guardaYa(); avisa(); }
