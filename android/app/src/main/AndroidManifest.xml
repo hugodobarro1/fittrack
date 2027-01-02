@@ -35,7 +35,7 @@
         </activity>
 
         <!-- La tienda, con el carrito que se llena solo: hoy://carrito?t=…&l=… -->
-        <activity android:name=".Tienda" android:exported="true" android:label="Tu compra" android:launchMode="singleTask" android:taskAffinity="app.hoy.tienda"
+        <activity android:name=".Tienda" android:exported="true" android:label="Hoy, tu compra" android:launchMode="singleTask" android:taskAffinity="app.hoy.tienda"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

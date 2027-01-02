@@ -1,7 +1,7 @@
 // Dentro de la app de Android no hay navegador: lo que le falta a la página (dictado, voz, pantalla encendida, avisos) se le pide al móvil.
 // El otro lado es android/app/src/main/java/app/hoy/movil/Puente.java. Se carga lo primero: las pantallas miran si se puede dictar al cargarse.
 const P = typeof window !== "undefined" ? window.hoyApp : null;
-export const EN_APP = !!P, ULTIMA = 2; // ULTIMA: la versión de public/hoy.apk (versionCode)
+export const EN_APP = !!P, ULTIMA = 3; // ULTIMA: la versión de public/hoy.apk (versionCode)
 const oyen = {};
 let version = null;
 export const manda = (que, x = {}) => P.postMessage(JSON.stringify({ que, ...x }));
