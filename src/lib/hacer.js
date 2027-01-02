@@ -1,7 +1,7 @@
 // Lo que se puede hacer en la casa. Cada función recibe los registros y devuelve lo que cambia, con todo lo que arrastra.
 // Las usan la app (acciones.js) y el servidor, que es donde trabaja Claude.
 import { lista, nuevoId, val } from "./registros.js";
-import { cajonLibre, compra, congelador, despensa, generaSemana, opciones, planEntreno, prever, quedan, tocaEntreno, raciones, recetas, sacaRacion, sobra, suplementosActivos, tandas, menu } from "./motor.js";
+import { cajonLibre, compra, congelador, despensa, generaSemana, opciones, planEntreno, prever, quedan, tocaCinta, tocaEntreno, raciones, recetas, sacaRacion, sobra, suplementosActivos, tandas, menu } from "./motor.js";
 import { ALIMENTOS } from "../data/alimentos.js";
 import { SLOTS } from "../data/recetas.js";
 import { difDias, iso, lunes, masDias } from "./fecha.js";
@@ -211,5 +211,5 @@ export const fasePronto = (R) => plan(R, { luego: planEntreno(R).total + 3 }); /
 export function mueveEntreno(R, f) {
   let d = masDias(f, 1);
   while (tocaEntreno(R, d)) d = masDias(d, 1);
-  return { d, c: ({ ["toca/" + f]: { on: false }, ["toca/" + d]: { on: true } }) };
+  return { d, cinta: tocaCinta(R, d), c: ({ ["toca/" + f]: { on: false }, ["toca/" + d]: { on: true } }) }; // cinta: ese día tocaba, y se queda sin ella
 }

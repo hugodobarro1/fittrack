@@ -40,7 +40,8 @@ export default function Semana({ R, hoy }) {
     </dl></section></>}
     {r.haz.length > 0 && <section className="haz7"><h2>{r.haz.length > 1 ? "Dos cosas" : "Una cosa"} para la próxima</h2><ul className="avisos">{r.haz.map((a) => <li key={a.k} className={a.salud ? "p1" : ""}>{a.accion ? <button type="button" onClick={() => haz(a.accion)}><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span><ChevronRight size={18} strokeWidth={1.7} className="flecha" aria-hidden="true" /></button>
       : <div className="solo7"><Icono de={a.icono} size={24} strokeWidth={1.3} /><span><b>{a.n}</b><small>{a.sub}</small></span></div>}</li>)}</ul></section>}
-    {l === esta && !r.vacia && r.activos > 2 && !r.haz.length && <section className="haz7"><p>Nada que cambiar. Sigue igual.</p></section>}
+    {r.viene && <section className="haz7"><h2>La semana que viene</h2>{r.viene.map((x) => <p key={x}>{x}</p>)}</section>}
+    {l === esta && !r.vacia && r.activos > 2 && !r.haz.length && !r.viene && <section className="haz7"><p>Nada que cambiar. Sigue igual.</p></section>}
     {l === esta && <section className="fin7"><button type="button" className="pri" onClick={listo}>Entendido</button>
       {!r.vacia && <><button type="button" className="enlace" onClick={() => { hablaSemana(); ir("charla"); }}>{hablado ? "Seguir hablándolo con Claude" : "Hablarlo con Claude"}</button>
         {!hablado && <small className="flojo">{conCuenta(R) ? "Se abre Claude y usa tu plan." : "Cuesta unos céntimos. Lo de arriba, nada."}</small>}</>}</section>}

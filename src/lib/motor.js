@@ -327,12 +327,14 @@ function deSesion(R, S, sesion) {
   const v = val(R, "vivo"), mia = v?.rutina && v.nombre === sesion ? val(R, "rutina/" + v.rutina)?.l || [] : null;
   return mia || S[sesion] || rutinas(R).find((r) => r.n === sesion)?.l || [];
 }
+export const SIN_FALLO = ["Press francés", "Pullover mancuerna"];
 // Lo que toca hacer en un ejercicio: lo propio de la sesión y, si no dice nada, lo de la fase.
 export function pauta(R, sesion, n) {
   const { sesiones: S, F, fase } = planEntreno(R), l = deSesion(R, S, sesion), i = l.findIndex((x) => (x.n || x) === n), e = typeof l[i] === "object" ? l[i] : {};
   const cuantas = F.puestos && F.puestos[Math.min(Math.max(i, 0), F.puestos.length - 1)];
-  const p = { series: cuantas ? Array(cuantas).fill(F.series[0]) : F.series, reps: enSegundos(n) ? [20, 45] : F.reps, pausa: F.pausa, ...(ejercicio(R, n).lado ? { nota: "Las repeticiones son por cada lado." } : {}), ...(i >= 0 && i === l.length - 1 ? F.ultimo : {}), ...e, ...e.en?.[fase], n, fase };
-  return p.fallo && !["Press francés", "Pullover mancuerna"].includes(n) ? { ...p, series: p.series.map((t) => (t === "dura" ? "tope" : t)) } : p;
+  const suyo = i < 0 && Object.values(S).flat().find((x) => x.n === n); // si hoy va fuera de su sesión, sus repeticiones siguen siendo las suyas
+  const p = { series: cuantas ? Array(cuantas).fill(F.series[0]) : F.series, reps: enSegundos(n) ? [20, 45] : F.reps, pausa: F.pausa, ...(ejercicio(R, n).lado ? { nota: "Las repeticiones son por cada lado." } : {}), ...(i >= 0 && i === l.length - 1 ? F.ultimo : {}), ...(suyo ? { reps: suyo.reps || F.reps, ...(suyo.fijo ? { fijo: true } : {}) } : {}), ...e, ...e.en?.[fase], n, fase };
+  return p.fallo && !SIN_FALLO.includes(n) ? { ...p, series: p.series.map((t) => (t === "dura" ? "tope" : t)) } : p;
 }
 // En cuántos ejercicios has mejorado entre la primera y la última vez de las últimas n sesiones.
 export function subidas(R, n = 9) {
