@@ -11,10 +11,11 @@ import { activa, desactiva } from "../lib/notifica.js";
 import { quiere, TIPOS } from "../lib/recordatorios.js";
 import { api } from "../lib/sync.js";
 import { lista, val } from "../lib/registros.js";
+import { Pesar } from "../ui/hojas.jsx";
 import { Copias } from "./Copias.jsx";
-import { generaSemana, gustos, horario, menu, comidos, recetas, suplementosActivos } from "../lib/motor.js";
+import { arranque, generaSemana, gustos, horario, menu, comidos, metaDia, recetas, suplementosActivos } from "../lib/motor.js";
 import { abre, aplica, cierra, apartados, informe, revisa, soloNuevo } from "../lib/plan.js";
-import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
+import { objetivos, perfil, pesoActual, pesos } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
 import { AGENTES } from "../lib/agentes.js";
@@ -120,7 +121,7 @@ let desdeAqui = false; // se entró al apartado desde el índice: volver es ir a
 export default function Ajustes({ ruta = "ajustes" }) {
   const [, pag, cual] = ruta.split("-"), nueva = useNueva();
   useEffect(() => () => { desdeAqui = false; }, []);
-  const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), dis = val(R, "cfg/discos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [pl, ponPl] = useState(null);
+  const R = useR(), p = perfil(R), o = objetivos(R), h = horario(R), g = gustos(R), sup = val(R, "cfg/suplementos", {}), dis = val(R, "cfg/discos", {}), [q, ponQ] = useState(""), [borra, ponB] = useState(false), [pl, ponPl] = useState(null), [pesa, ponPesa] = useState(false), hoy = iso(new Date()), AR = arranque(R, hoy), pesado = pesos(R).findLast((x) => !x.antes), hallados = q.trim() ? Object.entries(ALIMENTOS).filter(([i, a]) => !g.no.includes(i) && llano(a.n).includes(llano(q.trim()))).slice(0, 6) : [];
   const P = (k) => (v) => escribe({ "cfg/perfil": { ...p, [k]: v } }), H = (k) => (v) => escribe({ "cfg/horario": { ...val(R, "cfg/horario", {}), [k]: v } });
   const as = aspecto(R), alt = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const dias = (k) => <Chips label={k} v={h[k]} pon={(d) => H(k)(alt(h[k], d).sort())} ops={DIAS.map((d, i) => [i, d.slice(0, 3)])} />;
@@ -133,16 +134,18 @@ export default function Ajustes({ ruta = "ajustes" }) {
       ["horas", "Horas", () => <><div className="tresc">{[["despertar", "Te levantas"], ...SLOTS.map((s) => [s, s]), ["entreno", "Entrenas"], ["cocina", "Cocinas (diario)"], ["cocinaFinde", "Cocinas (finde)"], ["dormir", "Te acuestas"]].map(([k, n]) => Hora(k, n))}</div></>],
       ["dias", "Días", () => <><h3>Días de fuerza</h3>{dias("diasEntreno")}<h3>Días de cinta</h3>{dias("diasCinta")}<h3>Días de cocina</h3>{dias("diasCocina")}</>]]],
     comida: ["Tu comida", "Objetivo, lo que no comes y suplementos", [
-      ["objetivo", "Objetivo", () => <><div className="dos"><Num id="p-peso" n="Empezaste en (kg)" v={p.peso} de={35} a={250} pon={P("peso")} /><Num id="p-meta" n="Quieres llegar a (kg)" v={p.meta} de={35} a={250} pon={P("meta")} /><Num id="p-edad" n="Edad" v={p.edad} de={10} a={110} pon={P("edad")} /><Num id="p-alt" n="Altura (cm)" v={p.altura} de={100} a={230} pon={P("altura")} /></div>
+      ["objetivo", "Objetivo", () => <><div className="fila"><span><b>Pesas {pesoActual(R).toLocaleString("es-ES")} kg</b><small>{pesado ? `Apuntado ${cuando(pesado.fecha, hoy)}` : "El que pusiste en tus datos"}</small></span><button type="button" className="sec" onClick={() => ponPesa(true)}>Apuntar mi peso</button></div>
+        <div className="dos"><Num id="p-peso" n="Empezaste en (kg)" v={p.peso} de={35} a={250} pon={P("peso")} /><Num id="p-meta" n="Quieres llegar a (kg)" v={p.meta} de={35} a={250} pon={P("meta")} /><Num id="p-edad" n="Edad" v={p.edad} de={10} a={110} pon={P("edad")} /><Num id="p-alt" n="Altura (cm)" v={p.altura} de={100} a={230} pon={P("altura")} /></div>
         <div className="fila"><span><b>En cuántas semanas</b><small>{Math.abs((p.meta - p.peso) / p.semanas).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg por semana</small></span><Contador label="semanas" v={p.semanas} min={4} max={60} pon={P("semanas")} /></div>
         <Chips label="Actividad" v={p.actividad} pon={P("actividad")} ops={[[1.3, "Casi no me muevo"], [1.45, "Oficina y 2 a 4 entrenos"], [1.6, "Activo o 5 entrenos"], [1.75, "Muy activo"]]} />
         <p className="cuenta"><b>{o.kcal.toLocaleString("es-ES")} kcal</b> al día, con <b>{o.prot} g</b> de proteína</p>
+        {AR && <p>Ahora estás empezando: hoy te tocan {metaDia(R, hoy).kcal.toLocaleString("es-ES")} kcal. Irás subiendo hasta esa cifra.</p>}
         <p className="flojo">Con {pesoActual(R).toLocaleString("es-ES")} kg gastas unas {o.gasto.toLocaleString("es-ES")} kcal al día (fórmula Mifflin-St Jeor). {p.ajuste ? `He ${p.ajuste > 0 ? "sumado" : "restado"} ${Math.abs(p.ajuste)} según tu báscula. ` : ""}Es una estimación: por eso se corrige con tu peso real cada dos semanas.</p></>],
       ["no", "No como", () => <><h3>Alergias o intolerancias</h3><Chips label="Alergias" v={g.alergias} pon={(a) => di("Menú rehecho", guardaGustos(R, { alergias: alt(g.alergias, a) }))} ops={ALERGENOS.map((a) => [a, a[0].toUpperCase() + a.slice(1)])} />
         <h3>No me gusta</h3><Chips label="No me gusta" v={g.no} pon={(i) => di("Menú rehecho", guardaGustos(R, { no: alt(g.no, i) }))} ops={g.no.map((i) => [i, ALIMENTOS[i].n])} />
         <input id="no-gusta" value={q} onChange={(e) => ponQ(e.target.value)} placeholder="Busca un alimento" aria-label="Busca un alimento que no te guste" autoComplete="off" />
-        {llano(q) && !Object.entries(ALIMENTOS).some(([i, a]) => !g.no.includes(i) && llano(a.n).includes(llano(q))) && <p className="flojo">No hay ninguno con ese nombre en tus platos.</p>}
-        {llano(q) && <div className="chips">{Object.entries(ALIMENTOS).filter(([i, a]) => !g.no.includes(i) && llano(a.n).includes(llano(q))).slice(0, 6).map(([i, a]) => <button type="button" key={i} onClick={() => { di("Menú rehecho", guardaGustos(R, { no: [...g.no, i] })); ponQ(""); }}>{a.n}</button>)}</div>}
+        {q.trim() && !hallados.length && <p className="flojo">{Object.entries(ALIMENTOS).some(([i, a]) => g.no.includes(i) && llano(a.n).includes(llano(q.trim()))) ? "Ya lo tienes puesto." : "No hay nada con ese nombre en tus platos."}</p>}
+        {hallados.length > 0 && <div className="chips">{hallados.map(([i, a]) => <button type="button" key={i} onClick={() => { di("Menú rehecho", guardaGustos(R, { no: [...g.no, i] })); ponQ(""); }}>{a.n}</button>)}</div>}
         {g.vetadas.length > 0 && <button type="button" className="enlace" onClick={() => escribe({ "cfg/gustos": { ...g, vetadas: [] } })}>Recuperar {g.vetadas.length} platos descartados</button>}
         <p className="flojo chico">Si tienes una alergia seria, revisa siempre las etiquetas: aquí no se controlan las trazas.</p></>],
       ["suplementos", "Suplementos", () => <>{Object.entries(SUPLEMENTOS).map(([id, s]) => { const on = act.find((a) => a.id === id); return (
@@ -191,6 +194,7 @@ export default function Ajustes({ ruta = "ajustes" }) {
       {subs.length > 1 && <Pestanas label={pg[0]} v={sub[0]} pon={(x) => enSuSitio(`ajustes-${pag}-${x}`)} ops={subs} />}
       <section className="sub1" key={pag + sub[0]}>{sub[2]()}</section>
       {pl !== null && <Hoja titulo="Pegar un plan" cerrar={() => ponPl(null)} pie={<button type="button" className="pri" disabled={!pl.trim()} onClick={() => { const c = pl.trim().match(/#plan-([\w-]+)/)?.[1]; try { ir("plan-" + (c || cierra(JSON.parse(pl)))); } catch { di("Eso no parece un plan"); } }}>Ver qué cambia</button>}><textarea id="plan" rows={7} value={pl} onChange={(e) => ponPl(e.target.value)} aria-label="Pega aquí el enlace o el texto del plan" placeholder="Pega aquí el enlace o el texto" /></Hoja>}
+      {pesa && <Pesar cerrar={() => ponPesa(false)} />}
       {borra && <Hoja titulo="¿Borrar todo aquí?" cerrar={() => ponB(false)} pie={<><button type="button" className="sec" onClick={() => ponB(false)}>Cancelar</button><button type="button" className="pri peligro" onClick={() => { vacia(); ir("hoy"); location.reload(); }}>Borrar</button></>}><p>Se borra lo guardado en este aparato y se desconecta de la casa. {"Si no tienes otra pantalla unida ni una copia, no se puede recuperar."}</p></Hoja>}
     </>
   );

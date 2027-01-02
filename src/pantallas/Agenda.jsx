@@ -4,7 +4,8 @@ import { Linea, useAbrir } from "./Hoy.jsx";
 import { InvitaCalendario } from "./ConectaCalendario.jsx";
 import { Titulo } from "../ui/comun.jsx";
 import { useLocal } from "../lib/store.js";
-import { val } from "../lib/registros.js";
+import { lista, val } from "../lib/registros.js";
+import { inicio } from "../lib/pausa.js";
 import { agenda, eventos, tareas, tocaCinta, tocaEntreno } from "../lib/motor.js";
 import { deIso, difDias, iso, largo, lunes, masDias, MESES } from "../lib/fecha.js";
 
@@ -15,7 +16,9 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
   const n = Math.ceil((difDias(ini, iso(fin)) + 1) / 7) * 7;
   const mueve = (k) => { const x = new Date(+mes.slice(0, 4), +mes.slice(5) - 1 + k, 1, 12); ponM(iso(x).slice(0, 7)); };
   const [abre, hoja] = useAbrir(f, cocina, mide), lejos = difDias(hoy, f) > 20 || f < hoy;
-  const items = lejos && f > hoy ? agenda(R, f, hoy, g).filter((i) => i.tipo !== "comida" && i.tipo !== "cocinar" && i.tipo !== "descongelar" && i.tipo !== "preparar") : agenda(R, f, hoy, g).filter((i) => f >= hoy || i.hecho || ["evento", "google"].includes(i.tipo));
+  // Lo previsto de un día pasado, también sin marcar. Antes de empezar el plan no había nada previsto.
+  const empezo = f < hoy ? inicio(R) || lista(R, "comido/").map((x) => x.id.slice(0, 10)).sort()[0] || hoy : hoy;
+  const items = lejos && f > hoy ? agenda(R, f, hoy, g).filter((i) => i.tipo !== "comida" && i.tipo !== "cocinar" && i.tipo !== "descongelar" && i.tipo !== "preparar") : agenda(R, f, hoy, g).filter((i) => f >= hoy || i.hecho || ["evento", "google", "tarea"].includes(i.tipo) || (["comida", "entreno"].includes(i.tipo) && f >= empezo)).map((i) => (i.k === "entreno" && !i.hecho && f < hoy ? { ...i, n: "Entreno de fuerza", sub: "" } : i));
   const m = deIso(mes + "-01");
   return (
     <>
@@ -32,7 +35,8 @@ export default function Agenda({ R, d, hoy, cocina, mide, apuntaDia }) {
       </div>
       <p className="leyenda"><i className="evento" />Tuyo <i className="google" />Google <i className="tarea" />Tarea <i className="entreno" />Entreno</p>
       <section><div className="fila tit"><h2>{largo(f)}</h2><button type="button" className="sec" onClick={() => apuntaDia(f)}><Plus size={18} />Añadir</button></div>
-        {items.length ? <Linea items={items} f={f} d={f === hoy ? d : null} abre={abre} cocina={cocina} /> : <p className="flojo">Nada apuntado.</p>}</section>
+        {items.length ? <Linea items={items} f={f} d={f === hoy ? d : null} abre={abre} cocina={cocina} /> : <p className="flojo">Nada apuntado.</p>}
+        {f < hoy && items.some((i) => i.tipo === "comida" && !i.hecho) && <p className="flojo chico">Lo que tocaba y quedó sin marcar. Si te lo comiste, toca su círculo.</p>}</section>
       {!val(R, "cfg/google") && !g && <InvitaCalendario />}
       {L.googleError && <p className="aviso ojo">{["sin-permiso", "nunca"].includes(L.googleError) ? "A Hoy le falta el permiso del calendario. Se arregla en Ajustes." : "Google Calendar no responde. Enseño lo último que leí."}</p>}
       {hoja}

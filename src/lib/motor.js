@@ -7,6 +7,7 @@ import { CINTA, enSegundos, EXERCISE_LIBRARY, FASES, WORKOUT_TEMPLATES } from ".
 import { puntua } from "./tipos.js";
 import { delCatalogo } from "./catalogo.js";
 import { val, lista, suya } from "./registros.js";
+import { aSacar, congelar, envases, pasilloDe } from "./despensa.js";
 import { dichoQuiere, dichoReal, macros, suma, objetivos, tendencia, pesos } from "./nutricion.js";
 import { enPausa, faltaVolver, finPausa, inicio, mayor, vuelta } from "./pausa.js";
 import { masDias, difDias, dow, lunes, aMin, minDe, iso, cuando, deIso } from "./fecha.js";
@@ -28,6 +29,8 @@ export function recetas(R) {
   }
   return out;
 }
+// Si uno tuyo se llama igual que uno de serie, en las listas basta con el tuyo, salvo que quede hecho del otro.
+export const sinRepetir = (R, ids) => { const rs = recetas(R), n = (id) => rs[id].n.trim().toLowerCase(), mios = new Set(ids.filter((id) => rs[id].propia).map(n)); return ids.filter((id) => rs[id].propia || !mios.has(n(id)) || quedan(R, id)); };
 const ingTodos = (r) => [...Object.keys(r.ing), ...Object.keys(r.dia || {})];
 export function permitida(r, g) {
   return ingTodos(r).every((i) => !g.no.includes(i) && !(ALIMENTOS[i]?.al || []).some((x) => g.alergias.includes(x)));
@@ -170,11 +173,11 @@ export function raciones(R, f) {
     const r = rs[m[s]];
     if (!r) { out[s] = null; continue; }
     const media = !!A?.media?.includes(m[s]), x = media ? 0.5 : 1, van = (o) => Object.entries(o || {}).filter(([i]) => entero || !A?.sin?.[m[s]]?.includes(i));
-    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * k * (r.tanda ? 1 : x))]));
+    const esc = (o) => Object.fromEntries(van(o).map(([i, g]) => [i, redondea(i, g * (r.m ? 1 : k) * (r.tanda ? 1 : x))]));
     const tanda = r.tanda ? Object.fromEntries(van(r.ing).map(([i, g]) => [i, g * x])) : {}, dia = esc(r.tanda ? r.dia : r.ing);
     const todo = { ...tanda };
     for (const i in dia) todo[i] = (todo[i] || 0) + dia[i];
-    out[s] = { id: m[s], r, tanda, dia, todo, media, m: r.m ? Object.fromEntries(Object.entries({ ...macros({}), ...r.m }).map(([i, g]) => [i, g * x])) : macros(todo) };
+    out[s] = { id: m[s], r, tanda, dia, todo, media, m: r.m ? Object.fromEntries(Object.entries(r.m).map(([i, g]) => [i, g * x])) : macros(todo) };
   }
   return out;
 }
@@ -184,7 +187,13 @@ export const llevas = (R, f) => suma([...Object.values(comidos(R, f)).map((c) =>
 
 // ── Congelador y nevera ─────────────────────────────────────────────────────
 export const tandas = (R) => lista(R, "tanda/").filter((t) => t.quedan > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
-export const quedan = (R, rid) => tandas(R).filter((t) => t.r === rid).reduce((a, t) => a + t.quedan, 0);
+// Lo que lleva demasiado en la nevera: se tira, y el plan no cuenta con ello. Lo descongelado aguanta un día menos.
+export const pasado = (t, hoy) => t.sitio === "nevera" && difDias(t.fecha, hoy) >= (t.desc ? 4 : 5);
+// Media ración de un táper entero de la nevera: la otra mitad se congela. Lo que ya estuvo congelado, no.
+export const sobra = (t, media) => !!(media && t && t.sitio === "nevera" && !t.medio && !t.desc);
+export const mitad = (t) => !!t.medio && t.quedan === 1; // un táper con solo media ración
+// Con `hoy`, sin contar lo pasado.
+export const quedan = (R, rid, hoy) => tandas(R).filter((t) => t.r === rid && !(hoy && pasado(t, hoy))).reduce((a, t) => a + t.quedan, 0);
 
 // El congelador por cajones: cada tanda es una pila con su cajón (nivel) y su sitio dentro (pos).
 export const cajones = (R) => Math.max(1, Math.min(5, val(R, "cfg/congelador", {}).niveles || 3));
@@ -209,15 +218,16 @@ export function prever(R, hoy, n = 10) {
       if (!r) continue;
       if (ya[s]) { plan[f][s] = { de: "comido" }; continue; }
       if (!r.tanda) { plan[f][s] = { de: "fresco" }; continue; }
-      const mio = stock.filter((t) => t.r === id && t.quedan > 0).sort((a, b) => (a.sitio === "nevera" ? 0 : 1) - (b.sitio === "nevera" ? 0 : 1) || a.fecha.localeCompare(b.fecha))[0];
+      const media = !!A?.media?.includes(id), va = (t) => (mitad(t) === media ? 0 : 1); // cada ración, de un táper de su tamaño si lo hay
+      const mio = stock.filter((t) => t.r === id && t.quedan > 0 && !pasado(t, f)).sort((a, b) => (a.sitio === "nevera" ? 0 : 1) - (b.sitio === "nevera" ? 0 : 1) || va(a) - va(b) || a.fecha.localeCompare(b.fecha))[0];
       if (mio) {
-        Object.assign(mio, sacaRacion(mio, A?.media?.includes(id)));
+        if (sobra(mio, media)) { mio.quedan--; stock.push({ r: id, quedan: 1, medio: true, sitio: "congelador", fecha: mio.fecha, virtual: true }); } else Object.assign(mio, sacaRacion(mio, media));
         plan[f][s] = mio.virtual ? { de: "tanda", para: mio.fecha } : { de: mio.sitio, tanda: mio.id };
         continue;
       }
       const dia = diaDeCocina(R, hoy, f);
       cocinar.push({ r: id, para: f, slot: s, dia, raciones: r.tanda });
-      stock.push({ ...sacaRacion({ quedan: r.tanda }, A?.media?.includes(id)), r: id, sitio: "congelador", fecha: dia, virtual: true });
+      stock.push({ ...sacaRacion({ quedan: r.tanda }, media), r: id, sitio: "congelador", fecha: dia, virtual: true });
       plan[f][s] = { de: "cocinar", dia };
     }
   }
@@ -232,8 +242,9 @@ export function necesidades(R, hoy, n = 7) {
   if (enPausa(R, hoy)) { const d = faltaVolver(R, hoy); if (d === null || d > 3) return { [BASES]: [] }; n += d; }
   const rs = recetas(R), { plan, cocinar } = prever(R, hoy, n + 3), need = {};
   const pide = (id, g, para, uso) => {
-    const x = (need[id] ||= { id, g: 0, para, usos: [] });
+    const x = (need[id] ||= { id, g: 0, para, usos: [], l: [] });
     x.g += g;
+    x.l.push([para, g, uso]);
     if (para < x.para) x.para = para;
     if (!x.usos.includes(uso)) x.usos.push(uso);
   };
@@ -263,17 +274,25 @@ const BASES = Symbol("bases");
 // Todo lo que toca cocinar: tandas que faltan y las bases caseras que necesitan.
 export const porCocinar = (R, hoy, prev = prever(R, hoy)) => [...necesidades(R, hoy)[BASES], ...prev.cocinar].sort((a, b) => a.dia.localeCompare(b.dia));
 
+// Lo pedido en el súper online cuenta como si ya estuviera: ni sale en la lista ni se avisa de que falta.
 export function compra(R, hoy) {
+  const pedido = new Map((val(R, "super/pedido")?.l || []).map((y) => [y.k, y.g || Infinity]));
   const auto = Object.values(necesidades(R, hoy)).map((x) => {
-    const a = ALIMENTOS[x.id], falta = x.g - despensa(R, x.id);
-    if (falta < Math.max(Math.min(8, x.g / 2), x.g * 0.06)) return null; // unos gramos no son un viaje al súper, salvo una especia que se ha acabado
-    const env = Math.ceil(falta / a.env.g);
-    return { ...x, clave: "a:" + x.id, n: a.n, pasillo: a.pasillo, falta, env, texto: env > 1 ? `${env} × ${a.env.n}` : a.env.n, euros: env * val(R, "precio/" + x.id, a.precio), color: a.color };
+    const a = ALIMENTOS[x.id], clave = "a:" + x.id, viene = pedido.get(clave) || 0, hay = despensa(R, x.id) + viene, falta = x.g - hay;
+    if (falta < Math.max(Math.min(8, x.g / 2), x.g * (viene ? 0.1 : 0.06))) return null; // unos gramos no son un viaje al súper, salvo una especia que se ha acabado
+    // `para` es el día en que lo que hay deja de llegar, no el primero en que se usa.
+    const l = x.l.sort((m, n) => m[0].localeCompare(n[0])), env = Math.ceil(falta / a.env.g);
+    let q = hay * 1.06, i = l.findIndex(([, g]) => (q -= g) < 0);
+    if (i < 0) i = l.length - 1;
+    const usos = [...new Set([...l.slice(i), ...l].map((y) => y[2]))], frio = congelar(x.id, [...new Set(l.slice(i).map((y) => y[0]))], hoy);
+    return { ...x, usos, para: l[i][0], clave, n: a.n, pasillo: a.pasillo, falta, env, frio, texto: envases(x.id, env), euros: env * val(R, "precio/" + x.id, a.precio), color: a.color };
   }).filter(Boolean);
-  const sup = enPausa(R, hoy) && !auto.length ? [] : suplementosActivos(R).filter((s) => s.stock !== null && s.stock <= 7).map((s) => ({ clave: "s:" + s.id, id: s.id, n: s.n, pasillo: "Suplementos", texto: s.stock ? `queda${s.stock > 1 ? "n" : ""} ${s.stock} toma${s.stock > 1 ? "s" : ""}` : "se ha acabado", para: masDias(hoy, Math.max(0, s.stock)), usos: [], euros: 0, color: "#cfd6dd" }));
-  const mano = lista(R, "compra/").filter((x) => !x.ok).map((x) => ({ ...x, clave: "m:" + x.id, pasillo: x.pasillo || "Otros", texto: x.cant || "", usos: [], euros: 0, color: "#c9cdd3", mano: true }));
+  const P = enPausa(R, hoy), sup = P && !auto.length ? [] : suplementosActivos(R).filter((s) => s.stock !== null && s.stock <= 7 && !pedido.has("s:" + s.id)).map((s) => ({ clave: "s:" + s.id, id: s.id, n: s.n, pasillo: "Suplementos", texto: s.stock ? `queda${s.stock > 1 ? "n" : ""} ${s.stock} toma${s.stock > 1 ? "s" : ""}` : "se ha acabado", para: masDias(P ? vuelta(R) || hoy : hoy, Math.max(0, s.stock)), usos: [], euros: 0, color: "#cfd6dd" }));
+  const mano = lista(R, "compra/").filter((x) => !x.ok && !pedido.has("m:" + x.id)).map((x) => ({ ...x, clave: "m:" + x.id, pasillo: x.pasillo || pasilloDe(x.n), texto: x.cant || "", usos: [], euros: 0, color: "#c9cdd3", mano: true }));
   return [...mano, ...auto, ...sup];
 }
+// Lo que esta noche hay que pasar del congelador a la nevera para mañana, de lo que se compró fresco.
+export const sacarFresco = (R, hoy) => (enPausa(R, masDias(hoy, 1)) ? [] : aSacar(R, necesidades(R, hoy, 2), masDias(hoy, 1)));
 
 // ── Suplementos ─────────────────────────────────────────────────────────────
 export function suplementosActivos(R) {
@@ -311,12 +330,14 @@ function deSesion(R, S, sesion) {
   const v = val(R, "vivo"), mia = v?.rutina && v.nombre === sesion ? val(R, "rutina/" + v.rutina)?.l || [] : null;
   return mia || S[sesion] || rutinas(R).find((r) => r.n === sesion)?.l || [];
 }
+export const SIN_FALLO = ["Press francés", "Pullover mancuerna"];
 // Lo que toca hacer en un ejercicio: lo propio de la sesión y, si no dice nada, lo de la fase.
 export function pauta(R, sesion, n) {
   const { sesiones: S, F, fase } = planEntreno(R), l = deSesion(R, S, sesion), i = l.findIndex((x) => (x.n || x) === n), e = typeof l[i] === "object" ? l[i] : {};
   const cuantas = F.puestos && F.puestos[Math.min(Math.max(i, 0), F.puestos.length - 1)];
-  const p = { series: cuantas ? Array(cuantas).fill(F.series[0]) : F.series, reps: enSegundos(n) ? [20, 45] : F.reps, pausa: F.pausa, ...(ejercicio(R, n).lado ? { nota: "Las repeticiones son por cada lado." } : {}), ...(i >= 0 && i === l.length - 1 ? F.ultimo : {}), ...e, ...e.en?.[fase], n, fase };
-  return p.fallo && !["Press francés", "Pullover mancuerna"].includes(n) ? { ...p, series: p.series.map((t) => (t === "dura" ? "tope" : t)) } : p;
+  const suyo = i < 0 && Object.values(S).flat().find((x) => x.n === n); // si hoy va fuera de su sesión, sus repeticiones siguen siendo las suyas
+  const p = { series: cuantas ? Array(cuantas).fill(F.series[0]) : F.series, reps: enSegundos(n) ? [20, 45] : F.reps, pausa: F.pausa, ...(ejercicio(R, n).lado ? { nota: "Las repeticiones son por cada lado." } : {}), ...(i >= 0 && i === l.length - 1 ? F.ultimo : {}), ...(suyo ? { reps: suyo.reps || F.reps, ...(suyo.fijo ? { fijo: true } : {}) } : {}), ...e, ...e.en?.[fase], n, fase };
+  return p.fallo && !SIN_FALLO.includes(n) ? { ...p, series: p.series.map((t) => (t === "dura" ? "tope" : t)) } : p;
 }
 // En cuántos ejercicios has mejorado entre la primera y la última vez de las últimas n sesiones.
 export function subidas(R, n = 9) {
@@ -382,6 +403,7 @@ export const tocaEntreno = (R, f) => !enPausa(R, f) && (val(R, "toca/" + f)?.on 
 export function cae(x, f) {
   if (!x.fecha || f < x.fecha || (x.hasta && f > x.hasta)) return false;
   if (x.saltos?.includes(f)) return false;
+  if (x.cada && difDias(x.fecha, f) % (x.cada * (x.rep === "semana" ? 7 : 1))) return false; // cada 2 días, cada 3 semanas
   switch (x.rep) {
     case "dia": return true;
     case "laborable": return dow(f) < 5;
@@ -402,7 +424,7 @@ function deGoogle(R, google) {
   });
 }
 export const eventos = (R, f, google = []) => [
-  ...lista(R, "evento/").filter((e) => cae(e, f)).map((e) => ({ ...e, tipo: "evento" })),
+  ...lista(R, "evento/").filter((e) => cae(e, f)).map((e) => ({ ...e, tipo: "evento", dia: f })),
   ...deGoogle(R, google || []).filter((e) => e.fecha <= f && (e.finFecha || e.fecha) >= f).map((e) => ({ ...e, id: "g" + e.id, tipo: "google", hora: e.fecha === f ? e.hora : null })),
 ];
 export const tareas = (R, f, hoy) => lista(R, "tarea/").filter((t) => {
@@ -410,7 +432,7 @@ export const tareas = (R, f, hoy) => lista(R, "tarea/").filter((t) => {
   const fin = Object.keys(t.hechas || {})[0];
   if (fin) return fin === f;
   return t.fecha === f || (f === hoy && t.fecha < hoy); // lo atrasado pasa a hoy
-}).map((t) => ({ ...t, hecho: !!t.hechas?.[f], atrasada: !t.rep && t.fecha < f && !t.hechas?.[f] }));
+}).map((t) => ({ ...t, dia: f, hecho: !!t.hechas?.[f], atrasada: !t.rep && t.fecha < f && !t.hechas?.[f] }));
 
 export function agenda(R, f, hoy, google = [], prev = prever(R, hoy, Math.max(10, difDias(hoy, f) + 2))) {
   const h = horario(R), rac = raciones(R, f), ya = comidos(R, f), out = [], rs = recetas(R), P = enPausa(R, f);
@@ -451,15 +473,32 @@ function horaCocina(h, f, c, r) {
 const restaHora = (h, m) => { const t = Math.max(0, aMin(h) - m); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 export const bajo = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
-// Una sola cosa: lo que toca ahora. Lo pendiente de hace menos de 3 h sigue contando;
-// lo más viejo no te persigue, se queda sin marcar en la línea del día.
 export const finDe = (i) => (i.fin ? aMin(i.fin) + (aMin(i.fin) <= aMin(i.hora) ? 1440 : 0) : aMin(i.hora) + 60); // el que acaba pasada la medianoche sigue vivo
 export const acostarse = (h) => aMin(h.dormir) + (aMin(h.dormir) < aMin(h.despertar) ? 1440 : 0); // las 00:30 son de este día, no de la madrugada anterior
+// Una sola cosa: lo último que ya toca (entre lo de la misma hora, lo primero) y, si no hay nada, lo siguiente.
+// Lo pendiente de hace más de 3 h no te persigue. Un evento que ya ha empezado no tapa lo que se puede marcar.
 export function ahora(items, d) {
   const m = minDe(d);
   const vivo = items.filter((i) => !i.hecho && i.hora && i.tipo !== "suplemento" && (["evento", "google"].includes(i.tipo) ? finDe(i) > m : aMin(i.hora) > m - 180));
-  return vivo[0] || null;
+  const ya = vivo.filter((i) => aMin(i.hora) <= m), mio = ya.filter((i) => !["evento", "google"].includes(i.tipo)), l = mio.length ? mio : ya;
+  return l.find((i) => i.hora === l.at(-1).hora) || vivo[0] || null;
 }
+// Lo que se ha quedado atrás y aún se puede hacer: el entreno, todo el día; lo demás, 3 h.
+export const atras = (items, d, y) => { const m = minDe(d); return items.filter((i) => !i.hecho && i.hora && i !== y && aMin(i.hora) <= m && !(y && i.hora === y.hora) && (i.tipo === "entreno" || (["comida", "tarea", "cocinar", "descongelar", "preparar"].includes(i.tipo) && aMin(i.hora) > m - 180))); };
+// Un evento que pisa el entreno de ese día. en: { k, hora }.
+export function choca(R, en, e) {
+  if (!en?.hora || !e.hora) return false;
+  const a = aMin(en.hora), b = a + (en.k === "entreno" ? planEntreno(R).F.min || 45 : 30);
+  return aMin(e.hora) < b && finDe(e) > a;
+}
+// La pregunta de la noche está contestada si hay diario de ese día o si se ha hablado. `dia`: el día por el que se preguntaba.
+export const contada = (R, f) => !!val(R, "diario/" + f) || lista(R, "charla/").some((m) => m.modo === "noche" && m.de === "yo" && (m.dia || m.fecha) === f);
+// Ayer, si había plan y se quedó a medias sin contestar. Nada más: lo de antes no se reclama.
+export function quedaAyer(R, hoy) {
+  const f = masDias(hoy, -1), ya = comidos(R, f);
+  return val(R, "menu/" + f) && !enPausa(R, f) && !contada(R, f) && SLOTS.some((s) => !ya[s]) && (finPausa(R, hoy) || Object.keys(R).some((k) => /^(comido|sesion)\//.test(k))) ? f : null;
+}
+export const tocaPeso = (R, hoy) => { const u = pesos(R).at(-1); return !!val(R, "cfg/perfil") && (!u || difDias(u.fecha, hoy) >= 7); };
 
 // El repaso de la semana está hecho si lo has visto en su pantalla o si lo has hablado.
 export const repasada = (R, hoy) => !!val(R, "repaso/" + lunes(hoy)) || lista(R, "charla/").some((m) => m.modo === "semana" && m.de === "yo" && m.fecha >= lunes(hoy));
@@ -475,8 +514,9 @@ export function avisos(R, d, google = []) {
   if (faltan > 1 && lst.length) pon(1, "vuelta", "compra", `Compra para empezar ${cuando(vuelta(R), hoy)}`, lst.length === 1 ? "Falta una cosa para la primera semana" : `Faltan ${lst.length} cosas para la primera semana`, { ir: "compra" });
   if (!val(R, "cfg/perfil")) pon(1, "perfil", "peso", "Pon tus datos", "Sin tu peso y tu altura, las raciones son genéricas", { ir: "ajustes-comida" });
   // Al acabar el día, un minuto para contar cómo ha ido. El domingo, la semana entera.
-  const ch = lista(R, "charla/"), habla = (modo, desde) => ch.some((m) => m.modo === modo && m.de === "yo" && m.fecha >= desde);
-  if (!P && minDe(d) >= acostarse(horario(R)) - 120 && !val(R, "diario/" + hoy) && !habla("noche", hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
+  const ayer = minDe(d) < 720 && quedaAyer(R, hoy), h = horario(R);
+  if (ayer) pon(1, "ayer", "noche", "¿Cómo fue ayer?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
+  if (!P && minDe(d) >= acostarse(h) - 120 && !contada(R, hoy)) pon(1, "noche", "noche", "¿Cómo ha ido el día?", "Un toque y listo, o me lo cuentas", { ir: "charla-noche" });
   if (!P && dow(hoy) === 6 && minDe(d) >= 600 && !repasada(R, hoy)) pon(2, "semana", "semana", "Tu semana, repasada", "Cómo ha ido y qué cambiaría", { ir: "repaso" });
   const urge = faltan > 1 ? [] : lst.filter((x) => x.para <= man);
   if (urge.length) {
@@ -484,6 +524,7 @@ export function avisos(R, d, google = []) {
     pon(1, "falta", "compra", urge.length === 1 ? `Te falta ${bajo(urge[0].n)}` : `Te faltan ${urge.length} cosas para ${urge.some((x) => x.para === hoy) ? "hoy" : "mañana"}`,
       urge.length === 1 ? `Para ${bajo(usos[0] || "tu rutina")}` : urge.slice(0, 3).map((x) => x.n).join(", ") + (urge.length > 3 ? "…" : ""), { ir: "compra" });
   }
+  if (minDe(d) >= 19 * 60) for (const n of sacarFresco(R, hoy)) pon(1, "sacar-" + n, "descongelar", `Saca del congelador: ${n}`, "A la nevera esta noche, para mañana", { ir: "comida" });
   for (const c of pc.filter((c) => c.dia === man && rs[c.r].remojo && !val(R, `prep/${hoy}/${c.r}`)))
     pon(1, "remojo-" + c.r, "remojo", `Esta noche: ${bajo(rs[c.r].remojo)}`, `Mañana cocinas ${bajo(rs[c.r].n)}. Tócalo cuando estén en agua`, { remojo: c.r });
   for (const c of pc.filter((c) => difDias(hoy, c.dia) <= 2)) {
@@ -493,10 +534,15 @@ export function avisos(R, d, google = []) {
   }
   for (const t of P ? [] : tandas(R).filter((t) => t.sitio === "nevera")) {
     const e = difDias(t.fecha, hoy), max = t.desc ? 2 : 3;
-    if (e >= max && rs[t.r]) pon(1, "nevera-" + t.id, "nevera", `${rs[t.r].n}: ${e >= max + 2 ? "mejor tíralo" : "cómelo hoy"}`, `Lleva ${e} días en la nevera`, t.desc || e >= max + 2 ? { ir: "comida-casa" } : { congelar: t.id });
+    if (e >= max && rs[t.r]) pon(1, "nevera-" + t.id, "nevera", `${rs[t.r].n}: ${e >= max + 2 ? "mejor tíralo" : "cómelo hoy"}`, `Lleva ${e} días en la nevera`, { ir: "comida-casa" });
   }
   if (!P) for (const t of tandas(R).filter((t) => t.sitio === "congelador" && difDias(t.fecha, hoy) > 75)) if (rs[t.r]) pon(3, "viejo-" + t.id, "nevera", `Gasta pronto: ${bajo(rs[t.r].n)}`, "Lleva más de dos meses y medio congelado", { ir: "comida-casa" });
-  for (const e of eventos(R, man, google)) pon(2, "man-" + e.id, "calendario", `Mañana: ${e.n}`, e.hora ? `A las ${e.hora}` : "Todo el día", { ir: "agenda" });
+  const en = tocaEntreno(R, man) ? { k: "entreno", hora: h.entreno } : tocaCinta(R, man) ? { k: "cinta", hora: h.entreno } : null;
+  for (const e of eventos(R, man, google)) {
+    const c = choca(R, en, e);
+    pon(c ? 1 : 2, "man-" + e.id, "calendario", `Mañana: ${e.n}`, (e.hora ? `A las ${e.hora}` : "Todo el día") + (c ? ". Coincide con tu entreno" : ""), { ir: "agenda" });
+    if (c) out.unshift({ ...out.pop(), ...(en.k === "entreno" ? { pasa: man } : {}) }); // lo primero, y las pesas se pasan a otro día de un toque
+  }
   if (!P) for (const s of suplementosActivos(R)) if (s.stock !== null && s.stock <= 7) pon(3, "sup-" + s.id, "supl", s.stock ? `Te queda${s.stock > 1 ? "n" : ""} ${s.stock} día${s.stock > 1 ? "s" : ""} de ${bajo(s.n)}` : `Se ha acabado: ${bajo(s.n)}`, "Ya está en la lista de la compra", { ir: "compra" });
   if (P) return out.sort((a, b) => a.p - b.p);
   const ses = sesiones(R), sin = ses.some(suya) && difDias(mayor(ses.at(-1).fecha, finPausa(R, hoy)), hoy);
@@ -504,7 +550,7 @@ export function avisos(R, d, google = []) {
   const PL = planEntreno(R);
   if (PL.pide) pon(2, "fase-" + PL.pide, "entreno", `¿Pasamos a "${PL.fases[PL.pide].n}"?`, "Has completado la fase. Mira si te conviene subir", { fase: PL.pide });
   const pe = pesos(R);
-  if (val(R, "cfg/perfil") && (!pe.length || difDias(pe[pe.length - 1].fecha, hoy) >= 7)) pon(3, "peso", "peso", "Toca pesarse", pe.length ? "Con un dato a la semana ajusto tus calorías" : "Con tu peso real cuadro las raciones", { pesar: true });
+  if (tocaPeso(R, hoy) && minDe(d) <= aMin(h.Desayuno) && !comidos(R, hoy).Desayuno) pon(3, "peso", "peso", "Toca pesarse", pe.length ? "Con un dato a la semana ajusto tus calorías" : "Con tu peso real cuadro las raciones", { pesar: true });
   const t = tendencia(R, hoy);
   if (t?.paso) pon(2, "ajuste", "peso", `${t.paso > 0 ? "Sube" : "Baja"} ${Math.abs(t.paso)} kcal al día`, `Vas a ${dichoReal(t)} kg por semana y buscas ${dichoQuiere(t)}`, { ajustar: t.paso });
   return out.sort((a, b) => a.p - b.p);

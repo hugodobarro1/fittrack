@@ -41,7 +41,7 @@
       if (!y) return '<div class="solo"><h2 class="g' + en(1) + '">Por hoy, nada más</h2></div>';
       return dos('<div class="flota' + (y.fig ? "" : " grande") + '">' + (y.fig ? fig(y.fig) : dib(y.dib, y.humo)) + "</div>",
         '<p class="' + en(1) + '"><span class="marca">' + e(y.cuando) + '</span></p><h2 class="g' + (y.n.length > 20 ? " lar" : "") + en(2) + '">' + e(y.n) + '</h2><p class="sub' + en(3) + '">' + e(y.sub) + "</p>" +
-        (y.hacer ? '<p class="' + en(4) + '">' + boton(y.hacer, e(y.boton), "ok") + "</p>" : "") +
+        (y.hacer ? '<p class="' + en(4) + '">' + boton(y.hacer, e(y.boton), "ok") + (y.ver ? boton(y.ver, "Ver receta", "ok") : "") + "</p>" : "") +
         (p.luego.length ? '<div class="luego' + en(5) + '"><span>Luego</span><div class="rota" data-rota="1">' + lista(p.luego, function (i) { return "<div><i>" + e(i.hora) + "</i> <b>" + e(i.n) + "</b></div>"; }) + "</div></div>" : "") +
         (p.aviso ? '<div class="urge' + en(6) + '"><b>' + e(p.aviso.n) + "</b><br>" + e(p.aviso.sub) + "</div>" : ""), "hoy1");
     },
@@ -86,10 +86,18 @@
     },
     receta: function (d) {
       var ult = d.paso >= d.de - 1;
-      return dos('<div class="flota">' + dib(d.dib, true) + "</div><h3>" + e(d.n) + '</h3><p class="sub">' + e(d.cuantas) + ", " + d.min + " min</p>" + ventana(lista(d.ing, function (i) { return '<div class="ing"><b>' + e(i.n) + "</b><small>" + e(i.c) + "</small></div>"; })), '<p class="sub">Paso ' + (d.paso + 1) + " de " + d.de + '</p><h2 class="paso">' + e(d.texto) + "</h2>" + (d.crono ? "<p>" + boton({ que: "crono", min: d.crono, ya: d.quedan !== null }, d.quedan === null ? "Poner " + d.crono + " min" : d.quedan > 0 ? '<span data-resta="quedan"></span>' : "¡Tiempo!", d.quedan !== null && d.quedan <= 0 ? "ama" : "") + "</p>" : "") +
+      return dos('<div class="flota">' + dib(d.dib, true) + "</div><h3>" + e(d.n) + '</h3><p class="sub">' + e(d.cuantas) + ", " + d.min + " min</p>" + ventana(lista(d.ing, function (i) { return '<div class="ing"><b>' + e(i.n) + "</b><small>" + e(i.c) + "</small></div>"; })), '<p class="sub">Paso ' + (d.paso + 1) + " de " + d.de + (d.quedan > 0 ? '<b class="queda" data-resta="quedan"></b>' : "") + '</p><h2 class="paso">' + e(d.texto) + "</h2>" + (d.quedan > 0 ? "<p>" + boton({ que: "quita" }, "Quitar el tiempo") + "</p>" : d.crono ? "<p>" + boton({ que: "crono", min: d.crono }, "Poner " + d.crono + " min") + "</p>" : "") +
         (d.paso ? boton({ que: "paso", mas: -1 }, "Atrás") : "") + (ult ? boton({ que: "cocinado" }, "Ya está hecho", "ok", " data-primero") : boton({ que: "paso", mas: 1 }, "Siguiente", "ok", " data-primero")) + boton({ que: "salir" }, "Salir"), "rec");
     }
   };
+
+  // La equis del entreno pregunta lo mismo que el móvil
+  function salida(d) {
+    var alguna = false, i, f = function (o, n, sub, clase, mas) { return '<div class="op">' + boton(o, n, clase, mas) + '<span class="sub">' + sub + "</span></div>"; };
+    for (i = 0; i < d.avance.length; i++) if (d.avance[i].h) alguna = true;
+    return '<div class="sali"><h2 class="g gas">¿Qué hacemos?</h2>' + f({ que: "vuelve" }, "Seguir", "Vuelves a donde estabas", "pri", " data-primero") + f({ que: "cierra" }, "Seguir luego", "El entreno se queda abierto donde está", "pri gris") +
+      (alguna ? f({ que: "terminar" }, "Terminar aquí", "Se guardan las series que has hecho", "pri gris") : "") + f({ que: "descarta" }, "Descartar", "No se guarda nada", "pri gris") + "</div>";
+  }
 
   // En calma, sin nadie delante: nada se queda quieto. Un título y la hora flotan, y lo demás aparece, pasa y se borra, de uno en uno.
   // Es otro diseño, no el mismo con menos luz: así lo piden las guías de pantallas OLED. Aquí se dice qué cuenta cada escena.
@@ -115,7 +123,7 @@
 
   // --- El motor: una caja, unos datos y un mando. Lo usan la tele y la vista previa del móvil.
   function monta(caja, manda, spotify) {
-    var datos = null, pase = 0, puesto = "", n = 0, desde = 0, cambio = 0, dura = 15000, toco = 0, sale = false, vivo = true, indice = -1, aviso = "", V = null, llego = 0, abierto = false, habia = false, grita = null, contando = null, uso = YA ? t() - CALMA - 1 : t(), elegida = 0, quieta = false, vez = 0, dijo = 0, tocados = [], pulso = 0;
+    var datos = null, pase = 0, puesto = "", n = 0, desde = 0, cambio = 0, dura = 15000, toco = 0, sale = false, vivo = true, indice = -1, aviso = "", V = null, llego = 0, abierto = false, habia = false, grita = null, contando = null, uso = YA ? t() - CALMA - 1 : t(), elegida = 0, quieta = false, vez = 0, sal = false, despierta = 0, tiempo = false, callado = false, dijo = 0, tocados = [], pulso = 0;
     caja.innerHTML = '<div class="orb"><div class="cab"><span class="hora"></span><span class="fecha"></span></div><div class="arriba"></div><div class="cuerpo"></div><div class="panel"></div></div><div class="pie"></div><div class="barra"></div><div class="roto"></div><div class="grito"></div>';
     var orb = caja.firstChild, cab = orb.childNodes[0], arriba = orb.childNodes[1], cuerpo = orb.childNodes[2], pie = caja.childNodes[1], barra = caja.childNodes[2], roto = caja.childNodes[3], grito = caja.childNodes[4];
     var mus = g.MusicaTele && spotify ? g.MusicaTele(caja, arriba, orb.childNodes[3], spotify, function () { toco = cambio = t(); clase(); }, dice) : null;
@@ -133,7 +141,7 @@
     }
     // Lo que toca enseñar: las pantallas de siempre o, si se ha abierto, el entreno en curso
     function junta() { var o = datos, k; if (abierto && datos.curso) { o = {}; for (k in datos) o[k] = datos[k]; for (k in datos.curso) o[k] = datos.curso[k]; } V = o; }
-    function abre(x) { abierto = x; junta(); if (!x) { pase = 0; cambio = t(); } if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }
+    function abre(x) { abierto = x; sal = false; junta(); if (!x) { pase = 0; cambio = t(); } if (foco() && caja.contains(foco())) foco().blur(); pinta(true); }
     // Título, 3, 2, 1 y el grito. Cualquier botón la salta.
     function cuenta(titulo, fin) {
       var pasos = [['<div class="ban"></div><b>' + e(titulo) + "</b>", 1000], [3, 800], [2, 800], [1, 800], ['<div class="ban pin"></div><b class="ne">' + e(fin) + "</b>", 1250]], i = 0;
@@ -143,6 +151,18 @@
         contando = setTimeout(va, p[1]);
       })();
       salta = function () { clearTimeout(contando); i = 9; pasos = []; grito.innerHTML = ""; grito.className = "grito"; contando = null; late(); };
+    }
+    // Se acabó el tiempo de la cocina: a pantalla completa hasta que alguien pulse algo
+    function avisa() {
+      var ya = V.modo === "receta" && !callado && V.quedan !== null && V.quedan - (t() - llego) / 1000 <= 0; if (ya === tiempo || contando) return;
+      tiempo = ya; grito.className = ya ? "grito on" : "grito"; grito.innerHTML = ya ? '<div class="ban pin"></div><b class="ne">¡Tiempo!</b><p>' + e(V.n) + ". Pulsa OK para seguir</p>" : "";
+    }
+    function calla() { callado = true; avisa(); manda({ que: "quita" }); }
+    // Lo primero que se pulsa en calma solo la despierta, para no marcar nada a ciegas. Con un entreno en curso, OK lo abre.
+    function duerme(ok) {
+      if (!quieta) return t() - despierta < 900;
+      toco = cambio = despierta = t(); if (ok && V.curso) abre(true); else clase();
+      return true;
     }
     var salta = null, cursaba = null, sat = { i: 0, prox: 0, fila: 0 };
     // La hora y la canción de la escena en calma, que cambian sin rehacerla
@@ -163,7 +183,7 @@
     function ocio() { return Math.max(toco, raton, uso); }
     function clase() {
       var q = V.modo === "pases" && !musica() && !contando && t() - ocio() > CALMA, r = t() - ocio(), noche = parseInt(datos.hora, 10); noche = noche >= 23 || noche < 7;
-      if (q !== quieta && !sale) { quieta = q; if (puesto) { a(pase); if (!q) uso = t(); } }
+      if (q !== quieta && !sale) { quieta = q; if (!q) despierta = t(); if (puesto) { a(pase); if (!q) uso = t(); } }
       var c = "tv" + (quieta ? " osc quieta" : negro(V, pase) ? " neg osc" : V.oscuro ? " osc" : "") + (quieta ? noche ? " luz3" : r > 1200000 ? " luz2" : " luz1" : r > 900000 ? " luz1" : "") + (t() - toco < 25000 || t() - raton < 12000 ? " mando" : "") + (musica() ? " conmus" : "") + (mus && mus.sale() ? " conpes" : "");
       if (caja.className !== c) caja.className = c;
       if (caja.parentNode === document.body) document.body.style.background = / osc/.test(c) ? "#000" : "#fff";
@@ -181,7 +201,7 @@
       if (!datos || sale) return;
       if (pase >= cuantos(V)) pase = 0;
       var f = foco(), dentroF = f && caja.contains(f) && clave(f.getAttribute("data-hacer")), h, i, b, x = null;
-      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
+      ajusta(); clase(); if (sale) return; h = quieta ? calma(V.pases[pase], vez) : sal ? salida(V) : dentro(V, pase); pon(cab.firstChild, e(datos.hora)); pon(cab.childNodes[1], V !== datos ? "" : (datos.curso ? boton({ que: "abre" }, "Entreno en curso", "pri cur") : e(datos.fecha)) + (datos.pausa ? ' <span class="marca">' + e(datos.pausa) + "</span>" : ""));
       pon(pie, datos.ultimo ? '<div class="toast"><b>' + e(datos.ultimo) + "</b> " + boton({ que: "deshaz" }, "Deshacer") + "</div>" : "");
       if (V.modo === "pases") { if (entra || barra._n !== V.pases.length + "/" + pase) { barra._n = V.pases.length + "/" + pase; barra.innerHTML = lista(V.pases, function (q, k) { return '<button type="button" class="ir' + (k === pase ? " es" : "") + '" style="width:' + (100 / V.pases.length) + '%" data-hacer="' + e(JSON.stringify({ que: "ve", i: k })) + '"><i><b class="' + (k === pase ? "va" : "") + '"></b></i><span>' + e(NOMBRE[q.t]) + "</span></button>"; }); } } else { barra.innerHTML = ""; barra._n = ""; }
       if (h === puesto && !entra) { if (quieta) compas(); return; }
@@ -245,6 +265,7 @@
       var h = b.getAttribute("data-hacer"); if (!h) return; toco = t(); clase();
       var o = JSON.parse(h), l = botones(), i; if (o.m) return mus.pulsa(o);
       if (o.que === "ve") { elegida = t(); if (o.i !== pase) a(o.i); return; } // la que se elige a mano se queda más rato
+      if (o.que === "cierra" && V.modo === "vivo" && !sal || o.que === "vuelve") { sal = !sal; if (foco() && caja.contains(foco())) foco().blur(); return pinta(true); }
       if (o.que === "abre" || o.que === "cierra") return abre(o.que === "abre");
       // Un doble toque con el puntero: el segundo caería en lo que acaba de aparecer en el mismo sitio. Lo que se pulsa varias veces a propósito, pasa.
       if (!/^(kg|reps|mas|paso)$/.test(o.que) && llego >= pulso && t() - pulso < 700) return;
@@ -252,25 +273,28 @@
       if (o.que === "empezar" || o.que === "cinta") { abierto = true; habia = false; grita = 1; }
       if (o.que === "calentado" || o.que === "asalto" && o.ult) grita = 2;
       for (i = 0; i < l.length; i++) if (l[i] === b) indice = i;
-      tocados.push([b, b.className]); if (/ lin|^lin/.test(b.className)) b.className += " hecho"; else b.className += " dado";
+      tocados.push([b, b.className]); if (o.que === "receta"); else if (/ lin|^lin/.test(b.className)) b.className += " hecho"; else b.className += " dado";
       manda(o);
     }
     function busca(k) { // el botón más cercano hacia ese lado
       var b = botones(), f = foco(), o, r, i, dx, dy, mejor = null, m = 1e9, c; if (!b.length) return null;
       if (!f || !caja.contains(f) || f.tagName !== "BUTTON") { if (k === 37 || k === 39) return null; for (i = 0; i < b.length; i++) if (cuerpo.contains(b[i]) || musica() && orb.childNodes[3].contains(b[i])) return b[i]; return b[0]; }
       o = f.getBoundingClientRect();
-      for (i = 0; i < b.length; i++) if (b[i] !== f && b[i].offsetWidth && !((k === 37 || k === 39) && barra.contains(f) !== barra.contains(b[i]))) { r = b[i].getBoundingClientRect(); dx = (r.left + r.right - o.left - o.right) / 2; dy = (r.top + r.bottom - o.top - o.bottom) / 2; if (k === 39 && r.left < o.right - 4 || k === 37 && r.right > o.left + 4 || k === 40 && r.top < o.bottom - 4 || k === 38 && r.bottom > o.top + 4) continue; c = k === 37 || k === 39 ? Math.abs(dx) + Math.abs(dy) * 4 : Math.abs(dy) * 2 + Math.abs(dx); if (c < m) { m = c; mejor = b[i]; } }
+      for (i = 0; i < b.length; i++) if (b[i] !== f && b[i].offsetWidth && !((k === 37 || k === 39) && barra.contains(f) !== barra.contains(b[i]))) { r = b[i].getBoundingClientRect(); dx = (r.left + r.right - o.left - o.right) / 2; dy = (r.top + r.bottom - o.top - o.bottom) / 2; if (k === 39 && r.left + r.right < o.right * 2 || k === 37 && r.left + r.right > o.left * 2 || k === 40 && r.top + r.bottom < o.bottom * 2 || k === 38 && r.top + r.bottom > o.top * 2) continue; c = k === 37 || k === 39 ? Math.abs(dx) + Math.abs(dy) * 4 : Math.abs(dy) * 2 + Math.abs(dx); if (c < m) { m = c; mejor = b[i]; } }
       return mejor;
     }
     function tecla(k) {
-      if (!datos || k < 37 || k > 40) return false;
+      if (!datos || k !== 13 && (k < 37 || k > 40)) return false;
+      if (tiempo) { calla(); return true; }
+      if (duerme(k === 13)) return true;
+      if (k === 13) return false;
       if (contando) { salta(); return true; }
       toco = t(); cambio = t(); clase(); if (mus) mus.usa(); var b = busca(k);
       if (b) { b.focus(); if (b.scrollIntoViewIfNeeded) b.scrollIntoViewIfNeeded(); caja.scrollTop = 0; } else if (!musica() && V.modo === "pases" && (k === 37 || k === 39)) a(pase + (k === 39 ? 1 : -1));
       return true;
     }
     var tic = setInterval(function () {
-      if (!datos) return; n++; if (dijo && t() - dijo > 6000) { dijo = 0; pon(roto, ""); } var fin = late(); if (quieta && !sale) suelta();
+      if (!datos) return; n++; if (dijo && t() - dijo > 6000) { dijo = 0; pon(roto, ""); } var fin = late(); avisa(); if (quieta && !sale) suelta();
       if (n % 8 === 0) { clase(); ajusta(); } if (mus && n % 3 === 0) mus.tic();
       if (V.modo === "pases" && !musica() && t() - toco > 25000 && t() - raton > 6000 && t() - cambio > dura && (quieta || t() - elegida > 45000)) a(pase + 1);
       if (contando || t() - aviso < 2500) return;
@@ -278,14 +302,14 @@
       else if (fin) { aviso = t(); manda(null); }
     }, 130);
     aviso = 0; baja(); if (caja.addEventListener) { caja.addEventListener("wheel", rueda, false); caja.addEventListener("mousemove", mueve, false); }
-    caja.onclick = function (ev) { if (contando) return salta(); var x = ev.target; while (x && x !== caja) { if (x.getAttribute && x.getAttribute("data-hacer")) return pulsa(x); x = x.parentNode; } };
+    caja.onclick = function (ev) { if (contando) return salta(); if (tiempo) return calla(); if (datos && duerme(true)) return; var x = ev.target; while (x && x !== caja) { if (x.getAttribute && x.getAttribute("data-hacer")) return pulsa(x); x = x.parentNode; } };
     return {
       recibe: function (j) {
-        var antes = V && V.modo + (V.paso || ""), g; datos = j; llego = t(); desmarca();
+        var antes = V && V.modo + (V.paso || ""), g; datos = j; llego = t(); desmarca(); if (!(j.quedan <= 0)) callado = false; if (!j.curso) sal = false;
         if (j.curso) habia = true; else if (abierto && habia) { abierto = false; habia = false; }
         junta(); if (grita && abierto && j.curso) { g = grita; grita = null; if (g === 1 && j.curso.nueva) cuenta(j.curso.sesion || "Cinta", j.curso.sesion ? "¡Calienta!" : "¡En marcha!"); if (g === 2) cuenta(j.curso.n, "¡Dale!"); }
         if (!cursaba !== !j.curso || j.ultimo) uso = t(); cursaba = j.curso; // algo ha pasado: que se vea bien
-        if (antes !== V.modo + (V.paso || "")) { pase = 0; cambio = t(); sale = false; pinta(true); } else pinta(false);
+        if (antes !== V.modo + (V.paso || "")) { pase = 0; indice = -1; cambio = t(); sale = false; pinta(true); } else pinta(false);
         if (mus) { mus.recibe(j.musica, !!j.ultimo); clase(); }
       },
       tecla: tecla, a: a, letra: function (k) { if (musica() && k === "Escape") { mus.cierra(); return true; } return !!mus && mus.letra(k); }, tapada: musica, pase: function () { return pase; }, viva: function () { return V && V.modo !== "pases"; }, roto: function (x) { if (x || !dijo) { dijo = 0; pon(roto, x || ""); } }, abre: function () { if (datos && datos.curso) abre(true); },

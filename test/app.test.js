@@ -189,7 +189,7 @@ describe("Pausa", () => {
       expect(delDia(P, a(f))).toEqual([]);
       expect([tocaEntreno(P, f), tocaCinta(P, f)]).toEqual([false, false]);
     }
-    expect(delDia(P, a("2026-12-30")).map((x) => x.titulo)).toEqual(["Cena"]);
+    expect(delDia(P, a("2026-12-30")).map((x) => x.titulo)).toEqual(["Buenos días", "Cena"]); // en pausa, el de la mañana solo si hay algo en la agenda
     expect(avisos(P, a(H)).map((x) => x.k)).toEqual(["man-e"]);
     expect(avisos(P, a("2027-01-03"))).toEqual([]);
     expect(contexto(P, a(H))).toContain("En pausa");
@@ -253,7 +253,7 @@ describe("Arranque de las comidas", () => {
     const W = pon(R, { "cfg/pausa": { on: false, inicio: lun, hist: [[dia(3), dia(8)]] } }); expect([2, 11, 12].map((n) => M.arranque(W, dia(n))?.n)).toEqual([1, 1, 2]);
   });
   it("media ración gasta medio táper, y deshacerlo lo devuelve", () => {
-    const Q0 = aplica({ ...p }, {}, hoy); let Q = pon(pon({}, Q0), { "tanda/t": { r: "lentejas", quedan: 2, sitio: "nevera", fecha: hoy } });
+    const Q0 = aplica({ ...p }, {}, hoy); let Q = pon(pon({}, Q0), { "tanda/t": { r: "lentejas", quedan: 2, sitio: "congelador", fecha: hoy } });
     const come = () => { Q = pon(Q, H.comer(Q, hoy, "Comida")); return [val(Q, "tanda/t").quedan, !!val(Q, "tanda/t").medio]; };
     expect(come()).toEqual([2, true]); Q = pon(Q, H.descomer(Q, hoy, "Comida")); expect(val(Q, "tanda/t")).toMatchObject({ quedan: 2 }); expect(val(Q, "tanda/t").medio).toBeUndefined();
     come(); Q = pon(Q, { [`comido/${hoy}/Comida`]: null }); expect(come()).toEqual([1, false]);

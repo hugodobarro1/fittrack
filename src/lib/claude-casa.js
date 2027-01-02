@@ -14,6 +14,7 @@ import { ALIMENTOS, PASILLOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
 import { SLOTS } from "../data/recetas.js";
 import { AGENTES, DUENOS, llano } from "./agentes.js";
+import { contesta, esHora, queCome } from "./atajos.js";
 import { aMin, cuando, iso, largo, masDias, minDe, aHora } from "./fecha.js";
 
 const FECHA = { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "AAAA-MM-DD" }, HORA = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", description: "HH:MM" };
@@ -116,7 +117,7 @@ const HAZ = {
       const ya = val(R, `comido/${x.fecha}/${x.id}`);
       if (!!ya === x.hecho) return { texto: "Ya estaba así." };
       if (x.hecho && (x.fecha > hoy || !raciones(R, x.fecha)[x.id])) return no("Esa comida no se puede marcar.");
-      return { cambios: x.hecho ? H.comer(R, x.fecha, x.id) : H.descomer(R, x.fecha, x.id), dicho: `${x.id} ${x.hecho ? "hecha" : "sin marcar"}` };
+      return { cambios: x.hecho ? H.comer(R, x.fecha, x.id) : H.descomer(R, x.fecha, x.id), dicho: `${x.id} ${!x.hecho ? "sin marcar" : x.id === "Desayuno" ? "hecho" : "hecha"}` };
     }
     if (x.que === "tarea") {
       const t = val(R, "tarea/" + x.id);
@@ -309,15 +310,15 @@ export function contexto(R, d, google = [], { ve = TODO, de } = {}) {
   ve.forEach((k) => partes[k]());
   return L.join("\n\n");
 }
-export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${r0(m.p)} g${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
+export const catalogo = (R) => "id: nombre, momento, kcal y proteína por ración, tanda si sobra para congelar\n" + Object.entries(recetas(R)).filter(([, r]) => !r.base).map(([id, r]) => { const m = r.m || macros({ ...r.ing, ...r.dia }); return `${id}: ${r.n}, ${r.slot}, ${r0(m.kcal)} kcal, ${m.p === undefined ? "proteína sin saber" : `${r0(m.p)} g`}${r.tanda ? `, tanda de ${r.tanda}` : ""}`; }).join("\n");
 
 // Lo que ha pasado hoy, para que la pregunta de la noche no sea la misma para todos los días.
-export function preguntaNoche(R, d) {
+export function preguntaNoche(R, d, ayer = false) {
   if (enPausa(R, iso(d))) return "¿Cómo te has encontrado hoy y qué tal has dormido?";
   const hoy = iso(d), it = agenda(R, hoy, hoy), sin = it.filter((i) => i.tipo === "comida" && !i.hecho).map((i) => i.slot.toLowerCase()), en = it.filter((i) => i.tipo === "entreno"), ll = llevas(R, hoy), o = metaDia(R, hoy);
-  const comida = sin.length === 0 ? `Has marcado todas las comidas: ${r0(ll.kcal).toLocaleString("es-ES")} kcal de ${r0(o.kcal).toLocaleString("es-ES")}.` : sin.length === SLOTS.length ? "Hoy no has marcado ninguna comida." : `Me falta saber qué tal ${sin.length === 1 ? `la ${sin[0]}` : sin.slice(0, -1).join(", ") + " y " + sin.at(-1)}.`.replace("la desayuno", "el desayuno");
+  const comida = sin.length === 0 ? `Has marcado todas las comidas: ${r0(ll.kcal).toLocaleString("es-ES")} kcal de ${r0(o.kcal).toLocaleString("es-ES")}.` : sin.length === SLOTS.length ? ayer ? "Ayer no marcaste ninguna comida." : "Hoy no has marcado ninguna comida." : `Me falta saber qué tal ${sin.length === 1 ? `la ${sin[0]}` : sin.slice(0, -1).join(", ") + " y " + sin.at(-1)}.`.replace("la desayuno", "el desayuno");
   const entreno = en.some((e) => e.hecho) ? `El entreno está hecho.` : en.length ? "Tocaba entrenar y no lo veo apuntado." : "";
-  return `${comida} ${entreno} ¿Qué has comido al final, cómo te has encontrado y qué tal has dormido?`.replace(/ +/g, " ");
+  return `${ayer && sin.length < SLOTS.length ? "Lo de ayer. " : ""}${comida} ${entreno} ${ayer ? "¿Qué comiste al final y cómo te encontraste?" : "¿Qué has comido al final, cómo te has encontrado y qué tal has dormido?"}`.replace(/ +/g, " ");
 }
 export const quedaRepaso = (R, hoy) => !repasada(R, hoy);
 export { quedan };
@@ -337,17 +338,18 @@ export function aplicaOrden(R, x, { hoy, hasta }) {
 }
 
 // ── Lo que la app contesta sola, sin llamar a nadie ─────────────────────────
-// Solo frases que no dejan dudas. Ante cualquier matiz, null y contesta el equipo: de madrugada, «ya he cenado» es la cena de ayer.
-const COMI = { desayunado: "Desayuno", comido: "Comida", merendado: "Merienda", cenado: "Cena" }, TOCA = { desayuno: "Desayuno", como: "Comida", comer: "Comida", meriendo: "Merienda", merendar: "Merienda", ceno: "Cena", cenar: "Cena", desayunar: "Desayuno" };
+// Solo frases que no dejan dudas. Ante cualquier matiz, null y contesta el equipo.
 export function atajo(texto, R, d, google = []) {
   const crudo = texto.trim().replace(/^[¿¡]+|[.!?]+$/g, "").trim(), t = llano(crudo), hoy = iso(d); let m;
   const haz = (n, x, di) => { const r = usa(n, x, R, { hoy, google }); return r.error ? null : { cambios: r.cambios, dicho: r.dicho, t: typeof di === "function" ? di(fusiona(R, Object.fromEntries(Object.entries(r.cambios || {}).map(([k, v]) => [k, { v, t: Infinity }])))) : di }; };
   const lleva = (Q) => { const l = llevas(Q, hoy), o = metaDia(Q, hoy); return `Llevas ${r0(l.kcal).toLocaleString("es-ES")} de ${r0(o.kcal).toLocaleString("es-ES")} kcal y ${r0(l.p)} de ${r0(o.prot)} g de proteína.`; };
   if ((m = t.match(/^(?:hoy )?(?:peso|he pesado) (\d{2,3}(?:[.,]\d{1,2})?)(?: ?(?:kg|kilos))?$/))) return haz("peso", { kg: +m[1].replace(",", ".") }, "Apuntado.");
-  if ((m = t.match(/^ya he (desayunado|comido|merendado|cenado)$|^he (desayunado|comido|merendado|cenado) lo (?:del menu|que tocaba)$/))) return minDe(d) < 300 ? null : haz("marca", { que: "comida", fecha: hoy, id: COMI[m[1] || m[2]], hecho: true }, lleva);
-  if ((m = t.match(/^que (?:toca |hay para )?(desayuno|como|ceno|meriendo|desayunar|comer|cenar|merendar)(?: hoy)?$/))) { const s = TOCA[m[1]], x = raciones(R, hoy)[s], n = recetas(R)[menu(R, hoy)[s]]?.n; return x && n && !val(R, `comido/${hoy}/${s}`) ? { t: `${n}, ${r0(x.m.kcal)} kcal.` } : null; }
-  if (/^(?:cuantas (?:kcal|calorias) llevo|cuanto llevo)(?: hoy)?$/.test(t)) return { t: lleva(R) };
-  if (/^que (?:me )?toca entrenar(?: hoy)?$|^que entreno(?: hoy)?$/.test(t)) { const e = agenda(R, hoy, hoy, google).filter((i) => ["entreno", "cinta"].includes(i.tipo)); return { t: e.length ? e.map((i) => `${i.n}${i.sub ? `, ${i.sub.charAt(0).toLowerCase()}${i.sub.slice(1)}` : ""}${i.hecho ? ". Ya está hecho" : ""}.`).join(" ") : "Hoy descansas." }; }
+  if ((m = t.match(/^ya he (desayunado|comido|merendado|cenado)$|^(?:ya )?he (desayunado|comido|merendado|cenado) lo (?:del menu|que tocaba)$|^(?:ya )?me he comido (?:el (desayuno)|la (comida|merienda|cena))$/))) {
+    const s = queCome(m[1] || m[2] || m[3] || m[4]);
+    return enPausa(R, hoy) || !esHora(R, d, s) ? null : haz("marca", { que: "comida", fecha: hoy, id: s, hecho: true }, lleva);
+  }
+  if (/^(?:cuantas (?:kcal|calorias) llevo|cuanto llevo)(?: hoy)?$/.test(t)) return enPausa(R, hoy) && !llevas(R, hoy).kcal ? { t: "El plan está en pausa y hoy no hay nada apuntado." } : { t: lleva(R) };
   if ((m = crudo.match(/^(?:añade|anade|apunta|pon|mete)(?:me)? (.{2,120}?) (?:a|en) la (?:lista(?: de la compra)?|compra)$/i))) { const l = m[1].split(/\s*,\s*|\s+y\s+/).map((x) => may(x.trim())).filter(Boolean); return l.length <= 8 && l.every((x) => x.length <= 30) ? haz("compra", { anade: l }, "Hecho.") : null; }
-  return null;
+  const c = contesta(texto.trim().replace(/[.!]+$/, ""), R, d, google);
+  return c?.usa ? haz(...c.usa, c.t) : c;
 }

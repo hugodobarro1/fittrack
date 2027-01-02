@@ -185,7 +185,7 @@ describe("la conversación en el móvil", () => {
   it("si el servidor se calla a medias, lo hecho se queda y se avisa", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     envia = async (_b, { signal }) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(JSON.stringify({ c: { "tarea/a": { n: "Pan" } }, dicho: "Pan" }) + "\n")); signal.addEventListener("abort", () => c.error(new DOMException("x", "AbortError"))); } }));
-    const p = C.habla("apunta pan para mañana"); await vi.advanceTimersByTimeAsync(60e3); await p;
+    const p = C.habla("mira si me cuadra el pan de mañana"); await vi.advanceTimersByTimeAsync(60e3); await p;
     expect(ult().hecho).toEqual(["Pan"]); expect(ult().t).toMatch(/cortado/);
   });
   it("al ordenar la memoria gana lo que tocas mientras tanto, y no se salta mensajes", async () => {
