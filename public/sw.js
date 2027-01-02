@@ -5,6 +5,7 @@ self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => P
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
+  if (e.request.mode === "navigate" && u.pathname !== "/") return; // solo la app: la copia sin conexión es la suya
   if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put("/", k)); } return r; }).catch(() => caches.match("/")));
   } else if (u.pathname.startsWith("/assets/")) {

@@ -20,6 +20,7 @@ import { objetivos, perfil, pesoActual } from "../lib/nutricion.js";
 import { ALERGENOS, ALIMENTOS } from "../data/alimentos.js";
 import { SUPLEMENTOS } from "../data/suplementos.js";
 import { AGENTES } from "../lib/agentes.js";
+import { Puesta, useCuenta } from "./TraerCuenta.jsx";
 import { Mejoras } from "./Memoria.jsx";
 import { SLOTS } from "../data/recetas.js";
 import MusicaAjustes from "../ui/MusicaAjustes.jsx";
@@ -86,6 +87,7 @@ function ConCuenta({ R }) {
     {on && lista === false && <p className="ojo">Falta conectar tu cuenta con la app: está más abajo, en Tu cuenta de Claude.</p>}</>;
 }
 const ACCESO = "acceso-";
+function CuentaMercadona() { const si = useCuenta(); return <><Puesta si={si} /><a className="sec" href="#mercadona">{si === "si" ? "Ver o borrar mi cuenta" : "Poner mi cuenta"}</a></>; }
 // La app de Android: bajarla, pasarle tu casa de un toque y saber si hay que ponerla otra vez.
 const PASO = {
   listo: "Descargada. Di que sí cuando Android te pregunte y pulsa Abrir.",
@@ -200,7 +202,7 @@ export default function Ajustes() {
       <header className="cab plano"><h1><span className="pluma">Ajustes</span></h1></header>
       <section className="junto"><Interruptor R={R} hoy={iso(new Date())} />{!DEMO && <a className="sec pmarcha" href="#empezar">Puesta en marcha, paso a paso</a>}</section>
       {!DEMO && <section id="app"><h2>La app en tu móvil</h2><AppMovil /></section>}
-      {EN_APP && <section><h2>Tu cuenta de Mercadona</h2><p>Si entras con Google, aquí está cómo traerla a Hoy. También se borra desde ahí.</p><a className="sec" href="#mercadona">Traer o borrar mi cuenta</a></section>}
+      {EN_APP && <section><h2>Tu cuenta de Mercadona</h2><CuentaMercadona /></section>}
       <section><h2>Aspecto</h2><h3>Este móvil</h3><Chips label="Aspecto del móvil" v={as.movil} pon={(movil) => fluido(() => escribe({ "cfg/aspecto": { ...as, movil } }))} ops={MOVIL} /><h3>Las teles</h3><Chips label="Aspecto de las teles" v={as.teles} pon={(teles) => escribe({ "cfg/aspecto": { ...as, teles, elegida: true } })} ops={TELES} /><p className="flojo" style={{ marginTop: 14 }}>El entreno va siempre en negro. Y si no tocas la tele en un rato, baja la luz y pasa a negro ella sola, para cuidar la pantalla.</p></section>
       <section id="guerrero"><h2>Tu guerrero</h2><Ficha R={R} /></section>
       <section><h2>Avisos</h2><Avisos R={R} /></section>

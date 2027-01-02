@@ -10,5 +10,5 @@ const tele = () => ({ name: 'tele', generateBundle() { for (const f of ['index.h
 // `npm run demo` saca la versión de ejemplo en un solo HTML.
 export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'demo' ? [viteSingleFile()] : [tele()])],
-  ...(mode === 'demo' ? { define: { 'import.meta.env.VITE_DEMO': '"1"' }, build: { outDir: 'dist-demo' }, publicDir: false } : {}),
+  ...(mode === 'demo' ? { define: { 'import.meta.env.VITE_DEMO': '"1"' }, build: { outDir: 'dist-demo' }, publicDir: false } : { build: { rollupOptions: { input: ['index.html', 'favorito.html'] } } }),
 }))

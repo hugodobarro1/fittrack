@@ -57,6 +57,7 @@ public class Inicio extends Activity {
         if (ir != null && ir.matches("[a-z0-9-]{1,60}")) return CASA + "/#" + ir;
         if (u == null || !u.isHierarchical()) return CASA + "/#hoy";
         if (nuestra(u)) return u.toString();
+        if ("hoy".equals(u.getScheme()) && "mercadona-2".equals(u.getQueryParameter("ir"))) return CASA + "/#mercadona-2"; // desde favorito.html
         String casa = "hoy".equals(u.getScheme()) && "entra".equals(u.getHost()) ? u.getQueryParameter("casa") : null;
         return CASA + (casa != null && casa.matches("[a-f0-9]{32}") ? "/#acceso-" + casa : "/#hoy");
     }
@@ -100,7 +101,7 @@ public class Inicio extends Activity {
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { super.onRequestPermissionsResult(q, p, r); puente.permiso(q, r.length > 0 && r[0] == 0); }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
     @Override protected void onPause() { super.onPause(); puente.pausa(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); puente.vuelve(); Ayudantes.ponAlDia(this); Avisos.recoge(this, null); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); puente.vuelve(); Ayudantes.ponAlDia(this); Avisos.recoge(this, null); Renueva.siToca(this, () -> { if (!isDestroyed()) puente.cuenta(); }); }
     @Override protected void onDestroy() { puente.cierra(); web.destroy(); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
 }
