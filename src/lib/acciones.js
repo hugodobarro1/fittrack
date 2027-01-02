@@ -4,6 +4,7 @@ import { val } from "./registros.js";
 import * as H from "./hacer.js";
 import * as E from "./entreno.js";
 import * as P from "./pausa.js";
+import * as O from "./olvidos.js";
 
 const con = (f) => (...a) => { const c = f(estado(), ...a); return c && escribe(c); };
 export const pausa = con(P.pausa);
@@ -35,10 +36,10 @@ export const ajustar = con(H.ajustar);
 export const subeFase = con(H.subeFase);
 export const fasePronto = con(H.fasePronto);
 // Hoy no puedo: pasa al primer día libre, sin tocar los días fijos.
-export const mueveEntreno = (f) => { const { d, c } = H.mueveEntreno(estado(), f); return { d, antes: escribe(c) }; };
+export const mueveEntreno = (f) => { const { d, c, cinta } = H.mueveEntreno(estado(), f); return { d, cinta, antes: escribe(c) }; };
 
 // ── Entreno en vivo: un solo registro que comparten el móvil y la tele ──────
-export { bate, calentar, conPlanos, grupo, laAnterior, luegoDe, marcas, mejor, notaAnterior, queBusca, records, reta, sugiere, ultimaVez } from "./entreno.js";
+export { bate, calentar, conPlanos, corrido, grupo, laAnterior, luegoDe, marcas, mejor, minutos, notaAnterior, queBusca, records, reta, sugiere, ultimaVez } from "./entreno.js";
 export const nuevoEjercicio = (n, sesion) => E.nuevoEjercicio(estado(), n, sesion);
 export const empiezaRutina = con(E.empiezaRutina);
 export const empiezaLibre = con(E.empiezaLibre);
@@ -48,6 +49,11 @@ export const vivo = (fn) => escribe({ vivo: fn(structuredClone(val(estado(), "vi
 export const corrige = con(E.corrige);
 export const quitaSerie = con(E.quitaSerie);
 export const bajaPeso = con(E.bajaPeso);
+export const quitaEjercicio = con(E.quitaEjercicio);
+export const cambiaEjercicio = con(E.cambiaEjercicio);
+export const sigueHoy = con(O.sigueHoy);
+// Guarda lo terminado que se quedó abierto y devuelve qué decir, si hay algo que decir.
+export const cierra = (sale) => { const x = O.cierra(estado(), sale); if (x) escribe(x.cambios); return x?.dicho; };
 export const otraSerie = con(E.otraSerie);
 export const ponCalentar = con(E.ponCalentar);
 export const junta = con(E.junta);
